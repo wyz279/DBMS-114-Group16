@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CampuShare - Login / Sign Up</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="css/global.css">
+    <link rel="stylesheet" href="css/auth.css">
+</head>
+<body>
+
+    <header>
+        <div class="navbar-container">
+            <a href="index.html" class="brand-logo">CampuShare</a>
+            <div class="search-bar">
+                <input type="text" placeholder="Search for items...">
+                <i class="fas fa-search" style="color:#AAA"></i>
+            </div>
+            <div class="nav-buttons">
+                <a href="auth.html" class="btn btn-outline">Sign up | Log in</a>
+                <a href="#" class="btn btn-filled">Sell & Share</a>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div class="auth-container">
+            <div class="auth-tabs">
+                <div class="auth-tab active" id="tab-login" onclick="switchForm('login')">Log In</div>
+                <div class="auth-tab" id="tab-signup" onclick="switchForm('signup')">Sign Up</div>
+            </div>
+
+            <div class="auth-content">
+                <form id="form-login" class="auth-form active">
+                    <h2 class="form-title">Welcome Back</h2>
+                    <div class="input-group">
+                        <label>Campus Email (@edu.tw)</label>
+                        <input type="email" placeholder="student@nccu.edu.tw" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Password</label>
+                        <input type="password" placeholder="••••••••" required>
+                    </div>
+                    <button type="submit" class="btn-submit">Log In</button>
+                </form>
+
+                <form id="form-signup" class="auth-form">
+                    <h2 class="form-title">Create Account</h2>
+                    <div class="input-group">
+                        <label>Full Name</label>
+                        <input type="text" placeholder="Real Name (for admin only)" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Nickname</label>
+                        <input type="text" placeholder="How others see you" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Campus Email (@edu.tw)</label>
+                        <input type="email" placeholder="student@nccu.edu.tw" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Password</label>
+                        <input type="password" id="reg-pw" placeholder="Min. 8 characters" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Re-enter Password</label>
+                        <input type="password" id="reg-pw-confirm" placeholder="Confirm your password" required>
+                    </div>
+                    <button type="submit" class="btn-submit">Create Account</button>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <div style="font-size: 26px; font-weight: bold; margin-bottom: 10px;">CampuShare</div>
+        <div style="font-size: 14px; opacity: 0.9;">Your trusted campus community marketplace.</div>
+        <div style="font-size: 12px; opacity: 0.7; margin-top: 15px;">© 2026 CampuShare. All rights reserved.</div>
+    </footer>
+
+    <script src="js/auth.js"></script>
+    <script src="js/api.js"></script>
+
+</body>
+</html>

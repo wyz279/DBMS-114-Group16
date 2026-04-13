@@ -1,0 +1,219 @@
+/* ========================================
+   全局 CSS 變量和基礎樣式
+   ======================================== */
+
+:root {
+    --deep-purple: #6F42C1;
+    --primary-purple: #8367C7;
+    --primary-purple-light: #A799E2;
+    --primary-purple-hover: #9373D4;
+    --light-gray: #F5F5F7;
+    --text-dark: #333;
+    --text-muted: #888;
+    --white: #FFFFFF;
+    --border-color: #E0E0E0;
+    --shadow-sm: 0 2px 8px rgba(0,0,0,0.1);
+    --shadow-md: 0 4px 15px rgba(0,0,0,0.1);
+    --shadow-lg: 0 8px 25px rgba(0,0,0,0.15);
+}
+
+/* ========================================
+   基礎重置
+   ======================================== */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: "Segoe UI", "Segoe UI Black", "Segoe UI Semibold", Tahoma, Helvetica, Sans-Serif;
+}
+
+html, body {
+    height: 100%;
+}
+
+body {
+    background-color: var(--white);
+    color: var(--text-dark);
+    overflow-x: hidden;
+}
+
+/* ========================================
+   通用 Header 樣式
+   ======================================== */
+
+header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 15px 5%;
+    background: var(--white);
+    border-bottom: 1px solid var(--border-color);
+    position: sticky;
+    top: 0;
+    z-index: 101;
+}
+
+.logo, .brand-logo {
+    font-size: 32px;
+    font-family: "Segoe UI Black", sans-serif;
+    font-weight: 900;
+    letter-spacing: -0.5px;
+    color: var(--primary-purple);
+    text-decoration: none;
+}
+
+/* ========================================
+   搜尋欄
+   ======================================== */
+
+.search-container {
+    flex-grow: 1;
+    margin: 0 30px;
+    position: relative;
+}
+
+.search-container input,
+.search-bar input {
+    padding: 12px 45px 12px 15px;
+    background-color: var(--light-gray);
+    border: none;
+    border-radius: 8px;
+    outline: none;
+    font-size: 14px;
+}
+
+.search-container input {
+    width: 100%;
+}
+
+.search-bar {
+    background-color: var(--light-gray);
+    border-radius: 20px;
+    padding: 10px 20px;
+    width: 400px;
+    display: flex;
+    align-items: center;
+}
+
+.search-bar input {
+    background: transparent;
+    border: none;
+    outline: none;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+.search-icon {
+    position: absolute;
+    right: 15px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 18px;
+    height: 18px;
+    color: var(--text-muted);
+    pointer-events: none;
+}
+
+/* ========================================
+   按鈕樣式
+   ======================================== */
+
+.auth-buttons {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.auth-links,
+.btn {
+    text-decoration: none;
+    font-weight: 600;
+    padding: 8px 18px;
+    border-radius: 10px;
+    cursor: pointer;
+    display: inline-block;
+    font-size: 14px;
+    border: none;
+    transition: all 0.3s ease;
+}
+
+.auth-links {
+    color: var(--primary-purple);
+    border: 2px solid var(--primary-purple);
+}
+
+.auth-links:hover {
+    background-color: var(--primary-purple);
+    color: var(--white);
+}
+
+.btn-sell,
+.btn-filled {
+    background-color: var(--primary-purple-light);
+    color: var(--white);
+    padding: 10px 25px;
+    border-radius: 10px;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.btn-sell:hover,
+.btn-filled:hover {
+    background-color: var(--primary-purple-hover);
+}
+
+.btn-outline {
+    color: var(--primary-purple);
+    border: 1px solid var(--primary-purple);
+}
+
+.btn-outline:hover {
+    background-color: rgba(131, 103, 199, 0.1);
+}
+
+/* ========================================
+   通用 Navbar 容器
+   ======================================== */
+
+.navbar-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    max-width: 1400px;
+    margin: 0 auto;
+    width: 100%;
+}
+
+.nav-buttons {
+    display: flex;
+    gap: 15px;
+    align-items: center;
+}
+
+/* ========================================
+   Footer 樣式
+   ======================================== */
+
+footer {
+    background-color: var(--primary-purple);
+    color: var(--white);
+    padding: 40px;
+    text-align: center;
+}
+
+/* ========================================
+   響應式設計
+   ======================================== */
+
+@media (max-width: 768px) {
+    .search-bar {
+        width: 100%;
+    }
+
+    .auth-buttons {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+}
