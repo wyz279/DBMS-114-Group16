@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CampuShare - Login / Sign Up</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --deep-purple: #6F42C1; /* Logo 專用的深紫色 */
+            --primary-purple: #A689E1; /* 原始紫色 */
+            --primary-purple-hover: #9373D4; 
+            --light-gray: #F5F5F7; 
+            --text-dark: #333;
+            --text-muted: #888;
+            --white: #FFFFFF;
+            --border-color: #E0E0E0;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+
+        body {
+            background-color: var(--white);
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        /* Navbar */
+        header {
+            background-color: var(--white);
+            padding: 15px 50px;
+            border-bottom: 1px solid var(--border-color);
+            position: fixed;
+            top: 0; left: 0; width: 100%; z-index: 1000;
+        }
+
+        .navbar-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* 只有這裡用深紫色 */
+        .brand-logo {
+            font-size: 26px;
+            font-weight: bold;
+            color: var(--deep-purple); 
+            text-decoration: none;
+        }
+
+        .search-bar {
+            background-color: var(--light-gray);
+            border-radius: 20px;
+            padding: 10px 20px;
+            width: 400px;
+            display: flex;
+            align-items: center;
+        }
+
+        .search-bar input { background: transparent; border: none; outline: none; width: 100%; }
+
+        .nav-buttons { display: flex; gap: 15px; align-items: center; }
+
+        .btn {
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-size: 14px;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .btn-outline {
+            color: var(--primary-purple);
+            border: 1px solid var(--primary-purple);
+        }
+
+        .btn-filled {
+            color: var(--white);
+            background-color: var(--primary-purple);
+            border: none;
+        }
+
+        /* Main Form */
+        main {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 120px 0 50px 0;
+        }
+
+        .auth-container {
+            background-color: var(--white);
+            width: 450px; /* 稍微加寬一點以容納更多欄位 */
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .auth-tabs { display: flex; border-bottom: 1px solid var(--border-color); }
+
+        .auth-tab {
+            flex: 1; padding: 15px; text-align: center; cursor: pointer;
+            color: var(--text-muted); background-color: var(--light-gray);
+        }
+
+        .auth-tab.active {
+            color: var(--primary-purple); background-color: var(--white);
+            border-bottom: 2px solid var(--primary-purple);
+        }
+
+        .auth-content { padding: 30px; }
+        .auth-form { display: none; }
+        .auth-form.active { display: block; }
+        .form-title { font-size: 22px; margin-bottom: 25px; text-align: center; }
+
+        .input-group { margin-bottom: 18px; position: relative; }
+        .input-group label { display: block; font-size: 14px; margin-bottom: 6px; }
+        .input-group input {
+            width: 100%; padding: 12px; border: 1px solid var(--border-color);
+            border-radius: 8px; font-size: 14px;
+        }
+
+        .input-group input:focus {
+            outline: none; border-color: var(--primary-purple);
+            box-shadow: 0 0 0 2px rgba(166, 137, 225, 0.15);
+        }
+
+        .btn-submit {
+            width: 100%; padding: 12px; background-color: var(--primary-purple);
+            color: var(--white); border: none; border-radius: 8px;
+            font-size: 16px; font-weight: 600; cursor: pointer;
+        }
+
+        /* Footer */
+        footer {
+            background-color: var(--primary-purple);
+            color: var(--white);
+            padding: 40px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="navbar-container">
+            <a href="homepage.html" class="brand-logo">CampuShare</a>
+            <div class="search-bar">
+                <input type="text" placeholder="Search for items...">
+                <i class="fas fa-search" style="color:#AAA"></i>
+            </div>
+            <div class="nav-buttons">
+                <a href="#" class="btn btn-outline">Sign up | Log in</a>
+                <a href="#" class="btn btn-filled">Sell & Share</a>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div class="auth-container">
+            <div class="auth-tabs">
+                <div class="auth-tab active" id="tab-login" onclick="switchForm('login')">Log In</div>
+                <div class="auth-tab" id="tab-signup" onclick="switchForm('signup')">Sign Up</div>
+            </div>
+
+            <div class="auth-content">
+                <form id="form-login" class="auth-form active">
+                    <h2 class="form-title">Welcome Back</h2>
+                    <div class="input-group">
+                        <label>Campus Email (@edu.tw)</label>
+                        <input type="email" placeholder="student@nccu.edu.tw" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Password</label>
+                        <input type="password" placeholder="••••••••" required>
+                    </div>
+                    <button type="submit" class="btn-submit">Log In</button>
+                </form>
+
+                <form id="form-signup" class="auth-form">
+                    <h2 class="form-title">Create Account</h2>
+                    <div class="input-group">
+                        <label>Full Name</label>
+                        <input type="text" placeholder="Real Name (for admin only)" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Nickname</label>
+                        <input type="text" placeholder="How others see you" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Campus Email (@edu.tw)</label>
+                        <input type="email" placeholder="student@nccu.edu.tw" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Password</label>
+                        <input type="password" id="reg-pw" placeholder="Min. 8 characters" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Re-enter Password</label>
+                        <input type="password" id="reg-pw-confirm" placeholder="Confirm your password" required>
+                    </div>
+                    <button type="submit" class="btn-submit">Create Account</button>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <div style="font-size: 26px; font-weight: bold; margin-bottom: 10px;">CampuShare</div>
+        <div style="font-size: 14px; opacity: 0.9;">Your trusted campus community marketplace.</div>
+        <div style="font-size: 12px; opacity: 0.7; margin-top: 15px;">© 2026 CampuShare. All rights reserved.</div>
+    </footer>
+
+    <script>
+        function switchForm(formName) {
+            document.getElementById('form-login').classList.toggle('active', formName === 'login');
+            document.getElementById('form-signup').classList.toggle('active', formName === 'signup');
+            document.getElementById('tab-login').classList.toggle('active', formName === 'login');
+            document.getElementById('tab-signup').classList.toggle('active', formName === 'signup');
+        }
+    </script>
+</body>
+</html>
