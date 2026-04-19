@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Item Upload</title>
+  <style>
+    .form-section { border: 1px solid #ccc; padding: 15px; margin-bottom: 15px; }
+    .dynamic-fields { background-color: #f9f9f9; padding: 10px; border-radius: 5px; }
+    label { display: inline-block; width: 180px; margin-bottom: 8px; }
+    .hidden { display: none; }
+    #user-info { background: #e9ecef; padding: 10px; margin-bottom: 15px; border-radius: 5px; font-size: 0.9em; }
+  </style>
+</head>
+<body>
+  <h1 id="page-title">Upload New Item</h1>
+
+  <div id="user-info">Current User: <span id="display_user_id">Loading...</span></div>
+  
+  <form id="unified-form">
+    <input type="hidden" id="user_id" name="user_id">
+
+    <div class="form-section">
+      <label>Transaction Type</label>
+      <select id="item_type" required>
+        <option value="">-- Select Type --</option>
+        <option value="sale">Sale</option>
+        <option value="wanted">Wanted</option>
+        <option value="rent">Rent</option>
+        <option value="wanted_rent">Wanted to Rent</option>
+      </select>
+    </div>
+
+    <div id="main-content" class="hidden">
+      <div class="form-section">
+        <label>Title</label>
+        <input type="text" id="title" required><br>
+        
+        <label>Main Category</label>
+        <select id="main_category" required>
+          <option value="">Loading...</option>
+        </select><br>
+        
+        <label>Sub Category</label>
+        <select id="category_id" required>
+          <option value="">-- Please select main first --</option>
+        </select>
+      </div>
+
+      <div id="price-fields" class="form-section dynamic-fields"></div>
+
+      <div class="form-section">
+        <label>Description</label><br>
+        <textarea id="description" rows="4" style="width: 100%"></textarea><br>
+        
+        <div>
+          <label for="image_files">Item Images (Max 5)</label>
+          <input type="file" id="image_files" accept="image/*" multiple>
+        </div>
+      </div>
+
+      <button type="submit" id="submit-btn" style="padding: 10px 20px; background-color: #28a745; color: white; border: none; cursor: pointer;">Submit Upload</button>
+    </div>
+    
+    <div id="item-msg" style="margin-top: 15px; font-weight: bold;"></div>
+  </form>
+
+  <script>
+    const API_BASE = "http://localhost:3000";
+    let allCategories = []; 
+
+    // --- 初始化頁面 ---
+    window.onload = async () => {
+        const urlParams = new URLSearchParams(window.location.search);
+        const userId = urlParams.get('user_id');
+        const mode = urlParams.get('mode');
+
+        if (!userId) {
+            alert("Error: User ID is missing.");
+            window.location.href = "index.html"; 
+            return;
+        }
+
+        document.getElementById("user_id").value = userId;
+        document.getElementById("display_user_id").textContent = userId;
+
+        await loadCategories();
+
+        if (mode === 'edit') {
+            document.getElementById("page-title").textContent = "Edit Item";
+            document.getElementById("submit-btn").textContent = "Update Item";
+            document.getElementById("submit-btn").style.backgroundColor = "#007bff";
+
+            document.getElementById("item_type").value = urlParams.get('item_type');
+            document.getElementById("title").value = urlParams.get('title');
+            document.getElementById("description").value = urlParams.get('desc');
+
+            // 觸發類型變更以產生價格欄位
+            document.getElementById('item_type').dispatchEvent(new Event('change'));
+
+            // 處理金額回填
+            setTimeout(() => {
+                const p1 = urlParams.get('p1'), p2 = urlParams.get('p2');
+                const p3 = urlParams.get('p3'), p4 = urlParams.get('p4');
+                if(document.getElementById("price")) document.getElementById("price").value = p1;
+                if(document.getElementById("price_min")) document.getElementById("price_min").value = p1;
+                if(document.getElementById("price_max")) document.getElementById("price_max").value = p2;
+                if(document.getElementById("daily_rent")) document.getElementById("daily_rent").value = p1;
+                if(document.getElementById("deposit")) document.getElementById("deposit").value = p2;
+                if(document.getElementById("daily_rent_min")) document.getElementById("daily_rent_min").value = p1;
+                if(document.getElementById("daily_rent_max")) document.getElementById("daily_rent_max").value = p2;
+                if(document.getElementById("deposit_min")) document.getElementById("deposit_min").value = p3;
+                if(document.getElementById("deposit_max")) document.getElementById("deposit_max").value = p4;
+            }, 100);
+
+            const mainCatId = urlParams.get('main_cat');
+            const subCatId = urlParams.get('sub_cat');
+
+            if (mainCatId) {
+                document.getElementById("main_category").value = mainCatId;
+                updateSubCategories(mainCatId);
+                if (subCatId) {
+                    document.getElementById("category_id").value = subCatId;
+                }
+            }
+        }
+    };
+
+    // --- 分類處理函式 ---
+    async function loadCategories() {
+        try {
+            // 關鍵修正：加上 /items 路徑
+            const res = await fetch(`${API_BASE}/items/categories`); 
+            
+            allCategories = await res.json();
+            const mainSelect = document.getElementById("main_category");
+            mainSelect.innerHTML = '<option value="">-- Select Main --</option>';
+            
+            const mainCats = allCategories.filter(c => c.parent_id === null);
+            mainCats.forEach(c => {
+                const opt = document.createElement("option");
+                opt.value = c.category_id;
+                opt.textContent = c.category_name;
+                mainSelect.appendChild(opt);
+            });
+        } catch (err) {
+            console.error("Failed to load categories:", err);
+            // 如果報錯，至少讓選單不要卡在 Loading
+            document.getElementById("main_category").innerHTML = '<option value="">Error loading</option>';
+        }
+    }
+
+    function updateSubCategories(mainId) {
+        const subSelect = document.getElementById("category_id");
+        subSelect.innerHTML = '<option value="">-- Select Sub Category --</option>';
+        if (mainId) {
+            const subCats = allCategories.filter(c => c.parent_id == mainId);
+            subCats.forEach(sub => {
+                const opt = document.createElement("option");
+                opt.value = sub.category_id;
+                opt.textContent = sub.category_name;
+                subSelect.appendChild(opt);
+            });
+        }
+    }
+
+    // --- 事件監聽器 ---
+    document.getElementById("main_category").addEventListener("change", (e) => {
+        updateSubCategories(e.target.value);
+    });
+
+    const typeConfigs = {
+      sale: `<label>Price</label><input type="number" id="price" required>`,
+      wanted: `
+        <label>Min Budget</label><input type="number" id="price_min" required><br>
+        <label>Max Budget</label><input type="number" id="price_max" required>`,
+      rent: `
+        <label>Daily Rent</label><input type="number" id="daily_rent" required><br>
+        <label>Deposit</label><input type="number" id="deposit" required>`,
+      wanted_rent: `
+        <label>Min Daily Rent</label><input type="number" id="daily_rent_min" required><br>
+        <label>Max Daily Rent</label><input type="number" id="daily_rent_max" required><br>
+        <label>Min Deposit</label><input type="number" id="deposit_min" required><br>
+        <label>Max Deposit</label><input type="number" id="deposit_max" required>`
+    };
+
+    document.getElementById('item_type').addEventListener('change', function() {
+      const content = document.getElementById('main-content');
+      const priceFields = document.getElementById('price-fields');
+      if (this.value) {
+        content.classList.remove('hidden');
+        priceFields.innerHTML = typeConfigs[this.value];
+      } else {
+        content.classList.add('hidden');
+      }
+    });
+
+    // --- 核心修正：唯一的 Submit 監聽器 ---
+    document.getElementById("unified-form").addEventListener("submit", async (e) => {
+      // 重要：第一行先阻止所有原生行為
+      e.preventDefault(); 
+
+      const msgEl = document.getElementById("item-msg");
+      const fileInput = document.getElementById("image_files");
+      const urlParams = new URLSearchParams(window.location.search);
+      const itemId = urlParams.get('item_id');
+      const mode = urlParams.get('mode');
+
+      // 基本驗證
+      if (fileInput.files.length > 5) {
+        msgEl.innerHTML = "❌ Failed: Maximum 5 images allowed.";
+        msgEl.style.color = "red";
+        return;
+      }
+
+      msgEl.textContent = "⌛ Processing...";
+      msgEl.style.color = "#555"; 
+
+      try {
+        // 封裝 FormData
+        const formData = new FormData();
+        formData.append("item_type", document.getElementById("item_type").value);
+        formData.append("user_id", document.getElementById("user_id").value);
+        formData.append("title", document.getElementById("title").value);
+        formData.append("category_id", document.getElementById("category_id").value);
+        formData.append("description", document.getElementById("description").value);
+
+        // 抓取動態價格欄位
+        const dynamicInputs = document.querySelectorAll("#price-fields input");
+        dynamicInputs.forEach(input => {
+            if (input.value) formData.append(input.id, input.value);
+        });
+
+        // 處理圖片
+        for (let i = 0; i < fileInput.files.length; i++) {
+          formData.append("images", fileInput.files[i]);
+        }
+
+        // 決定 API 方法與路徑
+        let apiEndpoint = `${API_BASE}/items`;
+        let method = "POST";
+        
+        if (mode === 'edit' && itemId) {
+            apiEndpoint = `${API_BASE}/items/${itemId}`;
+            method = "PUT";
+        }
+
+        console.log(`🚀 Sending ${method} request to: ${apiEndpoint}`);
+
+        // 發送非同步請求
+        const res = await fetch(apiEndpoint, { 
+            method: method, 
+            body: formData 
+        });
+        
+        if (res.ok) {
+          msgEl.innerHTML = mode === 'edit' ? "✨ Update Successful!" : "✨ Upload Successful!";
+          msgEl.style.color = "green";
+          
+          if (mode === 'edit') {
+              setTimeout(() => {
+                  window.location.href = `itemManagement.html?user_id=${document.getElementById("user_id").value}`;
+              }, 1500);
+          } else {
+              // 新增成功重置表單
+              const currentId = document.getElementById("user_id").value;
+              e.target.reset(); 
+              document.getElementById("user_id").value = currentId;
+              document.getElementById('main-content').classList.add('hidden');
+          }
+        } else {
+          const data = await res.json();
+          msgEl.innerHTML = "❌ Failed: " + (data.error || "Server Error");
+          msgEl.style.color = "red";
+        }
+      } catch (err) {
+          console.error("Fetch Error:", err);
+          msgEl.innerHTML = "🌐 Connection error. Check if backend is running on :3000"; 
+          msgEl.style.color = "red";
+      }
+    });
+  </script>
+</body>
+</html>
