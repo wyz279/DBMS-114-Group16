@@ -1,6 +1,6 @@
-// db.js
-require('dotenv').config();
-const mysql = require('mysql2/promise');
+// db.js (ESM 現代版)
+import 'dotenv/config'; // 🌟 取代 require('dotenv').config()
+import mysql from 'mysql2/promise';
 
 const pool = mysql.createPool({
   host: process.env.DB_HOST || 'localhost',
@@ -11,4 +11,4 @@ const pool = mysql.createPool({
   connectionLimit: 10
 });
 
-module.exports = pool;
+export default pool; // 🌟 取代 module.exports = pool

@@ -1,7 +1,8 @@
-// routes/userRoutes.js
-const express = require('express');
+// routes/userRoutes.js (這是能在妳的 package.json 下執行的版本！)
+import express from 'express';
+import pool from '../db.js'; // 🌟 記得這裡要加 .js
+
 const router = express.Router();
-const pool = require('../db'); // 引入剛才建立的資料庫連線
 
 // [GET] 讀取個人資料
 router.get('/:id', async (req, res) => {
@@ -45,4 +46,4 @@ router.get('/:id/transactions', async (req, res) => {
   }
 });
 
-module.exports = router;
+export default router; // 🌟 這是 ESM 的導出方式
