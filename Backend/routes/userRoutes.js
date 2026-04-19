@@ -1,6 +1,6 @@
 // routes/userRoutes.js (這是能在妳的 package.json 下執行的版本！)
 import express from 'express';
-import pool from '../db.js'; // 🌟 記得這裡要加 .js
+import pool from '../lib/mysql.js';
 
 const router = express.Router();
 
