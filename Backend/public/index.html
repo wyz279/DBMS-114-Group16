@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>Item Management</title>
+    <style>
+        body { font-family: sans-serif; display: flex; justify-content: center; padding-top: 50px; }
+        .portal-box { border: 1px solid #ccc; padding: 30px; border-radius: 10px; width: 400px; text-align: center; }
+        input { padding: 10px; width: 80%; margin-bottom: 20px; font-size: 16px; }
+        .btn-group { display: flex; gap: 10px; justify-content: center; }
+        button { padding: 10px 20px; cursor: pointer; border: none; border-radius: 5px; color: white; }
+        .btn-view { background-color: #007bff; }
+        .btn-upload { background-color: #28a745; }
+    </style>
+</head>
+<body>
+    <div class="portal-box">
+        <h2>Transaction System</h2>
+        <p>Please enter your user ID</p>
+        <input type="number" id="userIdInput" placeholder="例如: 110111001" value="110111001">
+        
+        <div class="btn-group">
+            <button class="btn-view" onclick="navigateTo('view')">My items</button>
+            <button class="btn-upload" onclick="navigateTo('upload')">Upload new item</button>
+        </div>
+    </div>
+
+    <script>
+        function navigateTo(mode) {
+            const userId = document.getElementById('userIdInput').value;
+            if (!userId) {
+                alert("Please enter user ID");
+                return;
+            }
+
+            if (mode === 'view') {
+                // 跳轉至清單頁面，帶入查詢參數
+                window.location.href = `itemManagement.html?user_id=${userId}`;
+            } else {
+                // 跳轉至上傳頁面，帶入查詢參數
+                window.location.href = `itemUpload.html?user_id=${userId}`;
+            }
+        }
+    </script>
+</body>
+</html>
