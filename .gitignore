@@ -1,9 +1,5 @@
-# 忽略所有 node_modules (不管是前端還是後端的)
 node_modules/
-
-# 忽略環境變數密碼檔
 .env
-
-# 忽略編輯器設定檔
+.vscode/
 .vs/
-.vscode/ 
+.DS_Store
