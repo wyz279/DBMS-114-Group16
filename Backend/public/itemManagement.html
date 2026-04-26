@@ -73,42 +73,34 @@
           `;
         }
 
-        // 2. 核心修正：根據 item_type 決定顯示的金額格式
+        // 2. 金額格式處理 (維持原樣)
         let priceDisplay = "";
         const typeLabel = item.item_type ? item.item_type.toUpperCase() : "N/A";
-
         switch(item.item_type) {
-          case 'sale':
-            priceDisplay = `Price: $${item.p1}`;
-            break;
-          case 'wanted':
-            priceDisplay = `Budget: $${item.p1} ~ $${item.p2}`;
-            break;
-          case 'rent':
-            priceDisplay = `Daily Rent: $${item.p1}<br>(Deposit: $${item.p2})`;
-            break;
-          case 'wanted_rent':
-            priceDisplay = `Rent Budget: $${item.p1}~$${item.p2}<br>(Deposit: $${item.p3}~$${item.p4})`;
-            break;
-          default:
-            priceDisplay = "Price: N/A";
+          case 'sale': priceDisplay = `Price: $${item.p1}`; break;
+          case 'wanted': priceDisplay = `Budget: $${item.p1} ~ $${item.p2}`; break;
+          case 'rent': priceDisplay = `Daily Rent: $${item.p1}<br>(Deposit: $${item.p2})`; break;
+          case 'wanted_rent': priceDisplay = `Rent Budget: $${item.p1}~$${item.p2}<br>(Deposit: $${item.p3}~$${item.p4})`; break;
+          default: priceDisplay = "Price: N/A";
         }
 
         const shortDesc = item.description && item.description.length > 30 
           ? item.description.substring(0, 30) + "..." 
           : (item.description || "No description");
 
-        // 3. 渲染 HTML，加入 Transaction Type 這一行
+        // --- 核心修正 1：onclick 參數必須包含引號，且傳入兩個值 ---
         itemDiv.innerHTML = `
           ${imgHtml}
           <p><strong>Title:</strong> ${item.title}</p>
-          <p><strong>Transaction:</strong> ${typeLabel}</p> <p><strong>${priceDisplay}</strong></p> <p><strong>Category:</strong> ${item.main_category_name || 'N/A'} > ${item.sub_category_name || 'N/A'}</p>
+          <p><strong>Transaction:</strong> ${typeLabel}</p> 
+          <p><strong>${priceDisplay}</strong></p> 
+          <p><strong>Category:</strong> ${item.main_category_name || 'N/A'} > ${item.sub_category_name || 'N/A'}</p>
           <p><strong>Description:</strong> ${shortDesc}</p>
           <p><strong>Status:</strong> ${item.status || 'Open'}</p>
           
-          <button onclick="editItem(${item.item_id})">Edit</button>
+          <button onclick="editItem(${item.item_id}, '${item.item_type}')">Edit</button>
           <button onclick="deleteItem(${item.item_id}, '${item.item_type}')" style="color: red;">Remove</button>
-        `;
+        `;          
 
         listEl.appendChild(itemDiv);
       });
@@ -133,27 +125,28 @@
     }
 
     // 修改後的編輯邏輯：將資料透過 URL 參數傳遞
-    function editItem(itemId) {
-      const item = itemsData.find(i => i.item_id === itemId);
-      if (!item) return;
+    function editItem(itemId, itemType) {
+        const item = itemsData.find(i => i.item_id === itemId && i.item_type === itemType);
+        if (!item) return;
 
-      const params = new URLSearchParams({
-          mode: 'edit',
-          item_id: item.item_id,
-          item_type: item.item_type,
-          user_id: item.user_id,
-          title: item.title,
-          desc: item.description,
-          // 這裡必須確保有 main_category_id
-          main_cat: item.parent_category_id || item.main_category_id, 
-          sub_cat: item.category_id,
-          p1: item.p1 || '',
-          p2: item.p2 || '',
-          p3: item.p3 || '',
-          p4: item.p4 || ''
-      });
+        const params = new URLSearchParams({
+            mode: 'edit',
+            item_id: item.item_id,
+            item_type: item.item_type,
+            user_id: item.user_id,
+            title: item.title,
+            desc: item.description,
+            // 優先抓取 main_category_id，若無則抓 parent_id
+            main_cat: item.main_category_id || item.parent_id || '', 
+            sub_cat: item.category_id,
+            p1: item.p1 || '',
+            p2: item.p2 || '',
+            p3: item.p3 || '',
+            p4: item.p4 || '',
+            images_str: (item.images || []).join(',')
+        });
 
-      window.location.href = `itemUpload.html?${params.toString()}`;
+        window.location.href = `itemUpload.html?${params.toString()}`;
     }
 
     // 修改後的刪除邏輯：增加二次確認

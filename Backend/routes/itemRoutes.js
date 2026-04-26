@@ -22,5 +22,8 @@ router.post("/", upload.array("images", 5), itemController.createItem);
 router.put("/:id", upload.array("images", 5), itemController.updateItem);
 router.delete("/:id", itemController.deleteItem);
 router.get("/categories", itemController.getCategories);
+router.get("/display", itemController.getDisplayItems);
+
+console.log("itemRoutes loaded");
 
 export default router;
