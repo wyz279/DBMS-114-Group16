@@ -63,7 +63,7 @@ async function handleLogin(event) {
 
     try {
         // --- 修改開始：模擬 API 讀取 JSON ---
-        const response = await fetch('users.json');
+        const response = await fetch('./users.json');
         const data = await response.json();
         
         // 比對帳號密碼
