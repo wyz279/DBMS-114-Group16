@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CampuShare - My Profile</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-purple: #8367C7;
+            --primary-purple-hover: #6F42C1;
+            --bg-light: #F8F9FA;
+            --text-dark: #333;
+            --text-muted: #666;
+            --white: #FFFFFF;
+            --border: #E0E0E0;
+            --success-green: #28A745;
+            --danger-red: #DC3545;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background-color: var(--bg-light); color: var(--text-dark); }
+
+        /* Navbar (與 index 同步) */
+        header {
+            background: var(--white);
+            padding: 15px 5%;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky; top: 0; z-index: 100;
+        }
+        .logo { font-size: 24px; font-weight: 900; color: var(--primary-purple); text-decoration: none; }
+
+        /* 主容器佈局 */
+        .profile-container {
+            max-width: 1200px;
+            margin: 30px auto;
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 30px;
+            padding: 0 20px;
+        }
+
+        /* 左側欄：個人資訊卡 */
+        .profile-sidebar {
+            background: var(--white);
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            height: fit-content;
+        }
+        .profile-avatar {
+            width: 120px; height: 120px;
+            border-radius: 50%;
+            margin: 0 auto 20px;
+            display: block;
+            border: 4px solid var(--primary-purple);
+            object-fit: cover;
+        }
+        .user-name { text-align: center; font-size: 22px; font-weight: 700; margin-bottom: 5px; }
+        .user-bio { text-align: center; font-size: 14px; color: var(--text-muted); margin-bottom: 20px; }
+        
+        .stats-box {
+            background: var(--bg-light);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+        .stat-item { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px; }
+        .stat-value { font-weight: 700; color: var(--primary-purple); }
+        .credit-high { color: var(--success-green); }
+
+        /* 右側欄：分頁內容 */
+        .profile-main {
+            background: var(--white);
+            border-radius: 15px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+            min-height: 600px;
+        }
+
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border);
+            padding: 0 20px;
+        }
+        .tab-btn {
+            padding: 20px;
+            cursor: pointer;
+            font-weight: 600;
+            color: var(--text-muted);
+            border-bottom: 3px solid transparent;
+        }
+        .tab-btn.active {
+            color: var(--primary-purple);
+            border-bottom-color: var(--primary-purple);
+        }
+
+        .tab-content { padding: 30px; display: none; }
+        .tab-content.active { display: block; }
+
+        /* 聊天室樣式 (滿版) */
+        .chat-hub {
+            display: grid;
+            grid-template-columns: 250px 1fr;
+            height: 500px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+        }
+        .chat-list { border-right: 1px solid var(--border); overflow-y: auto; }
+        .chat-user { padding: 15px; border-bottom: 1px solid var(--border); cursor: pointer; }
+        .chat-user:hover { background: var(--bg-light); }
+        .chat-window { display: flex; flex-direction: column; }
+        .chat-messages { flex: 1; padding: 20px; overflow-y: auto; background: #Fdfdfd; }
+        .chat-input-area { padding: 15px; border-top: 1px solid var(--border); display: flex; gap: 10px; }
+        .chat-input-area input { flex: 1; padding: 10px; border-radius: 20px; border: 1px solid var(--border); }
+
+        /* 商品清單樣式 */
+        .item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 20px; }
+        .item-card { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+        .item-img { width: 100%; height: 120px; background: #eee; }
+        .item-info { padding: 10px; }
+
+        .btn-post {
+            background: var(--primary-purple);
+            color: white; padding: 10px 20px;
+            border-radius: 8px; border: none; cursor: pointer;
+            font-weight: 600; margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <a href="index.html" class="logo">CampuShare</a>
+    <div id="headerActions">
+        </div>
+</header>
+
+<div class="profile-container">
+    <aside class="profile-sidebar">
+        <img id="sideAvatar" src="" alt="Avatar" class="profile-avatar">
+        <h2 class="user-name" id="sideNickname">Loading...</h2>
+        <p class="user-bio" id="sideBio">這是在政大的第 N 天...</p>
+        
+        <div class="stats-box">
+            <div class="stat-item">
+                <span>Trading Rating</span>
+                <span class="stat-value" id="sideRating">New Member</span>
+            </div>
+            <div class="stat-item">
+                <span>Credit Score</span>
+                <span class="stat-value credit-high" id="sideCredit">100</span>
+            </div>
+        </div>
+
+        <button class="btn-post" onclick="location.href='sell.html'" style="width:100%">+ Post New Item</button>
+    </aside>
+
+    <main class="profile-main">
+        <div class="tabs">
+            <div class="tab-btn active" onclick="switchTab(event, 'listings')">My Listings</div>
+            <div class="tab-btn" onclick="switchTab(event, 'history')">History</div>
+            <div class="tab-btn" onclick="switchTab(event, 'chat')">Chat Hub</div>
+            <div class="tab-btn" onclick="switchTab(event, 'settings')">Settings</div>
+        </div>
+
+        <div id="listings" class="tab-content active">
+            <h3>Active Listings</h3>
+            <div class="item-grid" style="margin-top:20px;">
+                <div class="item-card">
+                    <div class="item-img"></div>
+                    <div class="item-info">
+                        <p style="font-weight:600;">Sample Item</p>
+                        <p style="color:var(--primary-purple)">$ 0</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="history" class="tab-content">
+            <h3>Recent Transactions</h3>
+            <p style="color:var(--text-muted); margin-top:20px;">No transaction history yet.</p>
+        </div>
+
+        <div id="chat" class="tab-content">
+            <div class="chat-hub">
+                <div class="chat-list">
+                    <div class="chat-user"><strong>小明</strong><br><small>這本還在嗎？</small></div>
+                    <div class="chat-user"><strong>系統通知</strong><br><small>歡迎加入 CampuShare</small></div>
+                </div>
+                <div class="chat-window">
+                    <div class="chat-messages">
+                        <p style="text-align:center; color:#999; font-size:12px;">Yesterday</p>
+                        <div style="background:#eee; padding:10px; border-radius:10px; margin-bottom:10px; width:fit-content;">
+                            這本微積分還在嗎？
+                        </div>
+                    </div>
+                    <div class="chat-input-area">
+                        <input type="text" placeholder="Type a message...">
+                        <button style="border:none; background:none; color:var(--primary-purple); font-size:20px;"><i class="fas fa-paper-plane"></i></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="settings" class="tab-content">
+            <h3>Account Settings</h3>
+            <div style="margin-top:20px;">
+                <div style="margin-bottom:15px;">
+                    <label style="display:block; font-size:14px; margin-bottom:5px;">Nickname</label>
+                    <input type="text" id="editNickname" style="width:100%; padding:10px; border:1px solid var(--border); border-radius:5px;">
+                </div>
+                <button class="btn-post">Save Changes</button>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script src="js/main.js"></script>
+<script>
+    // 分頁切換邏輯
+    function switchTab(evt, tabName) {
+        const contents = document.getElementsByClassName("tab-content");
+        for (let content of contents) content.style.display = "none";
+        
+        const tabs = document.getElementsByClassName("tab-btn");
+        for (let tab of tabs) tab.classList.remove("active");
+
+        document.getElementById(tabName).style.display = "block";
+        evt.currentTarget.classList.add("active");
+    }
+
+    // 載入個人資料
+    document.addEventListener('DOMContentLoaded', () => {
+        const user = JSON.parse(localStorage.getItem('currentUser'));
+        if (!user) {
+            alert('Please login first');
+            window.location.href = 'login_signup.html';
+            return;
+        }
+
+        // 填充左側資訊
+        document.getElementById('sideAvatar').src = user.avatar;
+        document.getElementById('sideNickname').innerText = user.nickname;
+        document.getElementById('sideBio').innerText = user.bio || "這個同學很懶，什麼都沒寫...";
+        document.getElementById('sideRating').innerText = user.trade_rating || "New Member";
+        document.getElementById('sideCredit').innerText = user.credit_score || 100;
+        
+        // 填充設定頁
+        document.getElementById('editNickname').value = user.nickname;
+
+        // 信用評分顏色控制
+        const creditEl = document.getElementById('sideCredit');
+        if (user.credit_score < 80) {
+            creditEl.style.color = 'var(--danger-red)';
+        }
+    });
+</script>
+</body>
+</html>
