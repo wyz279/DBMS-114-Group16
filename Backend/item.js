@@ -2,6 +2,7 @@
 import express from "express";
 import fs from "fs";
 import itemRoutes from "./routes/itemRoutes.js";
+import authRoutes from "./routes/authRoutes.js";
 
 const app = express();
 
@@ -24,5 +25,6 @@ if (!fs.existsSync('uploads/')) fs.mkdirSync('uploads/');
 
 // --- 路由掛載 ---
 app.use("/items", itemRoutes);
+app.use("/auth", authRoutes);
 
 app.listen(3000, () => console.log("✅ Server running on port 3000"));
