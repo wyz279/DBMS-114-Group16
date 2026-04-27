@@ -217,3 +217,46 @@ footer {
         gap: 10px;
     }
 }
+
+/* Header 動作區 */
+.header-actions { display: flex; align-items: center; gap: 20px; }
+
+/* 圓形頭像 */
+.avatar-circle {
+    width: 40px; height: 40px; border-radius: 50%;
+    overflow: hidden; border: 2px solid var(--primary-purple-light);
+    cursor: pointer; transition: 0.3s;
+}
+.avatar-circle:hover { transform: scale(1.1); }
+
+/* 訊息圖示與紅點 */
+.icon-btn { position: relative; font-size: 22px; color: var(--primary-purple); cursor: pointer; }
+.notification-badge {
+    position: absolute; top: -5px; right: -8px;
+    background: #FF4757; color: white; font-size: 10px;
+    padding: 2px 5px; border-radius: 10px;
+}
+
+/* 下拉選單 */
+.msg-dropdown {
+    position: absolute; top: 60px; right: 0; width: 280px;
+    background: white; border-radius: 12px; box-shadow: var(--shadow-lg);
+    display: none; z-index: 1001; padding: 15px;
+}
+.msg-dropdown.show { display: block; }
+.msg-item { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid #eee; cursor: pointer; }
+.msg-item:hover { background: var(--light-gray); }
+
+/* Messenger 小方框 */
+.mini-chat-box {
+    position: fixed; bottom: 0; right: 80px; width: 300px; height: 400px;
+    background: white; border-radius: 12px 12px 0 0; box-shadow: var(--shadow-lg);
+    display: none; flex-direction: column; z-index: 2000;
+}
+.chat-header { 
+    background: var(--primary-purple); color: white; padding: 10px;
+    border-radius: 12px 12px 0 0; display: flex; justify-content: space-between;
+}
+.chat-body { flex: 1; padding: 10px; overflow-y: auto; background: #f9f9f9; }
+.chat-input { display: flex; padding: 10px; border-top: 1px solid #eee; }
+.chat-input input { flex: 1; border: none; background: #eee; padding: 8px; border-radius: 20px; }

@@ -55,27 +55,33 @@ async function handleLogin(event) {
     const email = this.querySelector('input[type="email"]').value;
     const password = this.querySelector('input[type="password"]').value;
 
+    // 基礎驗證
     if (!validateEmail(email)) {
         alert('Please enter a valid email address');
         return;
     }
 
-    if (password.length < 6) {
-        alert('Password must be at least 6 characters');
-        return;
-    }
-
     try {
-        const result = await loginUser(email, password);
-        if (result.success) {
-            localStorage.setItem('authToken', result.token);
-            window.location.href = 'index.html';
+        // --- 修改開始：模擬 API 讀取 JSON ---
+        const response = await fetch('users.json');
+        const data = await response.json();
+        
+        // 比對帳號密碼
+        const user = data.users.find(u => u.email === email && u.password === password);
+
+        if (user) {
+            // 存入 localStorage 代表登入成功
+            localStorage.setItem('currentUser', JSON.stringify(user));
+            alert('Welcome back, ' + user.nickname + '!');
+            window.location.href = 'index.html'; // 跳轉回首頁
         } else {
-            alert(result.message || 'Login failed');
+            alert('Invalid email or password');
         }
+        // --- 修改結束 ---
+        
     } catch (error) {
         console.error('Login error:', error);
-        alert('An error occurred during login');
+        alert('An error occurred. Make sure you use Live Server to read users.json');
     }
 }
 
