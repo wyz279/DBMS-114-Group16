@@ -103,8 +103,3 @@
     box-shadow: 0 5px 15px rgba(111, 66, 193, 0.2);
 }
 
-/* 響應式調整 */
-@media (max-width: 600px) {
-    .form-grid { grid-template-columns: 1fr; }
-    .form-group.full-width { grid-column: span 1; }
-}

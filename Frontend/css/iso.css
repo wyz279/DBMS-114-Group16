@@ -1,0 +1,166 @@
+/* css/iso.css */
+
+.iso-layout {
+    max-width: 1200px;
+    margin: 40px auto;
+    padding: 0 5%;
+}
+
+.iso-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 40px;
+    border-bottom: 2px solid var(--light-gray);
+    padding-bottom: 20px;
+}
+
+.iso-page-title {
+    font-family: "Segoe UI Black", sans-serif;
+    font-size: 32px;
+    color: var(--text-dark);
+}
+
+.iso-header p {
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.btn-post-request {
+    background-color: var(--primary-purple);
+    color: white;
+    border: none;
+    padding: 12px 25px;
+    border-radius: 30px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.btn-post-request:hover {
+    background-color: var(--primary-purple-hover);
+    transform: scale(1.05);
+}
+
+/* 網格設定：一行三張卡片，很有留言板感 */
+.iso-grid {
+    margin-top: 10px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 30px;
+}
+
+/* 卡片基礎設計 */
+.iso-post-card {
+    background-color: white;
+    border-radius: 12px;
+    padding: 25px;
+    box-shadow: var(--shadow-md);
+    position: relative;
+    transition: transform 0.3s, box-shadow 0.3s;
+    border-top: 1px solid #eee;
+}
+
+.iso-post-card:hover {
+    transform: translateY(-8px);
+    box-shadow: var(--shadow-lg);
+}
+
+/* 區分類型的小標籤 */
+.card-tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 900;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: 4px;
+    margin-bottom: 15px;
+}
+
+/* Buy 類型樣式：左側紫色條 */
+.iso-post-card.buy {
+    border-left: 6px solid var(--primary-purple);
+}
+.iso-post-card.buy .card-tag {
+    background-color: rgba(131, 103, 199, 0.1);
+    color: var(--primary-purple);
+}
+
+/* Rent 類型樣式：左側粉紅色條 (或是你喜歡的顏色) */
+.iso-post-card.rent {
+    border-left: 6px solid #eebbc3;
+}
+.iso-post-card.rent .card-tag {
+    background-color: rgba(233, 60, 118, 0.09);
+    color: #6d4c51;
+}
+
+.item-name {
+    font-size: 20px;
+    font-weight: 800;
+    margin-bottom: 15px;
+    line-height: 1.3;
+}
+
+.budget-info {
+    margin-bottom: 20px;
+    padding: 10px;
+    background-color: var(--light-gray);
+    border-radius: 8px;
+}
+
+.budget-info .label {
+    font-size: 13px;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.budget-info .price-range {
+    display: block;
+    font-size: 18px;
+    font-weight: 900;
+    color: var(--text-dark);
+}
+
+.user-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 20px;
+}
+
+.btn-contact {
+    width: 100%;
+    padding: 10px;
+    background: none;
+    border: 2px solid var(--primary-purple);
+    color: var(--primary-purple);
+    border-radius: 8px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.iso-post-card.buy .btn-contact:hover {
+    background-color: var(--primary-purple);
+    color: white;
+}
+
+.iso-post-card.rent .btn-contact {
+    border-color: #eebbc3;
+    color: #eebbc3;
+}
+
+.iso-post-card.rent .btn-contact:hover {
+    background-color: #eebbc3;
+    color: white;
+}
+
+.iso-layout .filter-bar {
+    padding: 5px 0;      /* 縮短上下內距，原本可能是 15px 或 20px */
+    display: flex;
+    align-items: center;  /* 確保膠囊在該行內高低置中 */
+    border: none;         /* 移除可能的邊框干擾視覺高度 */
+    margin-bottom: 30px;  /* 增加下方外距，解決商品格頂住界線的問題 */
+}

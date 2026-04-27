@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ISO - CampuShare</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="css/global.css">
+    <link rel="stylesheet" href="css/iso.css">
+</head>
+<body>
+    <div class="overlay" id="overlay"></div>
+    <div class="drawer" id="drawer">
+        <button id="closeDrawer" style="float:right; font-size:24px; border:none; background:none; cursor:pointer;">&times;</button>
+        <h3 style="font-weight: 900; margin-bottom: 20px;">Categories</h3>
+        <ul style="list-style:none;">
+            <li style="padding:15px 0; border-bottom:1px solid #ddd; font-weight: 600;">Clothing</li>
+            <li style="padding:15px 0; border-bottom:1px solid #ddd; font-weight: 600;">Accessories</li>
+            <li style="padding:15px 0; border-bottom:1px solid #ddd; font-weight: 600;">Cosmetics</li>
+            <li style="padding:15px 0; border-bottom:1px solid #ddd; font-weight: 600;">Books</li>
+            <li style="padding:15px 0; border-bottom:1px solid #ddd; font-weight: 600;">Electronics</li>
+        </ul>
+    </div>
+
+    <header>
+        <a href="index.html" class="logo">CampuShare</a>
+        <div class="search-container">
+            <input type="text" placeholder="Search for requests...">
+            <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+        </div>
+        <div class="auth-buttons">
+            <a href="auth.html" class="auth-links">Sign up | Log in</a>
+            <a href="sell.html" class="btn-sell">Sell & Share</a>
+        </div>
+    </header>
+
+    <nav>
+        <a href="buy.html">Buy</a>
+        <a href="giveaway.html">Giveaway</a>
+        <a href="rent.html">Rent</a>
+        <a href="iso.html" class="active">ISO</a>
+        <button class="menu-btn" id="openDrawer">
+            <span></span><span></span><span></span>
+        </button>
+    </nav>
+
+    <main class="main-container iso-layout">
+        <div class="iso-header">
+            <div>
+                <h1 class="iso-page-title">Community Requests</h1>
+                <p>Can't find what you need? Post a request!</p>
+            </div>
+            <button class="btn-post-request"><i class="fas fa-plus"></i> Post a Request</button>
+        </div>
+
+        <div class="filter-bar">
+            <button class="chip active">All</button>
+            <button class="chip"> Buy Request</button>
+            <button class="chip"> Sell Request</button>
+            
+            <div class="filter-divider"></div>
+
+            <button class="chip">Clothing</button>
+            <button class="chip">Accessories</button>
+            <button class="chip">Cosmetics</button>
+            <button class="chip">Books</button>
+            <button class="chip">Electronics</button>
+        </div>
+
+        <section class="iso-grid">
+            <div class="iso-post-card buy">
+                <div class="card-tag">Buy Request</div>
+                <h2 class="item-name">Calculus Textbook (Stewart 9th)</h2>
+                <div class="budget-info">
+                    <span class="label">Budget:</span>
+                    <span class="price-range">TWD 300 - 500</span>
+                </div>
+                <div class="user-meta">
+                    <span class="username">@math_student</span>
+                    <span class="post-date">2 hours ago</span>
+                </div>
+                <button class="btn-contact">I have this!</button>
+            </div>
+
+            <div class="iso-post-card rent">
+                <div class="card-tag">Rent Request</div>
+                <h2 class="item-name">GoPro for Weekend Trip</h2>
+                <div class="budget-info">
+                    <span class="label">Budget:</span>
+                    <span class="price-range">TWD 200 - 400 / day</span>
+                </div>
+                <div class="user-meta">
+                    <span class="username">@travel_vlog</span>
+                    <span class="post-date">5 hours ago</span>
+                </div>
+                <button class="btn-contact">I can rent it!</button>
+            </div>
+
+            <div class="iso-post-card buy">
+                <div class="card-tag">Buy Request</div>
+                <h2 class="item-name">White Oversized Hoodie</h2>
+                <div class="budget-info">
+                    <span class="label">Budget:</span>
+                    <span class="price-range">TWD 100 - 250</span>
+                </div>
+                <div class="user-meta">
+                    <span class="username">@fashion_lover</span>
+                    <span class="post-date">Yesterday</span>
+                </div>
+                <button class="btn-contact">I have this!</button>
+            </div>
+
+            <div class="iso-post-card rent">
+                <div class="card-tag">Rent Request</div>
+                <h2 class="item-name">GoPro for Weekend Trip</h2>
+                <div class="budget-info">
+                    <span class="label">Budget:</span>
+                    <span class="price-range">TWD 200 - 400 / day</span>
+                </div>
+                <div class="user-meta">
+                    <span class="username">@travel_vlog</span>
+                    <span class="post-date">5 hours ago</span>
+                </div>
+                <button class="btn-contact">I can rent it!</button>
+            </div>
+
+            <div class="iso-post-card buy">
+                <div class="card-tag">Buy Request</div>
+                <h2 class="item-name">Calculus Textbook (Stewart 9th)</h2>
+                <div class="budget-info">
+                    <span class="label">Budget:</span>
+                    <span class="price-range">TWD 300 - 500</span>
+                </div>
+                <div class="user-meta">
+                    <span class="username">@math_student</span>
+                    <span class="post-date">2 hours ago</span>
+                </div>
+                <button class="btn-contact">I have this!</button>
+            </div>
+
+            <div class="iso-post-card rent">
+                <div class="card-tag">Rent Request</div>
+                <h2 class="item-name">GoPro for Weekend Trip</h2>
+                <div class="budget-info">
+                    <span class="label">Budget:</span>
+                    <span class="price-range">TWD 200 - 400 / day</span>
+                </div>
+                <div class="user-meta">
+                    <span class="username">@travel_vlog</span>
+                    <span class="post-date">5 hours ago</span>
+                </div>
+                <button class="btn-contact">I can rent it!</button>
+            </div>
+        </section>
+    </main>
+
+    <div class="spacer"></div>
+
+    <footer>
+        <h2 style="font-weight: 900; font-size: 32px; font-family: 'Segoe UI Black';">CampuShare</h2>
+        <p style="margin-top:20px; opacity:0.8; font-weight: 600;">Your trusted campus community marketplace.</p>
+        <p style="margin-top:10px; font-size:12px; opacity:0.6;">&copy; 2026 CampuShare. All rights reserved.</p>
+    </footer>
+
+    <script src="js/main.js"></script>
+</body>
+</html>

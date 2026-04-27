@@ -35,7 +35,8 @@ html, body {
 body {
     background-color: var(--white);
     color: var(--text-dark);
-    overflow-x: hidden;
+    overflow-x: auto;
+    min-width: 1200px;
 }
 
 /* ========================================
@@ -172,6 +173,54 @@ header {
 .btn-outline:hover {
     background-color: rgba(131, 103, 199, 0.1);
 }
+/* --- 全站通用導覽列 --- */
+nav {
+    display: flex;
+    align-items: center;
+    padding: 12px 5%;
+    gap: 120px;
+    background: var(--white);
+    border-bottom: 1px solid #f0f0f0;
+    position: sticky;
+    top: 71px; 
+    z-index: 100;
+}
+
+nav a {
+    text-decoration: none;
+    color: var(--text-dark);
+    font-size: 18px;
+    font-weight: 700;
+    transition: color 0.3s ease;
+}
+
+nav a:hover, 
+nav a.active {
+    color: var(--primary-purple);
+}
+
+.menu-btn {
+    margin-left: auto;
+    width: 40px;
+    height: 40px;
+    background-color: #D9D9D9;
+    border-radius: 4px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    border: none;
+}
+
+.menu-btn span {
+    display: block;
+    width: 20px;
+    height: 2.5px;
+    background-color: #555;
+    border-radius: 2px;
+}
 
 /* ========================================
    通用 Navbar 容器
@@ -197,23 +246,118 @@ header {
    ======================================== */
 
 footer {
+    border-top: 50px solid transparent;
+    background-clip: padding-box;
     background-color: var(--primary-purple);
     color: var(--white);
     padding: 40px;
     text-align: center;
 }
 
+
 /* ========================================
-   響應式設計
+   全站通用 Drawer (側邊欄) 樣式
    ======================================== */
 
-@media (max-width: 768px) {
-    .search-bar {
-        width: 100%;
-    }
+/* 遮罩層 - 預設隱藏 */
+.overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.4);
+    z-index: 2000;
+    display: none; /* 關鍵：平時隱藏 */
+}
 
-    .auth-buttons {
-        flex-wrap: wrap;
-        gap: 10px;
-    }
+.overlay.active {
+    display: block;
+}
+
+/* 側邊選單本體 */
+.drawer {
+    position: fixed;
+    top: 0;
+    right: -320px; /* 關鍵：預設在畫面右側外面 */
+    width: 320px;
+    height: 100%;
+    background: #F0F0F0;
+    z-index: 2001;
+    transition: right 0.3s ease;
+    padding: 40px;
+    box-shadow: var(--shadow-lg);
+}
+
+.drawer.active {
+    right: 0; /* 激活時滑入畫面 */
+}
+
+/* 調整關閉按鈕樣式 */
+#closeDrawer {
+    transition: color 0.2s;
+}
+
+#closeDrawer:hover {
+    color: var(--primary-purple);
+}
+
+/* ========================================
+   全站通用 Filter Bar (膠囊導覽列)
+   ======================================== */
+.filter-bar {
+    padding: 15px 5%;
+    background-color: #fff;
+    border-bottom: 1px solid #f0f0f0;
+    position: static;
+    top: 115px; /* 這裡會卡在導覽列下方 */
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    overflow-x: auto; /* 寬度不足時可左右滑動 */
+    white-space: nowrap;
+}
+
+/* 隱藏捲動條 */
+.filter-bar::-webkit-scrollbar {
+    display: none;
+}
+
+/* 膠囊預設樣式：淺灰色背景 + 黑色文字 */
+.chip {
+    padding: 8px 22px;
+    border-radius: 25px;
+    border: none;
+    background-color: #f0f0f0; /* 淺灰色 */
+    color: #333333;           /* 黑色文字 */
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* 滑鼠滑過時稍微加深 */
+.chip:hover:not(.active) {
+    background-color: #e5e5e5;
+}
+
+/* 垂直分割線 */
+.filter-divider {
+    width: 1px;
+    height: 20px;
+    background-color: #ddd;
+    margin: 0 5px;
+    flex-shrink: 0;
+}
+
+/* --- 激活狀態 (點選後) --- */
+
+/* 預設紫色 (用於 Buy & Giveaway) */
+.chip.active {
+    background-color: var(--primary-purple);
+    color: white;
 }

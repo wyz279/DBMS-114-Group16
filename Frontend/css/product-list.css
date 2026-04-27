@@ -1,0 +1,40 @@
+.main-container.full-width {
+    display: block; 
+    max-width: 1300px; 
+    margin: 40px auto;
+    padding: 0 5%;
+}
+
+.product-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr); /* 電腦版一行 4 個 */
+    grid-gap: 30px;
+}
+
+/* 保持卡片樣式 */
+.product-card {
+    display: flex;
+    flex-direction: column;
+    text-decoration: none;
+    color: inherit;
+}
+
+.product-image {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    background-color: #E5E5E5;
+    border-radius: 8px;
+    margin-bottom: 12px;
+}
+
+.product-name {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 5px;
+}
+
+.product-price {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--primary-purple);
+}
