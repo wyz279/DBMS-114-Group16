@@ -1,22 +1,17 @@
-//只負責全域設定與啟動
+// item.js 
 import express from "express";
 import fs from "fs";
+import cors from "cors"; 
 import itemRoutes from "./routes/itemRoutes.js";
-import authRoutes from "./routes/authRoutes.js";
+import authRoutes from "./routes/authRoutes.js"; 
+import userRoutes from "./routes/userRoutes.js"; // 個人頁面
 
 const app = express();
+const port = 3000;
 
 // 基礎設定
 app.use(express.json());
-
-// CORS 設定
-app.use((req, res, next) => {
-    res.setHeader("Access-Control-Allow-Origin", "*");
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
-    if (req.method === 'OPTIONS') return res.sendStatus(200);
-    next();
-});
+app.use(cors()); // 還是用專業的 cors 最乾淨安全
 
 // 靜態資源與資料夾檢查
 app.use('/uploads', express.static('uploads'));
@@ -24,7 +19,10 @@ app.use(express.static('public'));
 if (!fs.existsSync('uploads/')) fs.mkdirSync('uploads/');
 
 // --- 路由掛載 ---
-app.use("/items", itemRoutes);
-app.use("/auth", authRoutes);
+app.use("/items", itemRoutes);         // 商品路由
+app.use("/auth", authRoutes);          // 登入註冊路由 
+app.use("/api/user", userRoutes);      // 個人頁面路由 
 
-app.listen(3000, () => console.log("✅ Server running on port 3000"));
+app.listen(port, () => {
+  console.log(`✅ 伺服器已啟動：http://localhost:${port} `);
+});

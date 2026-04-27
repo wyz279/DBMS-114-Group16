@@ -30,6 +30,64 @@ router.put('/:id', async (req, res) => {
   }
 });
 
+
+// 個人頁面進階功能
+// [GET] 1. 讀取個人的交易紀錄 (包含買與賣)
+router.get('/:id/transactions', async (req, res) => {
+  try {
+    const userId = req.params.id;
+    // 撈出此人參與過的所有交易（不論是當賣家還是買家）
+    const sql = `
+      SELECT * FROM transactions 
+      WHERE seller_id = ? OR buyer_id = ?
+      ORDER BY transaction_id DESC
+    `;
+    const [rows] = await pool.execute(sql, [userId, userId]);
+    res.json({ success: true, data: rows });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// [GET] 2. 讀取個人的收到的所有評價 (根據我們昨天對齊的 ERD 架構！)
+router.get('/:id/ratings', async (req, res) => {
+  try {
+    const userId = req.params.id;
+    // 去 rating 表撈受評者(ratee_id)是自己的評價，順便 Join 出是誰給的評(rater_id)
+    const sql = `
+      SELECT r.rating_id, r.score, r.comment, r.rating_time, u.username AS rater_name
+      FROM rating r
+      JOIN user u ON r.rater_id = u.user_id
+      WHERE r.ratee_id = ?
+      ORDER BY r.rating_time DESC
+    `;
+    const [rows] = await pool.execute(sql, [userId]);
+    res.json({ success: true, data: rows });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// [GET] 3. 讀取個人的上架商品 (小捷徑)
+// 在 itemController.js 已經寫好可以根據 user_id 篩選的邏輯了
+// 但為了讓你的 /api/user 路由完整，我們在這邊也補一個專屬的導向！
+router.get('/:id/items', async (req, res) => {
+  try {
+    const userId = req.params.id;
+    // 直接去 item 表撈這個人上架的所有東西
+    const sql = `
+      SELECT * FROM item 
+      WHERE owner_id = ? 
+      ORDER BY create_date DESC
+    `;
+    const [rows] = await pool.execute(sql, [userId]);
+    res.json({ success: true, data: rows });
+  } catch (error) {
+    // 萬一 item 表的結構有被改成別的（如 rent_item），會回傳錯誤，到時候前端直接 call /items?user_id=123 即可
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 // [GET] 讀取交易清單
 router.get('/:id/transactions', async (req, res) => {
   try {
