@@ -4,37 +4,8 @@
 
 document.addEventListener('DOMContentLoaded', function() {
     initDrawer();
+    checkAuthAndRenderHeader();
 });
-
-/**
- * 初始化 Drawer 菜單
- */
-function initDrawer() {
-    const openBtn = document.getElementById('openDrawer');
-    const closeBtn = document.getElementById('closeDrawer');
-    const drawer = document.getElementById('drawer');
-    const overlay = document.getElementById('overlay');
-
-    if (!openBtn || !drawer) return;
-
-    openBtn.addEventListener('click', () => {
-        drawer.classList.add('active');
-        overlay.classList.add('active');
-    });
-
-    if (closeBtn) {
-        closeBtn.addEventListener('click', hideDrawer);
-    }
-
-    if (overlay) {
-        overlay.addEventListener('click', hideDrawer);
-    }
-
-    function hideDrawer() {
-        drawer.classList.remove('active');
-        overlay.classList.remove('active');
-    }
-}
 
 /**
  * 搜尋功能（預留）
@@ -58,18 +29,48 @@ document.addEventListener('DOMContentLoaded', function() {
     
     chips.forEach(chip => {
         chip.addEventListener('click', function() {
-            // 找到同一個導覽列中的當前 active 按鈕
             const parent = this.parentElement;
             const currentActive = parent.querySelector('.active');
             
-            // 移除舊的 active，幫點擊的加上 active
             if (currentActive) {
                 currentActive.classList.remove('active');
             }
             this.classList.add('active');
             
-            // 這裡未來可以加入篩選功能的代碼
             console.log('正在篩選：' + this.innerText);
         });
     });
+
+    checkAuthAndRenderHeader();
 });
+
+function checkAuthAndRenderHeader() {
+    const authButtons = document.querySelector('.auth-buttons');
+    if (!authButtons) return;
+
+    const user = JSON.parse(localStorage.getItem('currentUser'));
+
+    if (user) {
+        // 如果有登入，把原本的 Sign in 按鈕換成 頭像+訊息
+        authButtons.innerHTML = `
+            <div class="header-user-actions" style="display:flex; align-items:center; gap:15px;">
+                <div class="msg-icon" onclick="alert('Open Chat List')" style="cursor:pointer; color:var(--primary-purple); font-size:20px;">
+                    <i class="fas fa-comment-dots"></i>
+                </div>
+                <a href="profile.html" style="text-decoration:none;">
+                    <div class="user-avatar" style="width:35px; height:35px; border-radius:50%; overflow:hidden; border:2px solid var(--primary-purple);">
+                        <img src="${user.avatar}" style="width:100%; height:100%; object-fit:cover;">
+                    </div>
+                </a>
+                <a href="sell.html" class="btn-sell">Sell & Share</a>
+                <button onclick="logoutUser()" style="background:none; border:none; color:#999; cursor:pointer; font-size:12px;">Logout</button>
+            </div>
+        `;
+    }
+}
+
+// 登出功能
+function logoutUser() {
+    localStorage.removeItem('currentUser');
+    window.location.reload();
+}

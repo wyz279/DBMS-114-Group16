@@ -1,0 +1,13 @@
+{
+  "users": [
+    {
+      "email": "test@nccu.edu.tw",
+      "password": "password123",
+      "nickname": "政大小當家",
+      "avatar": "https://api.dicebear.com/7.x/avataaars/svg?seed=Felix",
+      "credit_score": 100,
+      "trade_rating": "5.0",
+      "bio": "傳播學院大三，誠信交易。"
+    }
+  ]
+}

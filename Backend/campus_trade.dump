@@ -1,6 +1,6 @@
 -- MySQL dump 10.13  Distrib 8.0.18, for Win64 (x86_64)
 --
--- Host: localhost    Database: campus_trade_db
+-- Host: localhost    Database: campus_trade
 -- ------------------------------------------------------
 -- Server version	8.0.41
 
@@ -170,18 +170,18 @@ DROP TABLE IF EXISTS `rating`;
 CREATE TABLE `rating` (
   `rating_id` int NOT NULL AUTO_INCREMENT,
   `transaction_id` int NOT NULL,
-  `seller_id` int NOT NULL,
-  `buyer_id` int NOT NULL,
+  `rater_id` int NOT NULL,
+  `ratee_id` int NOT NULL,
   `score` int DEFAULT NULL,
   `comment` text,
   `rating_time` datetime DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`rating_id`),
   KEY `transaction_id` (`transaction_id`),
-  KEY `seller_id` (`seller_id`),
-  KEY `buyer_id` (`buyer_id`),
+  KEY `fk_rating_rater` (`rater_id`),
+  KEY `fk_rating_ratee` (`ratee_id`),
+  CONSTRAINT `fk_rating_ratee` FOREIGN KEY (`ratee_id`) REFERENCES `user` (`user_id`),
+  CONSTRAINT `fk_rating_rater` FOREIGN KEY (`rater_id`) REFERENCES `user` (`user_id`),
   CONSTRAINT `rating_ibfk_1` FOREIGN KEY (`transaction_id`) REFERENCES `transactions` (`transaction_id`),
-  CONSTRAINT `rating_ibfk_2` FOREIGN KEY (`seller_id`) REFERENCES `user` (`user_id`),
-  CONSTRAINT `rating_ibfk_3` FOREIGN KEY (`buyer_id`) REFERENCES `user` (`user_id`),
   CONSTRAINT `rating_chk_1` CHECK (((`score` >= 1) and (`score` <= 5)))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -208,8 +208,9 @@ CREATE TABLE `report` (
   `reported_user_id` int NOT NULL,
   `transaction_id` int DEFAULT NULL,
   `reason` text NOT NULL,
+  `comment` text,
   `status` enum('pending','investigating','resolved') DEFAULT 'pending',
-  `reported_at` datetime DEFAULT CURRENT_TIMESTAMP,
+  `reported_time` datetime DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`report_id`),
   KEY `reporter_id` (`reporter_id`),
   KEY `reported_user_id` (`reported_user_id`),
@@ -244,10 +245,7 @@ CREATE TABLE `transactions` (
   `transaction_type` enum('sell','request','rent','giveaway') NOT NULL,
   `final_price` decimal(10,2) DEFAULT '0.00',
   `deposit_paid` decimal(10,2) DEFAULT '0.00',
-  `meetup_time` datetime DEFAULT NULL,
-  `meetup_location` varchar(255) DEFAULT NULL,
   `status` enum('pending','confirmed','completed','cancelled') DEFAULT 'pending',
-  `otp_code` varchar(10) DEFAULT NULL COMMENT '防詐騙驗證碼',
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`transaction_id`),
   KEY `item_id` (`item_id`),
@@ -278,6 +276,7 @@ DROP TABLE IF EXISTS `user`;
 CREATE TABLE `user` (
   `user_id` int NOT NULL AUTO_INCREMENT,
   `username` varchar(50) NOT NULL,
+  `nickname` varchar(50) DEFAULT NULL,
   `email` varchar(100) NOT NULL,
   `password` varchar(255) NOT NULL,
   `phone` varchar(20) DEFAULT NULL,
@@ -299,7 +298,7 @@ LOCK TABLES `user` WRITE;
 UNLOCK TABLES;
 
 --
--- Dumping routines for database 'campus_trade_db'
+-- Dumping routines for database 'campus_trade'
 --
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
@@ -311,4 +310,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-04-12 13:33:00
+-- Dump completed on 2026-04-27 19:31:05

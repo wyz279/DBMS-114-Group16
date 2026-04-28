@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>CampuShare - Search Home</title>
+    <link rel="stylesheet" href="css/global.css">
+    <link rel="stylesheet" href="css/homepage.css">
+    <style>
+        /* 結合原本 itemManagement 的卡片風格 */
+        .product-card { border: 1px solid #ccc; padding: 15px; background: white; border-radius: 8px; }
+        .product-image img { width: 100%; height: 200px; object-fit: cover; border-radius: 4px; }
+        .type-tabs { display: flex; gap: 20px; margin-bottom: 30px; border-bottom: 2px solid #f0f0f0; padding-bottom: 10px; }
+        .type-tab { cursor: pointer; font-weight: 700; color: #555; font-size: 18px; }
+        .type-tab.active { color: #8367C7; border-bottom: 3px solid #8367C7; }
+        .sidebar-filter { background: #f9f9f9; padding: 20px; border-radius: 8px; }
+    </style>
+</head>
+<body>
+    <header style="display: flex; align-items: center; justify-content: space-between; padding: 10px 5%; background: white; position: sticky; top: 0; z-index: 1000; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
+        <a href="searchHome.html" class="logo" style="text-decoration: none; color: #8367C7; font-size: 24px; font-weight: 900;">CampuShare</a>
+        
+        <div class="search-bar-group">
+            <select id="main-category" onchange="syncSubCategoriesOnly()"> 
+                <option value="">所有主要分類</option>
+            </select>
+
+            <select id="sub-category"> 
+                <option value="">請先選擇主要分類</option>
+            </select>
+
+            <input type="text" id="keyword-input" placeholder="搜尋商品...">
+            <button onclick="executeFinalSearch()">Search🔍</button>
+        </div>
+
+        <div class="auth-buttons">
+            <a href="itemManagement.html" class="btn-sell" style="text-decoration: none; background: #8367C7; color: white; padding: 8px 15px; border-radius: 20px; font-size: 14px; font-weight: 700;">管理</a>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <div class="content-area">
+            <div class="type-tabs">
+                <div class="type-tab active" onclick="filterByType('all', this)">All</div>
+                <div class="type-tab" onclick="filterByType('sale', this)">Sale</div>
+                <div class="type-tab" onclick="filterByType('rent', this)">Rent</div>
+                <div class="type-tab" onclick="filterByType('wanted', this)">Wanted (ISO)</div>
+                <div class="type-tab" onclick="filterByType('wanted_rent', this)">Wanted Rent</div>
+            </div>
+
+            <h2 id="display-title" class="category-title">New Arrivals</h2>
+            <div class="product-grid" id="item-container">
+                <p>⌛ 載入中...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = "http://localhost:3000/items";
+        let currentFilters = { search: '', item_type: '', category_id: '' };
+
+        window.onload = async () => {
+            fetchItems();
+            loadCategories();
+        };
+
+        // 核心功能：向後端 getDisplayItems API 請求資料 (使用 Raw SQL 邏輯)
+        async function fetchItems() {
+            const container = document.getElementById('item-container');
+            const query = new URLSearchParams(currentFilters).toString();
+            
+            try {
+                const res = await fetch(`${API_BASE}/display?${query}`);
+                const result = await res.json();
+                
+                if (result.success && result.data.length > 0) {
+                    renderItems(result.data);
+                } else {
+                    container.innerHTML = "<p>找不到符合條件的商品。</p>";
+                }
+            } catch (err) {
+                // 修正點：移除 \"，改為正常引號
+                console.error("載入失敗:", err); 
+                container.innerHTML = "<p>連線伺服器失敗。</p>";
+            }
+        }
+
+        function renderItems(items) {
+            const container = document.getElementById('item-container');
+            
+            container.innerHTML = items.map(item => {
+                // 1. 處理價格顯示邏輯 (維持原樣)
+                let priceDisplay = "";
+                const typeLabel = item.item_type ? item.item_type.toUpperCase() : "N/A";
+                switch(item.item_type) {
+                    case 'sale': priceDisplay = `Price: $${item.p1}`; break;
+                    case 'wanted': priceDisplay = `Budget: $${item.p1} ~ $${item.p2}`; break;
+                    case 'rent': priceDisplay = `Daily Rent: $${item.p1}<br>(Deposit: $${item.p2})`; break;
+                    case 'wanted_rent': priceDisplay = `Rent Budget: $${item.p1}~$${item.p2}<br>(Deposit: $${item.p3}~$${item.p4})`; break;
+                    default: priceDisplay = `Price: $${item.p1 || 'N/A'}`;
+                }
+
+                // 2. [核心修正] 處理分類顯示邏輯 (父類別 > 子類別)
+                // 確保變數名稱 main_category_name 與後端 SQL 回傳一致
+                const mainCat = item.main_category_name || "Unknown";
+                const subCat = item.sub_category_name || "Uncategorized";
+                const categoryLabel = `${mainCat} > ${subCat}`;
+
+                return `
+                    <div class="product-card">
+                        <div class="product-image">
+                            ${item.images && item.images.length > 0 
+                                ? `<img src="http://localhost:3000/uploads/${item.images[0]}">` 
+                                : `<div class="no-img">No Image</div>`
+                            }
+                        </div>
+                        <div style="margin-top:10px;">
+                            <p><strong>Title:</strong> ${item.title}</p>
+                            <p><strong>Transaction:</strong> ${item.item_type.toUpperCase()}</p>
+                            <p><strong>${priceDisplay}</strong></p>
+                            
+                            <p><strong>Category:</strong> ${categoryLabel}</p>
+                            
+                            <p><strong>Description:</strong> ${item.description || "No description"}</p>
+                            <p><strong>Status:</strong> ${item.status || 'Open'}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }      
+
+        // 處理關鍵字搜尋
+        function triggerSearch() {
+            currentFilters.search = document.getElementById('keyword-input').value;
+            fetchItems();
+        }
+
+        // 處理四大類型切換
+        function filterByType(type, el) {
+            document.querySelectorAll('.type-tab').forEach(t => t.classList.remove('active'));
+            el.classList.add('active');
+            currentFilters.item_type = type === 'all' ? '' : type;
+            fetchItems();
+        }
+
+        // 載入右側分類選單 (從資料庫)
+        // 修改後的載入分類邏輯
+        let allCategories = []; // 全域變數存放所有分類
+
+        async function loadCategories() {
+            try {
+                // 注意：網址必須包含 /items
+                const res = await fetch(`http://localhost:3000/items/categories`);
+                allCategories = await res.json();
+                
+                const mainDropdown = document.getElementById('main-category');
+                // 篩選出大類：parent_id 為 null 或 0 的項目
+                const mainCats = allCategories.filter(c => !c.parent_id);
+                
+                mainCats.forEach(c => {
+                    const opt = document.createElement('option');
+                    opt.value = c.category_id;
+                    opt.textContent = c.category_name;
+                    mainDropdown.appendChild(opt);
+                });
+            } catch (err) {
+                console.error("連線失敗:", err);
+            }
+        }
+
+        // 1. 修改：僅同步子類別清單，不執行搜尋
+        function syncSubCategoriesOnly() {
+            const mainId = document.getElementById('main-category').value;
+            const subDropdown = document.getElementById('sub-category');
+            subDropdown.innerHTML = '<option value="">所有子類</option>';
+            
+            if (mainId) {
+                const subCats = allCategories.filter(c => c.parent_id == mainId);
+                subCats.forEach(c => {
+                    const opt = document.createElement('option');
+                    opt.value = c.category_id;
+                    opt.textContent = c.category_name;
+                    subDropdown.appendChild(opt);
+                });
+            }
+        }
+
+        // 2. 新增：整合所有條件後才執行的搜尋函式
+        function executeFinalSearch() {
+            // 1. 抓取關鍵字
+            currentFilters.search = document.getElementById('keyword-input').value;
+            
+            // 2. 核心邏輯修正：判斷篩選層級
+            const mainId = document.getElementById('main-category').value;
+            const subId = document.getElementById('sub-category').value;
+
+            // 如果有選子類，就用子類 ID 搜尋；如果沒選子類但有選大類，就用大類 ID 搜尋
+            currentFilters.category_id = subId || mainId || '';
+
+            // 3. 更新 UI 並執行請求
+            document.getElementById('display-title').innerText = currentFilters.search ? `Search: ${currentFilters.search}` : "New Arrivals";
+            fetchItems();
+        }
+
+        // 3. 原本的 triggerSearch 也可以導向 executeFinalSearch 以保持一致
+        function triggerSearch() {
+            executeFinalSearch();
+        }
+
+        function filterByCat(id) {
+            currentFilters.category_id = id;
+            fetchItems();
+        }
+    </script>
+</body>
+</html>

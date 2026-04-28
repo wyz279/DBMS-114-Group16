@@ -179,6 +179,7 @@ nav {
     align-items: center;
     padding: 12px 5%;
     gap: 120px;
+    justify-content: center;
     background: var(--white);
     border-bottom: 1px solid #f0f0f0;
     position: sticky;
@@ -199,28 +200,6 @@ nav a.active {
     color: var(--primary-purple);
 }
 
-.menu-btn {
-    margin-left: auto;
-    width: 40px;
-    height: 40px;
-    background-color: #D9D9D9;
-    border-radius: 4px;
-    cursor: pointer;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    gap: 4px;
-    border: none;
-}
-
-.menu-btn span {
-    display: block;
-    width: 20px;
-    height: 2.5px;
-    background-color: #555;
-    border-radius: 2px;
-}
 
 /* ========================================
    通用 Navbar 容器
@@ -256,81 +235,31 @@ footer {
 
 
 /* ========================================
-   全站通用 Drawer (側邊欄) 樣式
-   ======================================== */
-
-/* 遮罩層 - 預設隱藏 */
-.overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: rgba(0, 0, 0, 0.4);
-    z-index: 2000;
-    display: none; /* 關鍵：平時隱藏 */
-}
-
-.overlay.active {
-    display: block;
-}
-
-/* 側邊選單本體 */
-.drawer {
-    position: fixed;
-    top: 0;
-    right: -320px; /* 關鍵：預設在畫面右側外面 */
-    width: 320px;
-    height: 100%;
-    background: #F0F0F0;
-    z-index: 2001;
-    transition: right 0.3s ease;
-    padding: 40px;
-    box-shadow: var(--shadow-lg);
-}
-
-.drawer.active {
-    right: 0; /* 激活時滑入畫面 */
-}
-
-/* 調整關閉按鈕樣式 */
-#closeDrawer {
-    transition: color 0.2s;
-}
-
-#closeDrawer:hover {
-    color: var(--primary-purple);
-}
-
-/* ========================================
    全站通用 Filter Bar (膠囊導覽列)
    ======================================== */
 .filter-bar {
     padding: 15px 5%;
     background-color: #fff;
     border-bottom: 1px solid #f0f0f0;
-    position: static;
-    top: 115px; /* 這裡會卡在導覽列下方 */
+    position: static; /* 配合 ISO 頁面不浮動 */
     z-index: 90;
     display: flex;
     align-items: center;
     gap: 12px;
-    overflow-x: auto; /* 寬度不足時可左右滑動 */
+    overflow-x: auto;
     white-space: nowrap;
 }
 
-/* 隱藏捲動條 */
 .filter-bar::-webkit-scrollbar {
     display: none;
 }
 
-/* 膠囊預設樣式：淺灰色背景 + 黑色文字 */
 .chip {
     padding: 8px 22px;
     border-radius: 25px;
     border: none;
-    background-color: #f0f0f0; /* 淺灰色 */
-    color: #333333;           /* 黑色文字 */
+    background-color: #f0f0f0;
+    color: #333333;
     font-size: 14px;
     font-weight: 600;
     cursor: pointer;
@@ -340,12 +269,15 @@ footer {
     gap: 6px;
 }
 
-/* 滑鼠滑過時稍微加深 */
 .chip:hover:not(.active) {
     background-color: #e5e5e5;
 }
 
-/* 垂直分割線 */
+.chip.active {
+    background-color: var(--primary-purple);
+    color: white;
+}
+
 .filter-divider {
     width: 1px;
     height: 20px;
@@ -354,10 +286,45 @@ footer {
     flex-shrink: 0;
 }
 
-/* --- 激活狀態 (點選後) --- */
+/* Header 動作區 */
+.header-actions { display: flex; align-items: center; gap: 20px; }
 
-/* 預設紫色 (用於 Buy & Giveaway) */
-.chip.active {
-    background-color: var(--primary-purple);
-    color: white;
+/* 圓形頭像 */
+.avatar-circle {
+    width: 40px; height: 40px; border-radius: 50%;
+    overflow: hidden; border: 2px solid var(--primary-purple-light);
+    cursor: pointer; transition: 0.3s;
 }
+.avatar-circle:hover { transform: scale(1.1); }
+
+/* 訊息圖示與紅點 */
+.icon-btn { position: relative; font-size: 22px; color: var(--primary-purple); cursor: pointer; }
+.notification-badge {
+    position: absolute; top: -5px; right: -8px;
+    background: #FF4757; color: white; font-size: 10px;
+    padding: 2px 5px; border-radius: 10px;
+}
+
+/* 下拉選單 */
+.msg-dropdown {
+    position: absolute; top: 60px; right: 0; width: 280px;
+    background: white; border-radius: 12px; box-shadow: var(--shadow-lg);
+    display: none; z-index: 1001; padding: 15px;
+}
+.msg-dropdown.show { display: block; }
+.msg-item { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid #eee; cursor: pointer; }
+.msg-item:hover { background: var(--light-gray); }
+
+/* Messenger 小方框 */
+.mini-chat-box {
+    position: fixed; bottom: 0; right: 80px; width: 300px; height: 400px;
+    background: white; border-radius: 12px 12px 0 0; box-shadow: var(--shadow-lg);
+    display: none; flex-direction: column; z-index: 2000;
+}
+.chat-header { 
+    background: var(--primary-purple); color: white; padding: 10px;
+    border-radius: 12px 12px 0 0; display: flex; justify-content: space-between;
+}
+.chat-body { flex: 1; padding: 10px; overflow-y: auto; background: #f9f9f9; }
+.chat-input { display: flex; padding: 10px; border-top: 1px solid #eee; }
+.chat-input input { flex: 1; border: none; background: #eee; padding: 8px; border-radius: 20px; }

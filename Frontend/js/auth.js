@@ -51,31 +51,39 @@ function switchForm(formName) {
  */
 async function handleLogin(event) {
     event.preventDefault();
+    console.log("1. 登入按鈕已觸發");
 
     const email = this.querySelector('input[type="email"]').value;
     const password = this.querySelector('input[type="password"]').value;
 
-    if (!validateEmail(email)) {
-        alert('Please enter a valid email address');
-        return;
-    }
-
-    if (password.length < 6) {
-        alert('Password must be at least 6 characters');
-        return;
-    }
-
     try {
-        const result = await loginUser(email, password);
-        if (result.success) {
-            localStorage.setItem('authToken', result.token);
-            window.location.href = 'index.html';
-        } else {
-            alert(result.message || 'Login failed');
+        console.log("2. 開始 Fetch users.json...");
+        const response = await fetch('users.json');
+        
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
         }
+
+        const text = await response.text(); // 先讀取成文字
+        console.log("3. 讀取到的原始內容是:", text);
+
+        const data = JSON.parse(text); // 手動轉換成 JSON
+        console.log("4. JSON 解析成功:", data);
+        
+        const user = data.users.find(u => u.email === email && u.password === password);
+
+        if (user) {
+            localStorage.setItem('currentUser', JSON.stringify(user));
+            alert('Welcome back, ' + user.nickname + '!');
+            window.location.href = 'index.html'; 
+        } else {
+            alert('Invalid email or password');
+        }
+        
     } catch (error) {
-        console.error('Login error:', error);
-        alert('An error occurred during login');
+        console.error('5. 偵錯回報 - 錯誤訊息:', error.message);
+        console.error('5. 偵錯回報 - 完整內容:', error);
+        alert('發生錯誤：' + error.message);
     }
 }
 
