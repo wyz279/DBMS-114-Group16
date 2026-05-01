@@ -21,7 +21,6 @@
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
         body { background-color: var(--bg-light); color: var(--text-dark); }
 
-        /* Navbar (與 index 同步) */
         header {
             background: var(--white);
             padding: 15px 5%;
@@ -239,7 +238,7 @@
         const user = JSON.parse(localStorage.getItem('currentUser'));
         if (!user) {
             alert('Please login first');
-            window.location.href = 'login_signup.html';
+            window.location.href = 'auth.html';
             return;
         }
 

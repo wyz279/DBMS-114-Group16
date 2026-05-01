@@ -1,5 +1,3 @@
-/* css/iso.css */
-
 .iso-layout {
     max-width: 1200px;
     margin: 40px auto;
@@ -42,7 +40,6 @@
     transform: scale(1.05);
 }
 
-/* 網格設定：一行三張卡片，很有留言板感 */
 .iso-grid {
     margin-top: 10px;
     display: grid;
@@ -50,7 +47,6 @@
     gap: 30px;
 }
 
-/* 卡片基礎設計 */
 .iso-post-card {
     background-color: white;
     border-radius: 12px;
@@ -66,7 +62,6 @@
     box-shadow: var(--shadow-lg);
 }
 
-/* 區分類型的小標籤 */
 .card-tag {
     display: inline-block;
     font-size: 11px;
@@ -77,7 +72,6 @@
     margin-bottom: 15px;
 }
 
-/* Buy 類型樣式：左側紫色條 */
 .iso-post-card.buy {
     border-left: 6px solid var(--primary-purple);
 }
@@ -86,7 +80,6 @@
     color: var(--primary-purple);
 }
 
-/* Rent 類型樣式：左側粉紅色條 (或是你喜歡的顏色) */
 .iso-post-card.rent {
     border-left: 6px solid #eebbc3;
 }
@@ -158,9 +151,9 @@
 }
 
 .iso-layout .filter-bar {
-    padding: 5px 0;      /* 縮短上下內距，原本可能是 15px 或 20px */
+    padding: 5px 0;   
     display: flex;
-    align-items: center;  /* 確保膠囊在該行內高低置中 */
-    border: none;         /* 移除可能的邊框干擾視覺高度 */
-    margin-bottom: 30px;  /* 增加下方外距，解決商品格頂住界線的問題 */
+    align-items: center;  
+    border: none; 
+    margin-bottom: 30px;  
 }
