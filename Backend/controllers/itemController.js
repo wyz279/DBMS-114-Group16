@@ -179,7 +179,9 @@ export const getCategories = async (req, res) => {
 // itemController.js 內的 getDisplayItems 函式
 export const getDisplayItems = async (req, res) => {
     try {
-        const { search, category_id, item_type } = req.query;
+        const { search, category_id, item_type, sort, min_price, max_price } = req.query;
+
+        // 1. 處理子查詢 (UNION 部分) 的篩選條件與參數
         let subWhere = "WHERE 1=1";
         let subParams = [];
 
@@ -189,14 +191,47 @@ export const getDisplayItems = async (req, res) => {
         }
         
         if (category_id) {
-            // 修正：IN 子查詢有兩個問號
             subWhere += ` AND (category_id = ? OR category_id IN (SELECT category_id FROM category WHERE parent_id = ?))`;
             subParams.push(category_id, category_id);
         }
 
-        // 核心修正：finalParams 必須是 subParams 的四倍 (對應 4 個 UNION)
-        const finalParams = [...subParams, ...subParams, ...subParams, ...subParams];
+        // 2. 處理外部查詢的篩選條件 (WHERE 1=1 之後的部分)
+        let finalWhere = ""; 
+        let finalWhereParams = [];
 
+        if (item_type && item_type !== 'all') {
+            finalWhere += " AND all_items.item_type = ?";
+            finalWhereParams.push(item_type);
+        }
+
+        // 價格區間篩選[cite: 26]
+        if (min_price) {
+            finalWhere += " AND all_items.p1 >= ?";
+            finalWhereParams.push(Number(min_price));
+        }
+        if (max_price) {
+            finalWhere += " AND all_items.p1 <= ?";
+            finalWhereParams.push(Number(max_price));
+        }
+
+        // 3. 核心修正：整合最終參數陣列 (順序極重要：4組子查詢參數 + 外部篩選參數)
+        const finalParams = [
+            ...subParams, // sale_item
+            ...subParams, // wanted_item
+            ...subParams, // rent_item
+            ...subParams, // wanted_rent_item
+            ...finalWhereParams
+        ];
+
+        // 4. 動態決定排序邏輯
+        let orderByClause = "ORDER BY create_date DESC"; 
+        switch (sort) {
+            case 'oldest': orderByClause = "ORDER BY create_date ASC"; break;
+            case 'price_high': orderByClause = "ORDER BY p1 DESC"; break;
+            case 'price_low': orderByClause = "ORDER BY p1 ASC"; break;
+        }
+
+        // 5. 組合最終 SQL 語句 (確保沒有非程式碼標記)[cite: 26]
         const sql = `
             SELECT 
                 all_items.item_id,
@@ -225,15 +260,10 @@ export const getDisplayItems = async (req, res) => {
             LEFT JOIN category c1 ON all_items.category_id = c1.category_id
             LEFT JOIN category c2 ON c1.parent_id = c2.category_id
             LEFT JOIN item_image img ON all_items.item_id = img.item_id AND all_items.item_type = img.item_type
-            
-            ${item_type && item_type !== 'all' ? "WHERE all_items.item_type = ?" : ""}
+            WHERE 1=1 ${finalWhere} 
             GROUP BY all_items.item_id, all_items.item_type
-            ORDER BY create_date DESC
+            ${orderByClause}
         `;
-
-        if (item_type && item_type !== 'all') {
-            finalParams.push(item_type);
-        }
 
         const [rows] = await mysqlConnectionPool.query(sql, finalParams);
         const formattedRows = rows.map(row => ({

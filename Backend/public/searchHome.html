@@ -29,7 +29,23 @@
             </select>
 
             <input type="text" id="keyword-input" placeholder="搜尋商品...">
+            <div style="display: inline-block; margin-left: 10px;">
+                <input type="number" id="min-price-input" placeholder="Min $" style="width: 70px;">
+                <span>~</span>
+                <input type="number" id="max-price-input" placeholder="Max $" style="width: 70px;">
+            </div>
             <button onclick="executeFinalSearch()">Search🔍</button>
+        </div>
+
+        <!-- searchHome.html -->
+        <div class="sort-group" style="margin: 10px 5%; text-align: right;">
+            <label for="sort-select" style="font-weight: 700; color: #555;">排序方式：</label>
+            <select id="sort-select" onchange="triggerSort()">
+                <option value="newest">最新發布 (預設)</option>
+                <option value="oldest">由舊到新</option>
+                <option value="price_high">價格：高到低</option>
+                <option value="price_low">價格：低到高</option>
+            </select>
         </div>
 
         <div class="auth-buttons">
@@ -56,7 +72,14 @@
 
     <script>
         const API_BASE = "http://localhost:3000/items";
-        let currentFilters = { search: '', item_type: '', category_id: '' };
+        let currentFilters = { 
+            search: '', 
+            item_type: '', 
+            category_id: '',
+            sort: 'newest', // 增加 sort 欄位，預設為 newest[cite: 34]
+            min_price: '', // 新增最低價
+            max_price: ''  // 新增最高價        
+        };
 
         window.onload = async () => {
             fetchItems();
@@ -66,8 +89,20 @@
         // 核心功能：向後端 getDisplayItems API 請求資料 (使用 Raw SQL 邏輯)
         async function fetchItems() {
             const container = document.getElementById('item-container');
-            const query = new URLSearchParams(currentFilters).toString();
             
+            // 核心修正：手動建立物件，確保 sort 屬性一定會被包含[cite: 31]
+            const queryObj = {
+                search: currentFilters.search || '',
+                item_type: currentFilters.item_type || '',
+                category_id: currentFilters.category_id || '',
+                sort: currentFilters.sort || 'newest' ,
+                min_price: currentFilters.min_price || '',
+                max_price: currentFilters.max_price || ''
+            };
+            
+            const query = new URLSearchParams(queryObj).toString();
+            console.log("正在發送請求參數:", query); // 除錯用，請查看 Console
+
             try {
                 const res = await fetch(`${API_BASE}/display?${query}`);
                 const result = await res.json();
@@ -78,8 +113,7 @@
                     container.innerHTML = "<p>找不到符合條件的商品。</p>";
                 }
             } catch (err) {
-                // 修正點：移除 \"，改為正常引號
-                console.error("載入失敗:", err); 
+                console.error("載入失敗:", err);
                 container.innerHTML = "<p>連線伺服器失敗。</p>";
             }
         }
@@ -189,15 +223,16 @@
             // 1. 抓取關鍵字
             currentFilters.search = document.getElementById('keyword-input').value;
             
-            // 2. 核心邏輯修正：判斷篩選層級
+            // 2. 核心修正：搜尋時必須再次確認目前的排序方式
+            currentFilters.sort = document.getElementById('sort-select').value; 
+            currentFilters.min_price = document.getElementById('min-price-input').value;
+            currentFilters.max_price = document.getElementById('max-price-input').value;
+            // 3. 處理分類層級
             const mainId = document.getElementById('main-category').value;
             const subId = document.getElementById('sub-category').value;
-
-            // 如果有選子類，就用子類 ID 搜尋；如果沒選子類但有選大類，就用大類 ID 搜尋
             currentFilters.category_id = subId || mainId || '';
 
-            // 3. 更新 UI 並執行請求
-            document.getElementById('display-title').innerText = currentFilters.search ? `Search: ${currentFilters.search}` : "New Arrivals";
+            // 執行請求
             fetchItems();
         }
 
@@ -210,6 +245,15 @@
             currentFilters.category_id = id;
             fetchItems();
         }
+
+        // 新增：當下拉選單變更時觸發
+        function triggerSort() {
+            const sortValue = document.getElementById('sort-select').value;
+            console.log("切換排序為:", sortValue); // 加入此行除錯
+            currentFilters.sort = sortValue; 
+            fetchItems(); // 重新發送帶有 sort 參數的請求[cite: 30]
+        }
+        
     </script>
 </body>
 </html>
