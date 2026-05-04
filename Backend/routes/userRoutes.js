@@ -104,4 +104,38 @@ router.get('/:id/transactions', async (req, res) => {
   }
 });
 
+// 產生驗證碼的 API (範例邏輯)
+router.post('/transaction/:t_id/verify', async (req, res) => {
+  // 1. 隨機產生 4 位數
+  const vCode = Math.floor(1000 + Math.random() * 9000); 
+  // 2. 更新到資料庫該筆交易中
+  await pool.execute('UPDATE transactions SET verification_code = ? WHERE transaction_id = ?', [vCode, req.params.t_id]);
+  res.json({ message: "驗證碼已產生！", code: vCode });
+});
+
+// [POST] 驗證並完成交易 (買家輸入驗證碼)
+router.post('/transaction/:t_id/complete', async (req, res) => {
+  try {
+    const { inputCode } = req.body; // 前端傳來的買家輸入數字
+    const t_id = req.params.t_id;
+
+    // 1. 去資料庫抓出這筆交易的正確驗證碼與 item_id
+    const [rows] = await pool.execute('SELECT verification_code, item_id FROM transactions WHERE transaction_id = ?', [t_id]);
+    
+    if (rows.length === 0 || rows[0].verification_code !== parseInt(inputCode)) {
+      return res.status(400).json({ message: "驗證碼錯誤，請重新核對！" });
+    }
+
+    // 2. 驗證成功！更新交易狀態為 'completed' (已完成)
+    await pool.execute('UPDATE transactions SET status = "completed" WHERE transaction_id = ?', [t_id]);
+    
+    // 3. 同步把商品狀態更新為 'sold' (已售出)
+    await pool.execute('UPDATE item SET status = "sold" WHERE item_id = ?', [rows[0].item_id]);
+
+    res.json({ success: true, message: "交易圓滿成功！商品已標示為售出！" });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 export default router; // 🌟 這是 ESM 的導出方式
