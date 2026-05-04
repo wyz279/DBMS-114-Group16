@@ -221,43 +221,147 @@
 
 <script src="js/main.js"></script>
 <script>
-    // 分頁切換邏輯
+    // 1. 分頁切換邏輯
     function switchTab(evt, tabName) {
         const contents = document.getElementsByClassName("tab-content");
         for (let content of contents) content.style.display = "none";
-        
         const tabs = document.getElementsByClassName("tab-btn");
         for (let tab of tabs) tab.classList.remove("active");
-
         document.getElementById(tabName).style.display = "block";
         evt.currentTarget.classList.add("active");
     }
 
-    // 載入個人資料
+    // 2. 核心功能：抓取個人資料
+    async function fetchMyProfile(userId) {
+        try {
+            const response = await fetch(`http://127.0.0.1:3000/api/user/${userId}`);
+            const user = await response.json();
+
+            if (response.ok && user) {
+                document.getElementById('sideNickname').innerText = user.nickname;
+                document.getElementById('sideCredit').innerText = user.credit_score;
+                document.getElementById('sideBio').innerText = user.bio || "這是在政大的第 N 天...";
+                if(user.avatar_url) document.getElementById('sideAvatar').src = user.avatar_url;
+
+                if (user.violation_count > 0) {
+                    const creditEl = document.getElementById('sideCredit');
+                     creditEl.style.color = 'var(--danger-red)';
+                     creditEl.innerText = `${user.credit_score} (違規: ${user.violation_count} 次)`;
+                }
+            }
+            
+            // 抓取評價
+            const ratingRes = await fetch(`http://127.0.0.1:3000/api/user/${userId}/ratings`);
+            const ratingData = await ratingRes.json();
+            if (ratingData.success && ratingData.data.length > 0) {
+                const avg = (ratingData.data.reduce((sum, r) => sum + r.score, 0) / ratingData.data.length).toFixed(1);
+                document.getElementById('sideRating').innerText = `⭐ ${avg} (${ratingData.data.length} 則評價)`;
+            }
+        } catch (error) {
+            console.error("抓取 Profile 失敗：", error);
+        }
+    }
+
+    // 3. 抓取上架商品
+    async function loadMyListings(userId) {
+        try {
+            const response = await fetch(`http://127.0.0.1:3000/api/user/${userId}/items`);
+            const result = await response.json();
+            if (result.success && Array.isArray(result.data)) {
+                const grid = document.querySelector('#listings .item-grid');
+                grid.innerHTML = ''; 
+                result.data.forEach(item => {
+                    grid.innerHTML += `
+                        <div class="item-card">
+                            <div class="item-img" style="background: #eee; display: flex; align-items: center; justify-content: center;">
+                                ${item.status === 'sold' ? '<strong>已售出</strong>' : '商品圖'}
+                            </div>
+                            <div class="item-info">
+                                <p style="font-weight:600;">${item.title}</p>
+                                <p style="color:var(--primary-purple)">$ ${item.price}</p>
+                                <small style="color:#999">${item.status}</small>
+                            </div>
+                        </div>`;
+                });
+            }
+        } catch (error) { console.error("抓取商品失敗：", error); }
+    }
+
+    // 4. 抓取交易紀錄（修正資料讀取點）
+    async function loadHistory(userId) {
+        try {
+            const response = await fetch(`http://127.0.0.1:3000/api/user/${userId}/transactions`);
+            const result = await response.json();
+            
+            // 關鍵修正：後端回傳的是 result.data 喔！
+            const transactions = result.data || []; 
+            
+            const historyTab = document.getElementById('history');
+            historyTab.innerHTML = '<h3>Recent Transactions</h3>';
+            
+            if (transactions.length === 0) {
+                historyTab.innerHTML += '<p style="color:var(--text-muted); margin-top:20px;">目前沒有交易紀錄。</p>';
+                return;
+            }
+
+            transactions.forEach(t => {
+                const isSeller = (t.seller_id == userId);
+                const roleTag = isSeller ? '【賣家】' : '【買家】';
+                historyTab.innerHTML += `
+                    <div style="border: 1px solid #eee; padding: 15px; border-radius: 10px; margin-top: 15px; display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <strong>${roleTag} 訂單編號: #${t.transaction_id}</strong>
+                            <p>狀態: <span style="color:var(--primary-purple)">${t.status}</span></p>
+                        </div>
+                        <div class="action-buttons">
+                            ${isSeller && t.status === 'confirmed' ? `<button onclick="generateVCode(${t.transaction_id})" style="background:var(--primary-purple); color:white; border:none; padding:8px 12px; border-radius:5px; cursor:pointer;">產生驗證碼</button>` : ''}
+                            ${!isSeller && t.status === 'confirmed' ? `<button onclick="completeTransaction(${t.transaction_id})" style="background:var(--success-green); color:white; border:none; padding:8px 12px; border-radius:5px; cursor:pointer;">完成交易</button>` : ''}
+                        </div>
+                    </div>`;
+            });
+        } catch (error) { console.error("抓取紀錄失敗：", error); }
+    }
+
+    // 5. 驗證碼邏輯
+    async function generateVCode(tId) {
+        const response = await fetch(`http://127.0.0.1:3000/api/user/transaction/${tId}/verify`, { method: 'POST' });
+        const result = await response.json();
+        alert(`驗證碼：${result.code}`);
+    }
+
+    async function completeTransaction(tId) {
+        const inputCode = prompt("請輸入面交驗證碼：");
+        if (!inputCode) return;
+        const response = await fetch(`http://127.0.0.1:3000/api/user/transaction/${tId}/complete`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ inputCode })
+        });
+        const result = await response.json();
+        if (result.success) { alert("交易成功！"); location.reload(); }
+        else { alert("錯誤：" + result.message); }
+    }
+
+    // 啟動點：強制手動跑 ID 為 1 的測試人
     document.addEventListener('DOMContentLoaded', () => {
-        const user = JSON.parse(localStorage.getItem('currentUser'));
-        if (!user) {
-            alert('Please login first');
-            window.location.href = 'auth.html';
-            return;
-        }
-
-        // 填充左側資訊
-        document.getElementById('sideAvatar').src = user.avatar;
-        document.getElementById('sideNickname').innerText = user.nickname;
-        document.getElementById('sideBio').innerText = user.bio || "這個同學很懶，什麼都沒寫...";
-        document.getElementById('sideRating').innerText = user.trade_rating || "New Member";
-        document.getElementById('sideCredit').innerText = user.credit_score || 100;
-        
-        // 填充設定頁
-        document.getElementById('editNickname').value = user.nickname;
-
-        // 信用評分顏色控制
-        const creditEl = document.getElementById('sideCredit');
-        if (user.credit_score < 80) {
-            creditEl.style.color = 'var(--danger-red)';
-        }
+        const userId = 1; 
+        fetchMyProfile(userId);
+        loadMyListings(userId);
+        loadHistory(userId);
     });
+
+    // 儲存修改
+    async function saveSettings() {
+        const newNickname = document.getElementById('editNickname').value;
+        const response = await fetch(`http://127.0.0.1:3000/api/user/1`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: newNickname })
+        });
+        if (response.ok) { alert('修改成功！'); location.reload(); }
+    }
+    const saveBtn = document.querySelector('#settings .btn-post');
+    if(saveBtn) saveBtn.addEventListener('click', saveSettings);
 </script>
 </body>
 </html>
