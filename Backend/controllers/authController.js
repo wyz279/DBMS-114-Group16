@@ -2,10 +2,12 @@ import db from "../lib/mysql.js";
 
 // 註冊
 export const signup = (req, res) => {
-  const { fullName, nickname, campusEmail, password } = req.body;
+    console.log("收到的 req.body:", req.body);
 
-  const sql = "INSERT INTO users (fullName, nickname, campusEmail, password) VALUES (?, ?, ?, ?)";
-  db.query(sql, [fullName, nickname, campusEmail, password], (err, result) => {
+  const { username, nickname, campusEmail, password } = req.body;
+
+  const sql = "INSERT INTO user (username, nickname, campusEmail, password) VALUES (?, ?, ?, ?)";
+  db.query(sql, [username, nickname, campusEmail, password], (err, result) => {
     if (err) {
       console.error(err);
       return res.status(500).json({ success: false, message: "Database error" });
@@ -18,7 +20,7 @@ export const signup = (req, res) => {
 export const login = (req, res) => {
   const { campusEmail, password } = req.body;
 
-  const sql = "SELECT * FROM users WHERE campusEmail = ? AND password = ?";
+  const sql = "SELECT * FROM user WHERE campusEmail = ? AND password = ?";
   db.query(sql, [campusEmail, password], (err, results) => {
     if (err) {
       console.error(err);

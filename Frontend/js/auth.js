@@ -27,17 +27,20 @@ function initAuthForms() {
  * @param {string} formName - 要切換的表單名稱 ('login' 或 'signup')
  */
 function switchForm(formName) {
+    console.log("switchForm 被呼叫，參數:", formName);
     const loginForm = document.getElementById('form-login');
     const signupForm = document.getElementById('form-signup');
     const tabLogin = document.getElementById('tab-login');
     const tabSignup = document.getElementById('tab-signup');
 
     if (formName === 'login') {
+        console.log("切換到登入表單");
         loginForm?.classList.add('active');
         signupForm?.classList.remove('active');
         tabLogin?.classList.add('active');
         tabSignup?.classList.remove('active');
     } else {
+        console.log("切換到註冊表單");
         loginForm?.classList.remove('active');
         signupForm?.classList.add('active');
         tabLogin?.classList.remove('active');
@@ -57,36 +60,27 @@ async function handleLogin(event) {
     const password = this.querySelector('input[type="password"]').value;
 
     try {
-        console.log("2. 開始 Fetch users.json...");
-        const response = await fetch('users.json');
-        
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-        }
+    const response = await fetch("http://localhost:3000/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ campusEmail: email, password })
+    });
 
-        const text = await response.text(); // 先讀取成文字
-        console.log("3. 讀取到的原始內容是:", text);
+    const data = await response.json();
+    console.log("後端回應:", data);
 
-        const data = JSON.parse(text); // 手動轉換成 JSON
-        console.log("4. JSON 解析成功:", data);
-        
-        const user = data.users.find(u => u.email === email && u.password === password);
-
-        if (user) {
-            localStorage.setItem('currentUser', JSON.stringify(user));
-            alert('Welcome back, ' + user.nickname + '!');
-            window.location.href = 'index.html'; 
-        } else {
-            alert('Invalid email or password');
-        }
-        
-    } catch (error) {
-        console.error('5. 偵錯回報 - 錯誤訊息:', error.message);
-        console.error('5. 偵錯回報 - 完整內容:', error);
-        alert('發生錯誤：' + error.message);
+    if (data.success) {
+        localStorage.setItem("currentUser", JSON.stringify(data.user));
+        alert("Welcome back, " + data.user.nickname + "!");
+        window.location.href = "index.html";
+    } else {
+        alert("登入失敗：" + data.message);
     }
+} catch (error) {
+    console.error("登入錯誤:", error);
+    alert("伺服器錯誤");
 }
-
+}
 /**
  * 處理註冊表單提交
  * @param {Event} event - 表單提交事件
@@ -94,14 +88,21 @@ async function handleLogin(event) {
 async function handleSignup(event) {
     event.preventDefault();
 
-    const fullName = this.querySelector('input[type="text"]').value;
+    const username = this.querySelector('input[type="text"]').value;
     const nickname = this.querySelectorAll('input[type="text"]')[1].value;
     const email = this.querySelector('input[type="email"]').value;
     const password = document.getElementById('reg-pw').value;
     const passwordConfirm = document.getElementById('reg-pw-confirm').value;
 
+    console.log("送出的 JSON:", {
+        username,
+        nickname,
+        campusEmail: email,
+        password
+    });
+
     // 驗證
-    if (!fullName || !nickname || !email) {
+    if (!username || !nickname || !email) {
         alert('Please fill in all required fields');
         return;
     }
@@ -122,23 +123,33 @@ async function handleSignup(event) {
     }
 
     try {
-        const result = await registerUser({
-            fullName,
+    const response = await fetch("http://localhost:3000/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            username,
             nickname,
-            email,
+            campusEmail: email, // 注意這裡要用 campusEmail
             password
-        });
+        })
+    });
 
-        if (result.success) {
-            alert('Registration successful! Please log in.');
-            switchForm('login');
-        } else {
-            alert(result.message || 'Registration failed');
-        }
-    } catch (error) {
-        console.error('Registration error:', error);
-        alert('An error occurred during registration');
+    console.log("response 狀態:", response.status);
+    const data = await response.json();
+    console.log("後端回應:", data);
+
+    if (data.success) {
+        console.log("成功分支被觸發，後端回應:", data);
+        alert("註冊成功！請登入");
+        switchForm("login");
+    } else {
+        console.log("失敗分支被觸發，後端回應:", data);
+        alert("註冊失敗：" + data.message);
     }
+} catch (error) {
+    console.error("註冊錯誤:", error);
+    alert("伺服器錯誤");
+}
 }
 
 /**
