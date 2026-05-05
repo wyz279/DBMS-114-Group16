@@ -270,19 +270,20 @@
             if (result.success && Array.isArray(result.data)) {
                 const grid = document.querySelector('#listings .item-grid');
                 grid.innerHTML = ''; 
+                // 在 loadMyListings 函數裡面，修改產生卡片的 HTML：
                 result.data.forEach(item => {
-                    grid.innerHTML += `
-                        <div class="item-card">
-                            <div class="item-img" style="background: #eee; display: flex; align-items: center; justify-content: center;">
-                                ${item.status === 'sold' ? '<strong>已售出</strong>' : '商品圖'}
-                            </div>
-                            <div class="item-info">
-                                <p style="font-weight:600;">${item.title}</p>
-                                <p style="color:var(--primary-purple)">$ ${item.price}</p>
-                                <small style="color:#999">${item.status}</small>
-                            </div>
-                        </div>`;
-                });
+                grid.innerHTML += `
+                    <div class="item-card">
+                        <div class="item-img" style="background: #eee; display: flex; align-items: center; justify-content: center;">
+                ${item.status === 'Completed' ? '<strong>已結案</strong>' : '商品圖'}
+                        </div>
+                    <div class="item-info">
+                        <p style="font-weight:600;">${item.title}</p>
+                        <p style="color:var(--primary-purple)">$ ${item.display_price}</p> 
+                        <small style="color:#999">${item.item_type} - ${item.status}</small>
+                    </div>
+                </div>`;
+});
             }
         } catch (error) { console.error("抓取商品失敗：", error); }
     }
@@ -304,43 +305,51 @@
                 return;
             }
 
+            // 在 loadHistory 函數裡，修改交易列表的 HTML：
             transactions.forEach(t => {
                 const isSeller = (t.seller_id == userId);
                 const roleTag = isSeller ? '【賣家】' : '【買家】';
-                historyTab.innerHTML += `
-                    <div style="border: 1px solid #eee; padding: 15px; border-radius: 10px; margin-top: 15px; display: flex; justify-content: space-between; align-items: center;">
-                        <div>
-                            <strong>${roleTag} 訂單編號: #${t.transaction_id}</strong>
-                            <p>狀態: <span style="color:var(--primary-purple)">${t.status}</span></p>
-                        </div>
-                        <div class="action-buttons">
-                            ${isSeller && t.status === 'confirmed' ? `<button onclick="generateVCode(${t.transaction_id})" style="background:var(--primary-purple); color:white; border:none; padding:8px 12px; border-radius:5px; cursor:pointer;">產生驗證碼</button>` : ''}
-                            ${!isSeller && t.status === 'confirmed' ? `<button onclick="completeTransaction(${t.transaction_id})" style="background:var(--success-green); color:white; border:none; padding:8px 12px; border-radius:5px; cursor:pointer;">完成交易</button>` : ''}
-                        </div>
-                    </div>`;
-            });
+    
+            // 檢查自己是否已經按過確認了
+            const alreadyConfirmed = (isSeller && t.seller_confirmed) || (!isSeller && t.buyer_confirmed);
+
+            historyTab.innerHTML += `
+                <div style="border: 1px solid #eee; padding: 15px; border-radius: 10px; margin-top: 15px; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <strong>${roleTag} 訂單編號: #${t.transaction_id}</strong>
+                        <p>商品：${t.item_name || '載入中...'}</p>
+                        <p>狀態: <span style="color:var(--primary-purple)">${t.status}</span></p>
+                 </div>
+                    <div class="action-buttons">
+                        ${t.status === 'confirmed' && !alreadyConfirmed ? 
+                            `<button onclick="confirmTrade(${t.transaction_id})" style="background:var(--primary-purple); color:white; border:none; padding:8px 12px; border-radius:5px; cursor:pointer;">
+                             確認交易完成</button>` : 
+                         (alreadyConfirmed && t.status !== 'completed' ? '<span>等待對方確認中...</span>' : '')
+                }
+            </div>
+        </div>`;
+});
         } catch (error) { console.error("抓取紀錄失敗：", error); }
     }
 
-    // 5. 驗證碼邏輯
-    async function generateVCode(tId) {
-        const response = await fetch(`http://127.0.0.1:3000/api/user/transaction/${tId}/verify`, { method: 'POST' });
-        const result = await response.json();
-        alert(`驗證碼：${result.code}`);
-    }
-
-    async function completeTransaction(tId) {
-        const inputCode = prompt("請輸入面交驗證碼：");
-        if (!inputCode) return;
-        const response = await fetch(`http://127.0.0.1:3000/api/user/transaction/${tId}/complete`, {
+    //新增 confirmTrade 函數呼叫新 API
+    async function confirmTrade(tId) {
+    if(!confirm("確定要確認這筆交易已完成嗎？")) return;
+    
+    const userId = 1; // 測試時先用妳模擬登入的 ID
+    try {
+        const response = await fetch(`http://127.0.0.1:3000/api/user/transaction/${tId}/confirm`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ inputCode })
+            body: JSON.stringify({ userId: userId })
         });
         const result = await response.json();
-        if (result.success) { alert("交易成功！"); location.reload(); }
-        else { alert("錯誤：" + result.message); }
+        alert(result.message);
+        location.reload(); // 成功後重新整理
+    } catch (error) {
+        console.error("確認失敗喵：", error);
     }
+}
 
     // 啟動點：強制手動跑 ID 為 1 的測試人
     document.addEventListener('DOMContentLoaded', () => {
@@ -363,5 +372,6 @@
     const saveBtn = document.querySelector('#settings .btn-post');
     if(saveBtn) saveBtn.addEventListener('click', saveSettings);
 </script>
+
 </body>
 </html>

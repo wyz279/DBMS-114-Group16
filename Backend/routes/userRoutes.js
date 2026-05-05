@@ -104,37 +104,69 @@ router.get('/:id/transactions', async (req, res) => {
   }
 });
 
-// 產生驗證碼的 API (範例邏輯)
-router.post('/transaction/:t_id/verify', async (req, res) => {
-  // 1. 隨機產生 4 位數
-  const vCode = Math.floor(1000 + Math.random() * 9000); 
-  // 2. 更新到資料庫該筆交易中
-  await pool.execute('UPDATE transactions SET verification_code = ? WHERE transaction_id = ?', [vCode, req.params.t_id]);
-  res.json({ message: "驗證碼已產生！", code: vCode });
+// [POST] 點擊確認交易按鈕 (取代原本的 /complete)
+router.post('/transaction/:t_id/confirm', async (req, res) => {
+    try {
+        const { userId } = req.body; // 從前端傳來是誰在按按鈕
+        const t_id = req.params.t_id;
+
+        // 1. 抓出交易資料
+        const [transactions] = await pool.execute('SELECT * FROM transactions WHERE transaction_id = ?', [t_id]);
+        if (transactions.length === 0) return res.status(404).json({ message: "找不到這筆交易！" });
+
+        const t = transactions[0];
+        let updateSql = "";
+
+        // 2. 根據 userId 判斷是賣家還是買家，更新對應欄位
+        if (t.seller_id == userId) {
+            updateSql = 'UPDATE transactions SET seller_confirmed = 1 WHERE transaction_id = ?';
+        } else if (t.buyer_id == userId) {
+            updateSql = 'UPDATE transactions SET buyer_confirmed = 1 WHERE transaction_id = ?';
+        } else {
+            return res.status(403).json({ message: "系統發現妳不是這筆交易的人喔！" });
+        }
+
+        await pool.execute(updateSql, [t_id]);
+
+        // 3. 檢查是不是雙方都確認了
+        const [updated] = await pool.execute('SELECT * FROM transactions WHERE transaction_id = ?', [t_id]);
+        const ut = updated[0];
+
+        if (ut.seller_confirmed === 1 && ut.buyer_confirmed === 1) {
+            // 雙方都確認完成，更新交易狀態為 completed
+            await pool.execute('UPDATE transactions SET status = "completed" WHERE transaction_id = ?', [t_id]);
+            
+            // 也要去對應的商品表把狀態改掉！(假設是 sale 類別)
+            if (ut.item_type === 'sale') {
+                await pool.execute('UPDATE sale_item SET status = "Completed" WHERE item_id = ?', [ut.item_id]);
+            } else if (ut.item_type === 'rent') {
+                await pool.execute('UPDATE rent_item SET status = "Completed" WHERE item_id = ?', [ut.item_id]);
+            }
+            return res.json({ success: true, message: "雙方皆已確認，交易圓滿達成！" });
+        }
+
+        res.json({ success: true, message: "已收到您的確認，等待對方確認中～" });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
-// [POST] 驗證並完成交易 (買家輸入驗證碼)
-router.post('/transaction/:t_id/complete', async (req, res) => {
+// [GET] 讀取個人的上架商品 (整合四張子表)
+router.get('/:id/items', async (req, res) => {
   try {
-    const { inputCode } = req.body; // 前端傳來的買家輸入數字
-    const t_id = req.params.t_id;
-
-    // 1. 去資料庫抓出這筆交易的正確驗證碼與 item_id
-    const [rows] = await pool.execute('SELECT verification_code, item_id FROM transactions WHERE transaction_id = ?', [t_id]);
-    
-    if (rows.length === 0 || rows[0].verification_code !== parseInt(inputCode)) {
-      return res.status(400).json({ message: "驗證碼錯誤，請重新核對！" });
-    }
-
-    // 2. 驗證成功！更新交易狀態為 'completed' (已完成)
-    await pool.execute('UPDATE transactions SET status = "completed" WHERE transaction_id = ?', [t_id]);
-    
-    // 3. 同步把商品狀態更新為 'sold' (已售出)
-    await pool.execute('UPDATE item SET status = "sold" WHERE item_id = ?', [rows[0].item_id]);
-
-    res.json({ success: true, message: "交易圓滿成功！商品已標示為售出！" });
+    const userId = req.params.id;
+    const sql = `
+      SELECT item_id, title, price as display_price, 'sale' as item_type, status, create_date FROM sale_item WHERE user_id = ?
+      UNION ALL
+      SELECT item_id, title, daily_rent as display_price, 'rent' as item_type, status, create_date FROM rent_item WHERE user_id = ?
+      UNION ALL
+      SELECT item_id, title, price_max as display_price, 'wanted' as item_type, 'Open' as status, create_date FROM wanted_item WHERE user_id = ?
+      ORDER BY create_date DESC
+    `;
+    const [rows] = await pool.execute(sql, [userId, userId, userId]);
+    res.json({ success: true, data: rows });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 
