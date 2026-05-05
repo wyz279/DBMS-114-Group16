@@ -188,19 +188,23 @@
         <div id="chat" class="tab-content">
             <div class="chat-hub">
                 <div class="chat-list">
-                    <div class="chat-user"><strong>小明</strong><br><small>這本還在嗎？</small></div>
-                    <div class="chat-user"><strong>系統通知</strong><br><small>歡迎加入 CampuShare</small></div>
+                    <div class="chat-user active" onclick="loadChat('小明')"><strong>小明</strong><br><small>這本還在嗎？</small></div>
+                    <div class="chat-user" onclick="loadChat('小華')"><strong>小華</strong><br><small>OK!</small></div>
                 </div>
                 <div class="chat-window">
-                    <div class="chat-messages">
-                        <p style="text-align:center; color:#999; font-size:12px;">Yesterday</p>
-                        <div style="background:#eee; padding:10px; border-radius:10px; margin-bottom:10px; width:fit-content;">
-                            這本微積分還在嗎？
+                    <div class="chat-header" id="hubChatTarget">小明</div>
+                    <div class="chat-messages" id="hubChatBody">
                         </div>
-                    </div>
                     <div class="chat-input-area">
-                        <input type="text" placeholder="Type a message...">
-                        <button style="border:none; background:none; color:var(--primary-purple); font-size:20px;"><i class="fas fa-paper-plane"></i></button>
+                        <button onclick="document.getElementById('chatPhoto').click()" style="border:none; background:none; font-size:18px; color:#666;">
+                            <i class="fas fa-image"></i>
+                        </button>
+                        <input type="file" id="chatPhoto" hidden onchange="uploadChatPhoto(this)">
+                        
+                        <input type="text" id="chatInput" placeholder="Type a message...">
+                        <button onclick="sendChatMessage()" style="border:none; background:none; color:var(--primary-purple); font-size:20px;">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -208,12 +212,37 @@
 
         <div id="settings" class="tab-content">
             <h3>Account Settings</h3>
-            <div style="margin-top:20px;">
-                <div style="margin-bottom:15px;">
-                    <label style="display:block; font-size:14px; margin-bottom:5px;">Nickname</label>
-                    <input type="text" id="editNickname" style="width:100%; padding:10px; border:1px solid var(--border); border-radius:5px;">
+            <div class="settings-form" style="margin-top:20px; display: grid; gap: 20px;">
+                <div style="display:flex; align-items:center; gap:20px;">
+                    <img id="editAvatarPreview" src="https://via.placeholder.com/80" style="width:80px; height:80px; border-radius:50%; object-fit:cover;">
+                    <input type="file" id="avatarUpload" accept="image/*">
                 </div>
-                <button class="btn-post">Save Changes</button>
+                
+                <div class="form-grid-2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div>
+                        <label>Nickname</label>
+                        <input type="text" id="setNickname" class="std-input">
+                    </div>
+                    <div>
+                        <label>Real Name</label>
+                        <input type="text" id="setRealName" class="std-input">
+                    </div>
+                    <div>
+                        <label>Student ID</label>
+                        <input type="text" id="setStudentID" class="std-input">
+                    </div>
+                    <div>
+                        <label>Birthday</label>
+                        <input type="date" id="setBirthday" class="std-input">
+                    </div>
+                </div>
+
+                <div>
+                    <label>Bio</label>
+                    <textarea id="setBio" rows="3" class="std-input" placeholder="Tell us about yourself..."></textarea>
+                </div>
+
+                <button class="btn-post" onclick="saveAllSettings()">Update Profile</button>
             </div>
         </div>
     </main>
@@ -270,77 +299,70 @@
             if (result.success && Array.isArray(result.data)) {
                 const grid = document.querySelector('#listings .item-grid');
                 grid.innerHTML = ''; 
+                // 在 loadMyListings 函數裡面，修改產生卡片的 HTML：
                 result.data.forEach(item => {
-                    grid.innerHTML += `
-                        <div class="item-card">
-                            <div class="item-img" style="background: #eee; display: flex; align-items: center; justify-content: center;">
-                                ${item.status === 'sold' ? '<strong>已售出</strong>' : '商品圖'}
-                            </div>
-                            <div class="item-info">
-                                <p style="font-weight:600;">${item.title}</p>
-                                <p style="color:var(--primary-purple)">$ ${item.price}</p>
-                                <small style="color:#999">${item.status}</small>
-                            </div>
-                        </div>`;
-                });
+                grid.innerHTML += `
+                    <div class="item-card">
+                        <div class="item-img" style="background: #eee; display: flex; align-items: center; justify-content: center;">
+                ${item.status === 'Completed' ? '<strong>已結案</strong>' : '商品圖'}
+                        </div>
+                    <div class="item-info">
+                        <p style="font-weight:600;">${item.title}</p>
+                        <p style="color:var(--primary-purple)">$ ${item.display_price}</p> 
+                        <small style="color:#999">${item.item_type} - ${item.status}</small>
+                    </div>
+                </div>`;
+});
             }
         } catch (error) { console.error("抓取商品失敗：", error); }
     }
 
     // 4. 抓取交易紀錄（修正資料讀取點）
     async function loadHistory(userId) {
-        try {
-            const response = await fetch(`http://127.0.0.1:3000/api/user/${userId}/transactions`);
-            const result = await response.json();
-            
-            // 關鍵修正：後端回傳的是 result.data 喔！
-            const transactions = result.data || []; 
-            
-            const historyTab = document.getElementById('history');
-            historyTab.innerHTML = '<h3>Recent Transactions</h3>';
-            
-            if (transactions.length === 0) {
-                historyTab.innerHTML += '<p style="color:var(--text-muted); margin-top:20px;">目前沒有交易紀錄。</p>';
-                return;
-            }
+        const historyTab = document.getElementById('history');
+        historyTab.innerHTML = '<h3>Recent Transactions</h3>';
 
-            transactions.forEach(t => {
-                const isSeller = (t.seller_id == userId);
-                const roleTag = isSeller ? '【賣家】' : '【買家】';
-                historyTab.innerHTML += `
-                    <div style="border: 1px solid #eee; padding: 15px; border-radius: 10px; margin-top: 15px; display: flex; justify-content: space-between; align-items: center;">
-                        <div>
-                            <strong>${roleTag} 訂單編號: #${t.transaction_id}</strong>
-                            <p>狀態: <span style="color:var(--primary-purple)">${t.status}</span></p>
-                        </div>
-                        <div class="action-buttons">
-                            ${isSeller && t.status === 'confirmed' ? `<button onclick="generateVCode(${t.transaction_id})" style="background:var(--primary-purple); color:white; border:none; padding:8px 12px; border-radius:5px; cursor:pointer;">產生驗證碼</button>` : ''}
-                            ${!isSeller && t.status === 'confirmed' ? `<button onclick="completeTransaction(${t.transaction_id})" style="background:var(--success-green); color:white; border:none; padding:8px 12px; border-radius:5px; cursor:pointer;">完成交易</button>` : ''}
-                        </div>
-                    </div>`;
-            });
-        } catch (error) { console.error("抓取紀錄失敗：", error); }
+        // 這裡我們先用模擬資料，等你有後端再換成 fetch
+        const mockHistory = [
+            { id: 101, item: "Calculus Textbook", role: "Seller", status: "Completed", rating: 5 },
+            { id: 102, item: "Vintage Sweater", role: "Buyer", status: "Completed", rating: 4.5 }
+        ];
+
+        mockHistory.forEach(t => {
+            historyTab.innerHTML += `
+                <div style="border: 1px solid #eee; padding: 15px; border-radius: 10px; margin-top: 15px; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <strong>【${t.role}】 ${t.item}</strong>
+                        <p style="font-size:12px; color:#999;">Order ID: #${t.id}</p>
+                        <p>Status: <span style="color:var(--primary-purple)">${t.status}</span></p>
+                    </div>
+                    <div style="text-align:right;">
+                        <span style="color:#ff9800; font-weight:700;">⭐ ${t.rating}</span>
+                    </div>
+                </div>
+            `;
+        });
     }
+    
 
-    // 5. 驗證碼邏輯
-    async function generateVCode(tId) {
-        const response = await fetch(`http://127.0.0.1:3000/api/user/transaction/${tId}/verify`, { method: 'POST' });
-        const result = await response.json();
-        alert(`驗證碼：${result.code}`);
-    }
-
-    async function completeTransaction(tId) {
-        const inputCode = prompt("請輸入面交驗證碼：");
-        if (!inputCode) return;
-        const response = await fetch(`http://127.0.0.1:3000/api/user/transaction/${tId}/complete`, {
+    //新增 confirmTrade 函數呼叫新 API
+    async function confirmTrade(tId) {
+    if(!confirm("確定要確認這筆交易已完成嗎？")) return;
+    
+    const userId = 1; // 測試時先用妳模擬登入的 ID
+    try {
+        const response = await fetch(`http://127.0.0.1:3000/api/user/transaction/${tId}/confirm`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ inputCode })
+            body: JSON.stringify({ userId: userId })
         });
         const result = await response.json();
-        if (result.success) { alert("交易成功！"); location.reload(); }
-        else { alert("錯誤：" + result.message); }
+        alert(result.message);
+        location.reload(); // 成功後重新整理
+    } catch (error) {
+        console.error("確認失敗：", error);
     }
+}
 
     // 啟動點：強制手動跑 ID 為 1 的測試人
     document.addEventListener('DOMContentLoaded', () => {
@@ -363,5 +385,6 @@
     const saveBtn = document.querySelector('#settings .btn-post');
     if(saveBtn) saveBtn.addEventListener('click', saveSettings);
 </script>
+
 </body>
 </html>

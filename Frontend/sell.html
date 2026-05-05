@@ -25,7 +25,7 @@
 
     <main class="main-container">
         <div class="sell-container">
-            <h1 class="sell-title">List Your Item</h1>
+            <h1 class="sell-title">Upload Your Item</h1>
             
             <form id="sellForm">
                 <div class="form-grid">
@@ -57,17 +57,30 @@
 
                     <div class="form-group">
                         <label>Listing Type</label>
-                        <select required>
+                        <select id="listingType" required onchange="handleTypeChange()">
                             <option value="buy">Sell (Buy)</option>
                             <option value="giveaway">Giveaway</option>
                             <option value="rent">Rent</option>
-                            <option value="iso">ISO (In Search Of)</option>
+                            <option value="iso_buy">ISO (Buy)</option>
+                            <option value="iso_rent">ISO (Rent)</option>
                         </select>
                     </div>
 
-                    <div class="form-group">
-                        <label>Price (TWD)</label>
-                        <input type="number" placeholder="0 for Giveaway" min="0" required>
+                    <div id="priceSection" class="form-group">
+                        <label id="priceLabel">Price (TWD)</label>
+                        <div id="normalPriceInput">
+                            <input type="number" id="priceVal" placeholder="0 for Giveaway" min="0" required>
+                        </div>
+                        <div id="isoPriceInput" style="display: none; align-items: center; gap: 10px;">
+                            <input type="number" id="isoMin" placeholder="Min" style="width: 45%;">
+                            <span>-</span>
+                            <input type="number" id="isoMax" placeholder="Max" style="width: 45%;">
+                        </div>
+                    </div>
+
+                    <div id="depositGroup" class="form-group" style="display: none;">
+                        <label>Deposit (TWD)</label>
+                        <input type="number" id="depositVal" placeholder="Security Deposit Amount" min="0">
                     </div>
 
                     <div class="form-group full-width">
