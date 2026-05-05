@@ -1,4 +1,3 @@
-// item.js 
 import express from "express";
 import fs from "fs";
 import cors from "cors"; 
@@ -12,7 +11,7 @@ const port = 3000;
 
 // 基礎設定
 app.use(express.json());
-app.use(cors()); // 還是用專業的 cors 最乾淨安全
+app.use(cors()); 
 
 // 靜態資源與資料夾檢查
 app.use('/uploads', express.static('uploads'));
@@ -25,5 +24,5 @@ app.use("/auth", authRoutes);          // 登入註冊路由
 app.use("/api/user", userRoutes);      // 個人頁面路由 
 app.use("/chatroom", chatroomRoutes); // 聊天室路由
 app.listen(port, () => {
-  console.log(`✅ 伺服器已啟動：http://localhost:${port} `);
+  console.log(`伺服器已啟動：http://localhost:${port} `);
 });
