@@ -1,17 +1,16 @@
-// item.js 
 import express from "express";
 import fs from "fs";
 import cors from "cors"; 
 import itemRoutes from "./routes/itemRoutes.js";
 import authRoutes from "./routes/authRoutes.js"; 
-import userRoutes from "./routes/userRoutes.js"; // 個人頁面
+import userRoutes from "./routes/userRoutes.js"; 
 
 const app = express();
 const port = 3000;
 
 // 基礎設定
 app.use(express.json());
-app.use(cors()); // 還是用專業的 cors 最乾淨安全
+app.use(cors()); 
 
 // 靜態資源與資料夾檢查
 app.use('/uploads', express.static('uploads'));
@@ -21,8 +20,8 @@ if (!fs.existsSync('uploads/')) fs.mkdirSync('uploads/');
 // --- 路由掛載 ---
 app.use("/items", itemRoutes);         // 商品路由
 app.use("/auth", authRoutes);          // 登入註冊路由 
-app.use("/api/user", userRoutes);      // 個人頁面路由 
+app.use("/api/user", userRoutes);      // 個人頁面路由
 
 app.listen(port, () => {
-  console.log(`✅ 伺服器已啟動：http://localhost:${port} `);
+  console.log(`伺服器已啟動：http://localhost:${port} `);
 });

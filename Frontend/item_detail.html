@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Item Detail - CampuShare</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="css/global.css">
+    <link rel="stylesheet" href="css/item_detail.css">
+</head>
+<body>
+    <header>
+        <a href="index.html" class="logo">CampuShare</a>
+        <div class="search-container">
+            <input type="text" placeholder="Search for items...">
+            <i class="fas fa-search search-icon"></i>
+        </div>
+        <div class="header-actions" id="headerActions"></div>
+    </header>
+
+    <main class="item-container">
+        <!-- 左側：圖片輪播區 -->
+        <div class="item-visual">
+            <div class="image-carousel">
+                <button class="arrow-btn left" onclick="prevImg()"><i class="fas fa-chevron-left"></i></button>
+                <div class="main-img-container">
+                    <img src="https://images.unsplash.com/photo-1544640808-32ca72ac7f37?q=80&w=1000" alt="Item Image" id="itemImg">
+                </div>
+                <button class="arrow-btn right" onclick="nextImg()"><i class="fas fa-chevron-right"></i></button>
+            </div>
+            <!-- 分頁圓點 -->
+            <div class="carousel-dots">
+                <span class="dot active"></span>
+                <span class="dot"></span>
+                <span class="dot"></span>
+                <span class="dot"></span>
+                <span class="dot"></span>
+            </div>
+        </div>
+
+        <!-- 右側：商品與賣家資訊 -->
+        <div class="item-info">
+            <div class="tag-line">
+                <span id="itemSubtype">BUY</span> | <span id="itemStatus">AVAILABLE</span>
+            </div>
+            
+            <h1 class="item-title">Calculus Textbook 9E</h1>
+            <p class="post-on">Post on: May 9, 2026</p>
+
+            <div class="item-price" id="itemPriceDisplay">
+                $<span id="priceValue">450</span>
+            </div>
+            
+            <div class="description-block">
+                <h3>Description</h3>
+                <p>Excellent condition with minor pencil marks. Essential for freshman math courses. Meet up at the library entrance preferred.</p>
+            </div>
+
+            <!-- 賣家資訊卡片 -->
+            <div class="seller-box">
+                <div class="seller-profile-link" onclick="location.href='profile.html?user=123'">
+                    <div class="seller-avatar-s">
+                        <img src="https://via.placeholder.com/50" alt="Avatar">
+                    </div>
+                    <div class="seller-text">
+                        <div class="seller-name">Justin Liu</div>
+                        <div class="seller-rating">
+                            <i class="fas fa-star"></i> 4.8 (5 Reviews)
+                        </div>
+                    </div>
+                </div>
+                <button class="chat-btn-purple" onclick="alert('Open Chat')">
+                    <i class="fas fa-comment-dots"></i> Chat
+                </button>
+            </div>
+
+            <!-- 主要動作按鈕 -->
+            <button class="main-action-btn" id="mainActionBtn">Reserve</button>
+        </div>
+    </main>
+
+    <script src="js/main.js"></script>
+    <script src="js/item_detail.js"></script>
+</body>
+</html>

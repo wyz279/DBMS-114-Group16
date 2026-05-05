@@ -1,0 +1,177 @@
+.item-container {
+    max-width: 1200px;
+    margin: 50px auto;
+    display: flex;
+    gap: 60px;
+    padding: 0 40px;
+}
+
+/* --- 左側圖片區 --- */
+.item-visual { flex: 1; }
+
+.image-carousel {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    background-color: #E8E8E8; /* 截圖中的灰色背景 */
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    max-height: 70vh;
+}
+
+.main-img-container {
+    width: 100%;
+    height: 100%;
+    padding: 20px; /* 讓圖片不完全貼邊，更有質感 */
+}
+
+.main-img-container img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+/* 圖片內部的白色箭頭 */
+.arrow-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: white;
+    font-size: 40px;
+    cursor: pointer;
+    opacity: 0.8;
+    z-index: 10;
+}
+.arrow-btn:hover { opacity: 1; }
+.arrow-btn.left { left: 10px; }
+.arrow-btn.right { right: 10px; }
+
+/* 圖片下方的圓點 */
+.carousel-dots {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 20px;
+}
+.dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background-color: #E0E0E0;
+    transition: background 0.3s;
+}
+.dot.active { background-color: #BDBDBD; }
+
+/* --- 右側資訊區 --- */
+.item-info { flex: 1; }
+
+/* BUY | AVAILABLE (預設字體、紫色、粗體)[cite: 2] */
+.tag-line {
+    color: var(--primary-purple);
+    font-weight: 700;
+    font-size: 18px;
+    margin-bottom: 10px;
+    font-family: "Segoe UI", sans-serif;
+}
+
+.item-title {
+    font-family: "Segoe UI Black", sans-serif;
+    font-weight: 900;
+    font-size: 48px;
+    margin-bottom: 5px;
+    color: #000;
+}
+
+.post-on {
+    color: #666;
+    font-size: 16px;
+    margin-bottom: 15px;
+}
+
+.item-price {
+    font-size: 36px;      
+    font-family: "Segoe UI Black", sans-serif;
+    font-weight: 900;
+    color: var(--primary-purple); 
+    margin-bottom: 15px;  
+}
+
+.description-block h3 {
+    font-family: "Segoe UI Black", sans-serif;
+    font-weight: 900;
+    font-size: 22px;
+    margin-bottom: 10px;
+}
+
+.description-block p {
+    color: #333;
+    line-height: 1.5;
+    font-size: 18px;
+}
+
+/* 賣家資訊卡片 */
+.seller-box {
+    background-color: #F2F2F2;
+    border-radius: 12px;
+    padding: 20px;
+    margin-top: 40px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.seller-profile-link {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    cursor: pointer;
+}
+
+.seller-avatar-s {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    background-color: #CCC;
+    overflow: hidden;
+}
+
+.seller-avatar-s img { width: 100%; height: 100%; object-fit: cover; }
+
+.seller-name { font-weight: 700; font-size: 18px; }
+
+.seller-rating { color: #F2C94C; font-size: 14px; margin-top: 2px; }
+
+/* 紫色聊天按鈕 */
+.chat-btn-purple {
+    background-color: var(--primary-purple);
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 10px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+/* 底部預定按鈕 */
+.main-action-btn {
+    width: 100%;
+    background-color: var(--primary-purple);
+    color: white;
+    border: none;
+    padding: 20px;
+    border-radius: 12px;
+    font-family: "Segoe UI Black", sans-serif;
+    font-weight: 900;
+    font-size: 20px;
+    margin-top: 25px;
+    cursor: pointer;
+    transition: opacity 0.2s;
+}
+.main-action-btn:hover { opacity: 0.9; }
