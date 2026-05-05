@@ -2,7 +2,7 @@
 --
 -- Host: localhost    Database: campus_trade
 -- ------------------------------------------------------
--- Server version	8.0.41
+-- Server version	8.0.44
 
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
 /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
@@ -16,26 +16,27 @@
 /*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
 
 --
--- Table structure for table `categories`
+-- Table structure for table `category`
 --
 
-DROP TABLE IF EXISTS `categories`;
+DROP TABLE IF EXISTS `category`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `categories` (
+CREATE TABLE `category` (
   `category_id` int NOT NULL AUTO_INCREMENT,
   `category_name` varchar(50) NOT NULL,
+  `parent_id` int DEFAULT NULL,
   PRIMARY KEY (`category_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
--- Dumping data for table `categories`
+-- Dumping data for table `category`
 --
 
-LOCK TABLES `categories` WRITE;
-/*!40000 ALTER TABLE `categories` DISABLE KEYS */;
-/*!40000 ALTER TABLE `categories` ENABLE KEYS */;
+LOCK TABLES `category` WRITE;
+/*!40000 ALTER TABLE `category` DISABLE KEYS */;
+/*!40000 ALTER TABLE `category` ENABLE KEYS */;
 UNLOCK TABLES;
 
 --
@@ -68,42 +69,6 @@ LOCK TABLES `chatroom` WRITE;
 UNLOCK TABLES;
 
 --
--- Table structure for table `item`
---
-
-DROP TABLE IF EXISTS `item`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `item` (
-  `item_id` int NOT NULL AUTO_INCREMENT,
-  `owner_id` int NOT NULL,
-  `title` varchar(100) NOT NULL,
-  `category_id` int NOT NULL,
-  `price` decimal(10,2) DEFAULT '0.00' COMMENT '售價或租金',
-  `deposit` decimal(10,2) DEFAULT '0.00' COMMENT '租借押金',
-  `daily_rent` decimal(10,2) DEFAULT '0.00' COMMENT '日租金',
-  `description` text,
-  `status` enum('available','reserved','sold') DEFAULT 'available',
-  `transaction_type` enum('sell','request','rent','giveaway') NOT NULL,
-  `create_date` datetime DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`item_id`),
-  KEY `owner_id` (`owner_id`),
-  KEY `category_id` (`category_id`),
-  CONSTRAINT `item_ibfk_1` FOREIGN KEY (`owner_id`) REFERENCES `user` (`user_id`),
-  CONSTRAINT `item_ibfk_2` FOREIGN KEY (`category_id`) REFERENCES `categories` (`category_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `item`
---
-
-LOCK TABLES `item` WRITE;
-/*!40000 ALTER TABLE `item` DISABLE KEYS */;
-/*!40000 ALTER TABLE `item` ENABLE KEYS */;
-UNLOCK TABLES;
-
---
 -- Table structure for table `item_image`
 --
 
@@ -112,11 +77,10 @@ DROP TABLE IF EXISTS `item_image`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `item_image` (
   `image_id` int NOT NULL AUTO_INCREMENT,
+  `image_file` varchar(255) NOT NULL,
   `item_id` int NOT NULL,
-  `image_url` varchar(255) NOT NULL,
-  PRIMARY KEY (`image_id`),
-  KEY `item_id` (`item_id`),
-  CONSTRAINT `item_image_ibfk_1` FOREIGN KEY (`item_id`) REFERENCES `item` (`item_id`) ON DELETE CASCADE
+  `item_type` enum('sale','wanted','rent','wanted_rent') NOT NULL,
+  PRIMARY KEY (`image_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -196,6 +160,40 @@ LOCK TABLES `rating` WRITE;
 UNLOCK TABLES;
 
 --
+-- Table structure for table `rent_item`
+--
+
+DROP TABLE IF EXISTS `rent_item`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `rent_item` (
+  `item_id` int NOT NULL AUTO_INCREMENT,
+  `title` varchar(100) NOT NULL,
+  `category_id` int DEFAULT NULL,
+  `daily_rent` decimal(10,2) NOT NULL,
+  `deposit` decimal(10,2) NOT NULL,
+  `description` text,
+  `status` enum('Open','Reserved','Completed') NOT NULL DEFAULT 'Open',
+  `create_date` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `user_id` int NOT NULL,
+  PRIMARY KEY (`item_id`),
+  KEY `fk_rent_user` (`user_id`),
+  KEY `fk_rent_cat` (`category_id`),
+  CONSTRAINT `fk_rent_cat` FOREIGN KEY (`category_id`) REFERENCES `category` (`category_id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_rent_user` FOREIGN KEY (`user_id`) REFERENCES `user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `rent_item`
+--
+
+LOCK TABLES `rent_item` WRITE;
+/*!40000 ALTER TABLE `rent_item` DISABLE KEYS */;
+/*!40000 ALTER TABLE `rent_item` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
 -- Table structure for table `report`
 --
 
@@ -231,6 +229,39 @@ LOCK TABLES `report` WRITE;
 UNLOCK TABLES;
 
 --
+-- Table structure for table `sale_item`
+--
+
+DROP TABLE IF EXISTS `sale_item`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `sale_item` (
+  `item_id` int NOT NULL AUTO_INCREMENT,
+  `title` varchar(100) NOT NULL,
+  `category_id` int DEFAULT NULL,
+  `price` decimal(10,2) NOT NULL,
+  `description` text,
+  `status` enum('Open','Reserved','Completed') NOT NULL DEFAULT 'Open',
+  `create_date` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `user_id` int NOT NULL,
+  PRIMARY KEY (`item_id`),
+  KEY `fk_sale_user` (`user_id`),
+  KEY `fk_sale_cat` (`category_id`),
+  CONSTRAINT `fk_sale_cat` FOREIGN KEY (`category_id`) REFERENCES `category` (`category_id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_sale_user` FOREIGN KEY (`user_id`) REFERENCES `user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `sale_item`
+--
+
+LOCK TABLES `sale_item` WRITE;
+/*!40000 ALTER TABLE `sale_item` DISABLE KEYS */;
+/*!40000 ALTER TABLE `sale_item` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
 -- Table structure for table `transactions`
 --
 
@@ -240,6 +271,7 @@ DROP TABLE IF EXISTS `transactions`;
 CREATE TABLE `transactions` (
   `transaction_id` int NOT NULL AUTO_INCREMENT,
   `item_id` int NOT NULL,
+  `item_type` enum('sale','wanted','rent','wanted_rent') NOT NULL,
   `seller_id` int NOT NULL,
   `buyer_id` int NOT NULL,
   `transaction_type` enum('sell','request','rent','giveaway') NOT NULL,
@@ -247,12 +279,11 @@ CREATE TABLE `transactions` (
   `deposit_paid` decimal(10,2) DEFAULT '0.00',
   `status` enum('pending','confirmed','completed','cancelled') DEFAULT 'pending',
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-  `verification_code` int DEFAULT NULL,
   PRIMARY KEY (`transaction_id`),
   KEY `item_id` (`item_id`),
   KEY `seller_id` (`seller_id`),
   KEY `buyer_id` (`buyer_id`),
-  CONSTRAINT `transactions_ibfk_1` FOREIGN KEY (`item_id`) REFERENCES `item` (`item_id`),
+  KEY `idx_item_polymorphic` (`item_type`,`item_id`),
   CONSTRAINT `transactions_ibfk_2` FOREIGN KEY (`seller_id`) REFERENCES `user` (`user_id`),
   CONSTRAINT `transactions_ibfk_3` FOREIGN KEY (`buyer_id`) REFERENCES `user` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -302,6 +333,74 @@ INSERT INTO `user` VALUES (1,'Roseanne','可愛貓貓','test@nccu.edu.tw','1234'
 UNLOCK TABLES;
 
 --
+-- Table structure for table `wanted_item`
+--
+
+DROP TABLE IF EXISTS `wanted_item`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `wanted_item` (
+  `item_id` int NOT NULL AUTO_INCREMENT,
+  `title` varchar(100) NOT NULL,
+  `category_id` int DEFAULT NULL,
+  `price_min` decimal(10,2) DEFAULT NULL,
+  `price_max` decimal(10,2) DEFAULT NULL,
+  `description` text,
+  `create_date` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `user_id` int NOT NULL,
+  PRIMARY KEY (`item_id`),
+  KEY `fk_wanted_user` (`user_id`),
+  KEY `fk_wanted_cat` (`category_id`),
+  CONSTRAINT `fk_wanted_cat` FOREIGN KEY (`category_id`) REFERENCES `category` (`category_id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_wanted_user` FOREIGN KEY (`user_id`) REFERENCES `user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `wanted_item`
+--
+
+LOCK TABLES `wanted_item` WRITE;
+/*!40000 ALTER TABLE `wanted_item` DISABLE KEYS */;
+/*!40000 ALTER TABLE `wanted_item` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `wanted_rent_item`
+--
+
+DROP TABLE IF EXISTS `wanted_rent_item`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `wanted_rent_item` (
+  `item_id` int NOT NULL AUTO_INCREMENT,
+  `title` varchar(100) NOT NULL,
+  `category_id` int DEFAULT NULL,
+  `daily_rent_min` decimal(10,2) DEFAULT NULL,
+  `daily_rent_max` decimal(10,2) DEFAULT NULL,
+  `deposit_min` decimal(10,2) DEFAULT NULL,
+  `deposit_max` decimal(10,2) DEFAULT NULL,
+  `description` text,
+  `create_date` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `user_id` int NOT NULL,
+  PRIMARY KEY (`item_id`),
+  KEY `fk_wanted_rent_user` (`user_id`),
+  KEY `fk_wanted_rent_cat` (`category_id`),
+  CONSTRAINT `fk_wanted_rent_cat` FOREIGN KEY (`category_id`) REFERENCES `category` (`category_id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_wanted_rent_user` FOREIGN KEY (`user_id`) REFERENCES `user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `wanted_rent_item`
+--
+
+LOCK TABLES `wanted_rent_item` WRITE;
+/*!40000 ALTER TABLE `wanted_rent_item` DISABLE KEYS */;
+/*!40000 ALTER TABLE `wanted_rent_item` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
 -- Dumping routines for database 'campus_trade'
 --
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
@@ -314,4 +413,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-05-04 17:00:12
+-- Dump completed on 2026-05-05 14:22:50
