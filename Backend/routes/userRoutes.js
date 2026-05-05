@@ -15,18 +15,22 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-// [PUT] 更新個人資料
+// [PUT] 更新個人資料 (完整版)
 router.put('/:id', async (req, res) => {
   try {
-    const { username, phone, email } = req.body;
+    // 把 bio 跟 avatar_url 也接進來
+    const { username, phone, email, bio, avatar_url } = req.body;
+    
+    // 更新資料庫的 SQL 也要加上這兩個欄位
     const [result] = await pool.execute(
-      'UPDATE user SET username = ?, phone = ?, email = ? WHERE user_id = ?',
-      [username, phone, email, req.params.id]
+      'UPDATE user SET username = ?, phone = ?, email = ?, bio = ?, avatar_url = ? WHERE user_id = ?',
+      [username, phone, email, bio, avatar_url, req.params.id]
     );
-    if (result.affectedRows === 0) return res.status(404).json({ message: '更新失敗' });
-    res.json({ message: '個人資料更新成功！' });
+    
+    if (result.affectedRows === 0) return res.status(404).json({ success: false, message: '更新失敗' });
+    res.json({ success: true, message: '個人資料更新成功！' });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 
@@ -136,6 +140,22 @@ router.post('/transaction/:t_id/confirm', async (req, res) => {
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
+});
+
+// [POST] 新增一筆評價
+router.post('/rating', async (req, res) => {
+  try {
+    // 從前端接收評價所需的資料
+    const { transaction_id, rater_id, ratee_id, score, comment } = req.body;
+    
+    // 寫入 rating 資料表
+    const sql = `INSERT INTO rating (transaction_id, rater_id, ratee_id, score, comment) VALUES (?, ?, ?, ?, ?)`;
+    await pool.execute(sql, [transaction_id, rater_id, ratee_id, score, comment]);
+    
+    res.json({ success: true, message: '評價成功送出！' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
 });
 
 export default router; // 🌟 這是 ESM 的導出方式
