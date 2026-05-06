@@ -74,14 +74,14 @@
     color: var(--primary-purple);
     font-weight: 700;
     font-size: 18px;
-    margin-bottom: 10px;
+    margin-bottom: 5px;
     font-family: "Segoe UI", sans-serif;
 }
 
 .item-title {
     font-family: "Segoe UI Black", sans-serif;
     font-weight: 900;
-    font-size: 48px;
+    font-size: 44px;
     margin-bottom: 5px;
     color: #000;
 }
@@ -89,15 +89,15 @@
 .post-on {
     color: #666;
     font-size: 16px;
-    margin-bottom: 15px;
+    margin-bottom: 10px;
 }
 
 .item-price {
-    font-size: 36px;      
+    font-size: 32px;      
     font-family: "Segoe UI Black", sans-serif;
     font-weight: 900;
     color: var(--primary-purple); 
-    margin-bottom: 15px;  
+    margin-bottom: 10px;  
 }
 
 .description-block h3 {
@@ -118,7 +118,7 @@
     background-color: #F2F2F2;
     border-radius: 12px;
     padding: 20px;
-    margin-top: 40px;
+    margin-top: 30px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -170,7 +170,7 @@
     font-family: "Segoe UI Black", sans-serif;
     font-weight: 900;
     font-size: 20px;
-    margin-top: 25px;
+    margin-top: 15px;
     cursor: pointer;
     transition: opacity 0.2s;
 }

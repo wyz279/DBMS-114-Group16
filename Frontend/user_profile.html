@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Profile - CampuShare</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="css/global.css">
+    <style>
+        /* 沿用基礎變數與佈局 */
+        body { background-color: #F8F9FA; color: #333; }
+
+        .profile-container {
+            max-width: 1200px;
+            margin: 30px auto;
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 30px;
+            padding: 0 20px;
+        }
+
+        /* 左側：賣家信譽卡 */
+        .profile-sidebar {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            height: fit-content;
+        }
+
+        .profile-avatar {
+            width: 130px; height: 130px;
+            border-radius: 50%;
+            margin: 0 auto 20px;
+            display: block;
+            border: 4px solid var(--primary-purple);
+            object-fit: cover;
+        }
+
+        .user-name { text-align: center; font-size: 24px; font-weight: 700; margin-bottom: 10px; }
+        .user-bio { font-size: 14px; color: #666; line-height: 1.6; margin-bottom: 25px; text-align: center; }
+
+        /* 雙重評價與信用分區塊 */
+        .stats-box { 
+            background: #F8F9FA; 
+            border-radius: 12px; 
+            padding: 20px; 
+            margin-bottom: 20px; 
+        }
+        .stat-group-title {
+            font-size: 11px;
+            text-transform: uppercase;
+            color: #999;
+            font-weight: 700;
+            margin-bottom: 8px;
+            letter-spacing: 0.5px;
+        }
+        .stat-item { 
+            display: flex; 
+            justify-content: space-between; 
+            margin-bottom: 12px; 
+            font-size: 14px; 
+        }
+        .stat-item:last-child { margin-bottom: 0; }
+        .stat-value { font-weight: 700; color: var(--primary-purple); }
+
+        .btn-message {
+            background: var(--primary-purple); color: white;
+            width: 100%; padding: 12px; border-radius: 10px;
+            border: none; font-weight: 700; cursor: pointer;
+            transition: 0.3s; display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .btn-message:hover { background: var(--primary-purple-hover); }
+
+        /* 右側內容區 */
+        .profile-main { background: white; border-radius: 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .tabs { display: flex; border-bottom: 1px solid #E0E0E0; padding: 0 20px; }
+        .tab-btn { padding: 20px; cursor: pointer; font-weight: 600; color: #666; border-bottom: 3px solid transparent; }
+        .tab-btn.active { color: var(--primary-purple); border-bottom-color: var(--primary-purple); }
+
+        .tab-content { padding: 30px; display: none; }
+        .tab-content.active { display: block; }
+
+        /* 商品網格與卡片 */
+        .item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px; }
+        .item-card { border: 1px solid #E0E0E0; border-radius: 12px; overflow: hidden; }
+        .item-info { padding: 12px; }
+
+        .report-user { text-align: center; margin-top: 20px; font-size: 12px; color: #999; cursor: pointer; }
+
+        /* Reviews 子分頁樣式 */
+        .sub-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+            background: var(--bg-light);
+            padding: 5px;
+            border-radius: 10px;
+            width: fit-content;
+        }
+
+        .sub-tab-btn {
+            padding: 8px 20px;
+            border: none;
+            background: none;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+            color: var(--text-muted);
+            border-radius: 8px;
+            transition: 0.3s;
+        }
+
+        .sub-tab-btn.active {
+            background: var(--white);
+            color: var(--primary-purple);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .sub-content { display: none; }
+        .sub-content.active { display: block; }
+
+        .review-item {
+            padding: 20px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .rev-user { font-weight: 700; margin-bottom: 5px; }
+        .rev-stars { color: #f1c40f; font-size: 14px; margin-bottom: 8px; }
+            </style>
+</head>
+<body>
+
+<header>
+    <a href="index.html" class="logo">CampuShare</a>
+    <div id="headerActions"></div>
+</header>
+
+<div class="profile-container">
+    <!-- Sidebar: Seller/Buyer Reputation -->
+    <aside class="profile-sidebar">
+        <img id="userAvatar" src="https://via.placeholder.com/130" class="profile-avatar">
+        <h2 class="user-name" id="userName">Justin Liu</h2>
+        <p class="user-bio" id="userBio">Senior in NCCU.</p>
+        
+        <div class="stats-box">
+            <div class="stat-group-title">Trading Performance</div>
+            <div class="stat-item">
+                <span>As a Seller</span>
+                <span class="stat-value" id="sellerRating">⭐ 4.9 (10)</span>
+            </div>
+            <div class="stat-item">
+                <span>As a Buyer</span>
+                <span class="stat-value" id="buyerRating">⭐ 5.0 (2)</span>
+            </div>
+            
+            <hr style="border: none; border-top: 1px solid #E0E0E0; margin: 15px 0;">
+            
+            <div class="stat-group-title">Account Trust</div>
+            <div class="stat-item">
+                <span>Credit Score</span>
+                <span class="stat-value" style="color: #28A745;">98/100</span>
+            </div>
+        </div>
+
+        <button class="btn-message" onclick="alert('Redirecting to Chat...')">
+            <i class="fas fa-comment-dots"></i> Message User
+        </button>
+        
+        <div class="report-user">Report this user</div>
+    </aside>
+
+    <!-- Main Content: Tabs -->
+    <main class="profile-main">
+        <div class="tabs">
+            <div class="tab-btn active" onclick="switchTab(event, 'listings')">Active Listings</div>
+            <div class="tab-btn" onclick="switchTab(event, 'reviews')">Reviews</div>
+        </div>
+
+        <div id="listings" class="tab-content active">
+            <div class="item-grid" id="userItems">
+                <div class="item-card">
+                    <div style="width:100%; aspect-ratio:1/1; background:#EEE;"></div>
+                    <div class="item-info">
+                        <p style="font-weight:600;">Calculus Textbook</p>
+                        <p style="color:var(--primary-purple); font-weight:700;">$ 350</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- user_profile.html 的 Reviews Tab 內容[cite: 6] -->
+        <div id="reviews" class="tab-content">
+            <div class="review-header">
+                <div class="sub-tabs">
+                    <button class="sub-tab-btn active" onclick="switchSubTab(event, 'seller-reviews')">As a Seller</button>
+                    <button class="sub-tab-btn" onclick="switchSubTab(event, 'buyer-reviews')">As a Buyer</button>
+                </div>
+            </div>
+
+            <!-- 作為賣家收到的評價 -->
+            <div id="seller-reviews" class="sub-content active">
+                <div class="review-item">
+                    <div class="rev-user">User_B (Buyer)</div>
+                    <div class="rev-stars">⭐⭐⭐⭐⭐</div>
+                    <p>Calculus book is like new! Great seller.</p>
+                </div>
+            </div>
+
+            <!-- 作為買家收到的評價 -->
+            <div id="buyer-reviews" class="sub-content">
+                <div class="review-item">
+                    <div class="rev-user">Seller_Z</div>
+                    <div class="rev-stars">⭐⭐⭐⭐⭐</div>
+                    <p>Punctual and friendly buyer. Recommended!</p>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+    // 分頁切換[cite: 6]
+    function switchTab(evt, tabName) {
+        const contents = document.getElementsByClassName("tab-content");
+        for (let content of contents) content.style.display = "none";
+        const tabs = document.getElementsByClassName("tab-btn");
+        for (let tab of tabs) tab.classList.remove("active");
+        document.getElementById(tabName).style.display = "block";
+        evt.currentTarget.classList.add("active");
+    }
+
+    function switchSubTab(evt, subName) {
+        // 隱藏所有子內容
+        const subContents = document.getElementsByClassName("sub-content");
+        for (let content of subContents) content.style.display = "none";
+        
+        // 取消所有子標籤激活狀態
+        const subTabs = document.getElementsByClassName("sub-tab-btn");
+        for (let tab of subTabs) tab.classList.remove("active");
+        
+        // 顯示目標內容並激活標籤
+        document.getElementById(subName).style.display = "block";
+        evt.currentTarget.classList.add("active");
+    }
+</script>
+</body>
+</html>

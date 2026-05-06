@@ -257,7 +257,13 @@
         const tabs = document.getElementsByClassName("tab-btn");
         for (let tab of tabs) tab.classList.remove("active");
         document.getElementById(tabName).style.display = "block";
-        evt.currentTarget.classList.add("active");
+        
+        if (evt) {
+            evt.currentTarget.classList.add("active");
+        } else {
+            const targetBtn = Array.from(tabs).find(t => t.getAttribute('onclick').includes(tabName));
+            if (targetBtn) targetBtn.classList.add("active");
+        }
     }
 
     // 2. 核心功能：抓取個人資料
@@ -370,6 +376,11 @@
         fetchMyProfile(userId);
         loadMyListings(userId);
         loadHistory(userId);
+
+        if (window.location.hash === '#chatroom') {
+            switchTab(null, 'chat');
+            window.scrollTo(0, 0);
+        }
     });
 
     // 儲存修改
