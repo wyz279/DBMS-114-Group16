@@ -19,21 +19,42 @@
             </svg>
         </div>
 
-        <div id="header-auth-area" class="header-actions">
-            <div class="auth-buttons">
-                <a href="login_signup.html" class="auth-links">Sign up | Log in</a>
-                <a href="login_signup.html" class="btn-sell">Sell & Share</a>
+        <div class="header-actions">
+            <div class="msg-dropdown-container">
+                <div class="icon-btn" id="msgIcon">
+                    <i class="fas fa-comment-dots"></i>
+                    <span class="notification-badge">3</span> </div>
+                <div class="msg-dropdown" id="msgDropdown">
+                    <h4>Recent Messages</h4>
+                    <div class="msg-item" onclick="openMiniChat('小明')">
+                        <div class="user-avatar-s"></div>
+                        <div class="msg-info"><strong>小明</strong><p>這本微積分還在嗎？</p></div>
+                    </div>
+                    <div class="msg-item" onclick="openMiniChat('小華')">
+                        <div class="user-avatar-s"></div>
+                        <div class="msg-info"><strong>小華</strong><p>謝謝，明天面交！</p></div>
+                    </div>
+                    <a href="profile.html?tab=chat" class="view-all-msg">View all in Profile</a>
+                </div>
             </div>
+
+            <a href="profile.html" class="user-profile-btn">
+                <div class="avatar-circle">
+                    <img src="https://via.placeholder.com/40" alt="Profile">
+                </div>
+            </a>
+
+            <a href="sell.html" class="btn-sell">Sell & Share</a>
         </div>
 
-        <div class="mini-chat-box" id="miniChat" style="display:none;">
+        <div class="mini-chat-box" id="miniChat">
             <div class="chat-header">
                 <span id="chatTargetName">Chat with...</span>
                 <button onclick="closeMiniChat()">&times;</button>
             </div>
             <div class="chat-body" id="chatBody">
-                <div class="msg-received">你好！這還在嗎？</div>
-                <div class="msg-sent">哈囉！在喔！</div>
+                <div class="msg-received">你好！</div>
+                <div class="msg-sent">哈囉！</div>
             </div>
             <div class="chat-input">
                 <input type="text" placeholder="Type a message...">
@@ -41,6 +62,7 @@
             </div>
         </div>
     </header>
+
     <nav>
         <a href="buy.html">Buy</a>
         <a href="giveaway.html">Giveaway</a>
