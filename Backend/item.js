@@ -5,6 +5,7 @@ import itemRoutes from "./routes/itemRoutes.js";
 import authRoutes from "./routes/authRoutes.js"; 
 import userRoutes from "./routes/userRoutes.js"; // 個人頁面
 import chatroomRoutes from "./routes/chatroomRoutes.js"; // 聊天室
+import adminRoutes from "./routes/adminRoutes.js";
 
 const app = express();
 const port = 3000;
@@ -23,6 +24,7 @@ app.use("/items", itemRoutes);         // 商品路由
 app.use("/auth", authRoutes);          // 登入註冊路由 
 app.use("/api/user", userRoutes);      // 個人頁面路由 
 app.use("/chatroom", chatroomRoutes); // 聊天室路由
+app.use("/admin", adminRoutes); // 管理員專用路徑
 app.listen(port, () => {
   console.log(`伺服器已啟動：http://localhost:${port} `);
 });
