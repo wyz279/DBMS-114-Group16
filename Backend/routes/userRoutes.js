@@ -4,12 +4,31 @@ import pool from '../lib/mysql.js';
 
 const router = express.Router();
 
-// [GET] 取得個人資料
+// [GET] 取得個人資料 (進化版：自動計算平均評分！)
 router.get('/:id', async (req, res) => {
   try {
-    const [rows] = await pool.execute('SELECT * FROM user WHERE user_id = ?', [req.params.id]);
-    if (rows.length === 0) return res.status(404).json({ success: false, message: 'User not found' });
-    res.json(rows[0]);
+    const userId = req.params.id;
+    // 使用子查詢同時抓取使用者資料，並計算 rating 表中該使用者的平均分數 (AVG) 與評分總數 (COUNT)
+    const sql = `
+      SELECT 
+        u.*, 
+        (SELECT AVG(score) FROM rating WHERE ratee_id = u.user_id) AS avg_rating,
+        (SELECT COUNT(*) FROM rating WHERE ratee_id = u.user_id) AS rating_count
+      FROM user u 
+      WHERE u.user_id = ?
+    `;
+    
+    const [rows] = await pool.execute(sql, [userId]);
+    
+    if (rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    const userData = rows[0];
+    // 處理數值：如果沒人評分就給 0.0，並取小數點後一位
+    userData.avg_rating = userData.avg_rating ? parseFloat(userData.avg_rating).toFixed(1) : "0.0";
+
+    res.json(userData);
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }
