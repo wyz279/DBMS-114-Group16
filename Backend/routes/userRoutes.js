@@ -1,59 +1,58 @@
-// routes/userRoutes.js (這是能在妳的 package.json 下執行的版本！)
+// routes/userRoutes.js
 import express from 'express';
 import pool from '../lib/mysql.js';
 
 const router = express.Router();
 
-// [GET] 讀取個人資料
+// [GET] 取得個人資料 (進化版：自動計算平均評分！)
 router.get('/:id', async (req, res) => {
   try {
-    const [rows] = await pool.execute('SELECT * FROM user WHERE user_id = ?', [req.params.id]);
-    if (rows.length === 0) return res.status(404).json({ message: '找不到使用者' });
-    res.json(rows[0]);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-// [PUT] 更新個人資料
-router.put('/:id', async (req, res) => {
-  try {
-    const { username, phone, email } = req.body;
-    const [result] = await pool.execute(
-      'UPDATE user SET username = ?, phone = ?, email = ? WHERE user_id = ?',
-      [username, phone, email, req.params.id]
-    );
-    if (result.affectedRows === 0) return res.status(404).json({ message: '更新失敗' });
-    res.json({ message: '個人資料更新成功！' });
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-
-// 個人頁面進階功能
-// [GET] 1. 讀取個人的交易紀錄 (包含買與賣)
-router.get('/:id/transactions', async (req, res) => {
-  try {
     const userId = req.params.id;
-    // 撈出此人參與過的所有交易（不論是當賣家還是買家）
+    // 使用子查詢同時抓取使用者資料，並計算 rating 表中該使用者的平均分數 (AVG) 與評分總數 (COUNT)
     const sql = `
-      SELECT * FROM transactions 
-      WHERE seller_id = ? OR buyer_id = ?
-      ORDER BY transaction_id DESC
+      SELECT 
+        u.*, 
+        (SELECT AVG(score) FROM rating WHERE ratee_id = u.user_id) AS avg_rating,
+        (SELECT COUNT(*) FROM rating WHERE ratee_id = u.user_id) AS rating_count
+      FROM user u 
+      WHERE u.user_id = ?
     `;
-    const [rows] = await pool.execute(sql, [userId, userId]);
-    res.json({ success: true, data: rows });
+    
+    const [rows] = await pool.execute(sql, [userId]);
+    
+    if (rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    const userData = rows[0];
+    // 處理數值：如果沒人評分就給 0.0，並取小數點後一位
+    userData.avg_rating = userData.avg_rating ? parseFloat(userData.avg_rating).toFixed(1) : "0.0";
+
+    res.json(userData);
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }
 });
 
-// [GET] 2. 讀取個人的收到的所有評價 (根據我們昨天對齊的 ERD 架構！)
+// [PUT] 更新個人資料 (含簡介與頭像)
+router.put('/:id', async (req, res) => {
+  try {
+    const { username, phone, email, bio, avatar_url } = req.body;
+    const [result] = await pool.execute(
+      'UPDATE user SET username = ?, phone = ?, email = ?, bio = ?, avatar_url = ? WHERE user_id = ?',
+      [username, phone, email, bio, avatar_url, req.params.id]
+    );
+    if (result.affectedRows === 0) return res.status(404).json({ success: false, message: 'Update failed, user not found' });
+    res.json({ success: true, message: 'Profile updated successfully!' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// [GET] 取得使用者收到的評價紀錄
 router.get('/:id/ratings', async (req, res) => {
   try {
     const userId = req.params.id;
-    // 去 rating 表撈受評者(ratee_id)是自己的評價，順便 Join 出是誰給的評(rater_id)
     const sql = `
       SELECT r.rating_id, r.score, r.comment, r.rating_time, u.username AS rater_name
       FROM rating r
@@ -68,74 +67,120 @@ router.get('/:id/ratings', async (req, res) => {
   }
 });
 
-// [GET] 3. 讀取個人的上架商品 (小捷徑)
-// 在 itemController.js 已經寫好可以根據 user_id 篩選的邏輯了
-// 但為了讓你的 /api/user 路由完整，我們在這邊也補一個專屬的導向！
+// [GET] 取得個人的上架商品 (整合四張子表)
 router.get('/:id/items', async (req, res) => {
   try {
     const userId = req.params.id;
-    // 直接去 item 表撈這個人上架的所有東西
     const sql = `
-      SELECT * FROM item 
-      WHERE owner_id = ? 
+      SELECT item_id, title, price as display_price, 'sale' as item_type, status, create_date FROM sale_item WHERE user_id = ?
+      UNION ALL
+      SELECT item_id, title, daily_rent as display_price, 'rent' as item_type, status, create_date FROM rent_item WHERE user_id = ?
+      UNION ALL
+      SELECT item_id, title, price_max as display_price, 'wanted' as item_type, 'Open' as status, create_date FROM wanted_item WHERE user_id = ?
+      UNION ALL
+      SELECT item_id, title, daily_rent_max as display_price, 'wanted_rent' as item_type, 'Open' as status, create_date FROM wanted_rent_item WHERE user_id = ?
       ORDER BY create_date DESC
     `;
-    const [rows] = await pool.execute(sql, [userId]);
+    const [rows] = await pool.execute(sql, [userId, userId, userId, userId]);
     res.json({ success: true, data: rows });
   } catch (error) {
-    // 萬一 item 表的結構有被改成別的（如 rent_item），會回傳錯誤，到時候前端直接 call /items?user_id=123 即可
     res.status(500).json({ success: false, error: error.message });
   }
 });
 
-// [GET] 讀取交易清單
+// [GET] 取得個人的交易紀錄 (聯集查詢商品名稱)
 router.get('/:id/transactions', async (req, res) => {
   try {
+    const userId = req.params.id;
     const sql = `
-      SELECT t.*, i.title as item_name 
+      SELECT t.*, 
+        COALESCE(s.title, r.title, w.title, wr.title) AS item_name
       FROM transactions t
-      JOIN item i ON t.item_id = i.item_id
+      LEFT JOIN sale_item s ON t.item_id = s.item_id AND t.item_type = 'sale'
+      LEFT JOIN rent_item r ON t.item_id = r.item_id AND t.item_type = 'rent'
+      LEFT JOIN wanted_item w ON t.item_id = w.item_id AND t.item_type = 'wanted'
+      LEFT JOIN wanted_rent_item wr ON t.item_id = wr.item_id AND t.item_type = 'wanted_rent'
       WHERE t.buyer_id = ? OR t.seller_id = ?
-      ORDER BY t.created_at DESC`;
-    const [rows] = await pool.execute(sql, [req.params.id, req.params.id]);
-    res.json(rows);
+      ORDER BY t.created_at DESC
+    `;
+    const [rows] = await pool.execute(sql, [userId, userId]);
+    res.json({ success: true, data: rows });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 
-// 產生驗證碼的 API (範例邏輯)
-router.post('/transaction/:t_id/verify', async (req, res) => {
-  // 1. 隨機產生 4 位數
-  const vCode = Math.floor(1000 + Math.random() * 9000); 
-  // 2. 更新到資料庫該筆交易中
-  await pool.execute('UPDATE transactions SET verification_code = ? WHERE transaction_id = ?', [vCode, req.params.t_id]);
-  res.json({ message: "驗證碼已產生！", code: vCode });
-});
+// [POST] 確認交易完成 (雙方確認機制)
+router.post('/transaction/:t_id/confirm', async (req, res) => {
+    try {
+        const { userId } = req.body; 
+        const t_id = req.params.t_id;
 
-// [POST] 驗證並完成交易 (買家輸入驗證碼)
-router.post('/transaction/:t_id/complete', async (req, res) => {
-  try {
-    const { inputCode } = req.body; // 前端傳來的買家輸入數字
-    const t_id = req.params.t_id;
+        const [transactions] = await pool.execute('SELECT * FROM transactions WHERE transaction_id = ?', [t_id]);
+        if (transactions.length === 0) return res.status(404).json({ success: false, message: "Transaction not found" });
 
-    // 1. 去資料庫抓出這筆交易的正確驗證碼與 item_id
-    const [rows] = await pool.execute('SELECT verification_code, item_id FROM transactions WHERE transaction_id = ?', [t_id]);
-    
-    if (rows.length === 0 || rows[0].verification_code !== parseInt(inputCode)) {
-      return res.status(400).json({ message: "驗證碼錯誤，請重新核對！" });
+        const t = transactions[0];
+        let updateSql = "";
+
+        // 判斷點擊者為買家或賣家
+        if (t.seller_id == userId) {
+            updateSql = 'UPDATE transactions SET seller_confirmed = 1 WHERE transaction_id = ?';
+        } else if (t.buyer_id == userId) {
+            updateSql = 'UPDATE transactions SET buyer_confirmed = 1 WHERE transaction_id = ?';
+        } else {
+            return res.status(403).json({ success: false, message: "Unauthorized: You are not part of this transaction" });
+        }
+
+        await pool.execute(updateSql, [t_id]);
+
+        // 重新讀取交易狀態，檢查是否雙方皆已確認
+        const [updated] = await pool.execute('SELECT * FROM transactions WHERE transaction_id = ?', [t_id]);
+        const ut = updated[0];
+
+        if (ut.seller_confirmed === 1 && ut.buyer_confirmed === 1) {
+            // 雙方確認後，將交易狀態設為已完成
+            await pool.execute('UPDATE transactions SET status = "completed" WHERE transaction_id = ?', [t_id]);
+            
+            // 同步更新商品表狀態
+            if (ut.item_type === 'sale') {
+                await pool.execute('UPDATE sale_item SET status = "Completed" WHERE item_id = ?', [ut.item_id]);
+            } else if (ut.item_type === 'rent') {
+                await pool.execute('UPDATE rent_item SET status = "Completed" WHERE item_id = ?', [ut.item_id]);
+            }
+
+            return res.json({ success: true, message: "Transaction completed successfully!" });
+        }
+
+        res.json({ success: true, message: "Confirmation recorded. Waiting for the other party." });
+    } catch (error) {
+        res.status(500).json({ success: false, error: error.message });
     }
+});
 
-    // 2. 驗證成功！更新交易狀態為 'completed' (已完成)
-    await pool.execute('UPDATE transactions SET status = "completed" WHERE transaction_id = ?', [t_id]);
+// [POST] 新增評價
+router.post('/rating', async (req, res) => {
+  try {
+    const { transaction_id, rater_id, ratee_id, score, comment } = req.body;
+    const sql = `INSERT INTO rating (transaction_id, rater_id, ratee_id, score, comment) VALUES (?, ?, ?, ?, ?)`;
+    await pool.execute(sql, [transaction_id, rater_id, ratee_id, score, comment]);
     
-    // 3. 同步把商品狀態更新為 'sold' (已售出)
-    await pool.execute('UPDATE item SET status = "sold" WHERE item_id = ?', [rows[0].item_id]);
-
-    res.json({ success: true, message: "交易圓滿成功！商品已標示為售出！" });
+    res.json({ success: true, message: 'Rating submitted successfully!' });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 
-export default router; // 🌟 這是 ESM 的導出方式
+// [POST] 提交檢舉案件 (預設狀態為 pending)
+router.post('/report', async (req, res) => {
+  try {
+    const { reporter_id, reported_user_id, transaction_id, reason, comment } = req.body;
+    const sql = `INSERT INTO report (reporter_id, reported_user_id, transaction_id, reason, comment, status) VALUES (?, ?, ?, ?, ?, 'pending')`;
+    await pool.execute(sql, [reporter_id, reported_user_id, transaction_id, reason, comment]);
+    
+    res.json({ success: true, message: 'Report submitted successfully. Waiting for review.' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+export default router;

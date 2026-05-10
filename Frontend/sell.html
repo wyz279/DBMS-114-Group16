@@ -24,8 +24,12 @@
     </header>
 
     <main class="main-container">
-        <div class="sell-container">
-            <h1 class="sell-title">List Your Item</h1>
+        <div id="loginRequired" style="display:none; text-align:center; padding:50px;">
+            <h2 style="color:#666; margin-bottom:20px;">Please log in to upload items</h2>
+            <a href="login_signup.html" class="btn-sell">Log In / Sign Up</a>
+        </div>
+        <div class="sell-container" id="sellContainer">
+            <h1 class="sell-title">Upload Your Item</h1>
             
             <form id="sellForm">
                 <div class="form-grid">
@@ -57,17 +61,29 @@
 
                     <div class="form-group">
                         <label>Listing Type</label>
-                        <select required>
+                        <select id="listingType" required onchange="handleTypeChange()">
                             <option value="buy">Sell (Buy)</option>
                             <option value="giveaway">Giveaway</option>
                             <option value="rent">Rent</option>
-                            <option value="iso">ISO (In Search Of)</option>
+                            <option value="iso_buy">ISO (Buy)</option>
+                            <option value="iso_rent">ISO (Rent)</option>
                         </select>
                     </div>
 
-                    <div class="form-group">
-                        <label>Price (TWD)</label>
-                        <input type="number" placeholder="0 for Giveaway" min="0" required>
+                    <div id="priceSection" class="form-group">
+                        <label id="priceLabel">Price (TWD)</label>
+                        <div id="normalPriceInput">
+                            <input type="number" id="priceVal" placeholder="0 for Giveaway" min="0" required>
+                        </div>
+                        <div id="isoPriceInput" style="display: none; align-items: center; gap: 10px;">
+                            <input type="number" id="isoMin" placeholder="Min" style="width: 45%;">
+                            <span>-</span>
+                            <input type="number" id="isoMax" placeholder="Max" style="width: 45%;">
+                        </div>
+                        <div id="depositGroup" style="display: none; margin-top: 10px;">
+                            <label>Deposit (TWD)</label>
+                            <input type="number" id="depositVal" placeholder="Security Deposit Amount" min="0">
+                        </div>
                     </div>
 
                     <div class="form-group full-width">

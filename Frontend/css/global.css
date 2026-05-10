@@ -101,10 +101,19 @@ header {
     width: 40px;
     height: 40px;
     border-radius: 50%;
-    overflow: hidden;
-    border: 2px solid var(--primary-purple-light);
-    cursor: pointer;
-    transition: 0.3s;
+    overflow: hidden; 
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #f0f0f0;
+    border: 2px solid var(--primary-purple);
+    flex-shrink: 0; 
+}
+
+.avatar-circle img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover; /* 關鍵：保持比例並填滿 */
 }
 
 .avatar-circle:hover { transform: scale(1.1); }
@@ -258,12 +267,21 @@ nav a.active {
    訊息下拉選單與聊天小方框
    ======================================== */
 .msg-dropdown {
-    position: absolute; top: 60px; right: 0; width: 280px;
-    background: white; border-radius: 12px; box-shadow: var(--shadow-lg);
-    display: none; z-index: 1001; padding: 15px;
+    display: none;
+    position: absolute;
+    right: 0; top: 50px;
+    background: white;
+    width: 280px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+    border-radius: 10px;
+    padding: 15px;
 }
-
-.msg-dropdown.show { display: block; }
+.msg-dropdown.active { display: block; }
+.notification-badge {
+    position: absolute; top: -5px; right: -5px;
+    background: #E91E63; color: white;
+    font-size: 10px; padding: 2px 5px; border-radius: 10px;
+}
 
 .mini-chat-box {
     position: fixed; bottom: 0; right: 80px; width: 300px; height: 400px;

@@ -7,16 +7,21 @@
 
 .product-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr); /* 電腦版一行 4 個 */
+    grid-template-columns: repeat(4, 1fr); 
     grid-gap: 30px;
 }
 
-/* 保持卡片樣式 */
 .product-card {
-    display: flex;
-    flex-direction: column;
-    text-decoration: none;
+    text-decoration: none; 
     color: inherit;
+    display: flex;    
+    flex-direction: column;
+    transition: transform 0.3s ease; 
+    cursor: pointer;
+}
+
+.product-card:hover {
+    transform: translateY(-5px);
 }
 
 .product-image {
