@@ -1,40 +1,36 @@
-// routes/userRoutes.js (這是能在妳的 package.json 下執行的版本！)
+// routes/userRoutes.js
 import express from 'express';
 import pool from '../lib/mysql.js';
 
 const router = express.Router();
 
-// [GET] 讀取個人資料
+// [GET] 取得個人資料
 router.get('/:id', async (req, res) => {
   try {
     const [rows] = await pool.execute('SELECT * FROM user WHERE user_id = ?', [req.params.id]);
-    if (rows.length === 0) return res.status(404).json({ message: '找不到使用者' });
+    if (rows.length === 0) return res.status(404).json({ success: false, message: 'User not found' });
     res.json(rows[0]);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-// [PUT] 更新個人資料 (完整版)
-router.put('/:id', async (req, res) => {
-  try {
-    // 把 bio 跟 avatar_url 也接進來
-    const { username, phone, email, bio, avatar_url } = req.body;
-    
-    // 更新資料庫的 SQL 也要加上這兩個欄位
-    const [result] = await pool.execute(
-      'UPDATE user SET username = ?, phone = ?, email = ?, bio = ?, avatar_url = ? WHERE user_id = ?',
-      [username, phone, email, bio, avatar_url, req.params.id]
-    );
-    
-    if (result.affectedRows === 0) return res.status(404).json({ success: false, message: '更新失敗' });
-    res.json({ success: true, message: '個人資料更新成功！' });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }
 });
 
-// [GET] 讀取個人的收到的所有評價
+// [PUT] 更新個人資料 (含簡介與頭像)
+router.put('/:id', async (req, res) => {
+  try {
+    const { username, phone, email, bio, avatar_url } = req.body;
+    const [result] = await pool.execute(
+      'UPDATE user SET username = ?, phone = ?, email = ?, bio = ?, avatar_url = ? WHERE user_id = ?',
+      [username, phone, email, bio, avatar_url, req.params.id]
+    );
+    if (result.affectedRows === 0) return res.status(404).json({ success: false, message: 'Update failed, user not found' });
+    res.json({ success: true, message: 'Profile updated successfully!' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// [GET] 取得使用者收到的評價紀錄
 router.get('/:id/ratings', async (req, res) => {
   try {
     const userId = req.params.id;
@@ -52,7 +48,7 @@ router.get('/:id/ratings', async (req, res) => {
   }
 });
 
-// [GET] 讀取個人的上架商品 (整合四張子表)
+// [GET] 取得個人的上架商品 (整合四張子表)
 router.get('/:id/items', async (req, res) => {
   try {
     const userId = req.params.id;
@@ -73,11 +69,10 @@ router.get('/:id/items', async (req, res) => {
   }
 });
 
-// [GET] 讀取個人的交易紀錄 (包含對應的商品名稱)
+// [GET] 取得個人的交易紀錄 (聯集查詢商品名稱)
 router.get('/:id/transactions', async (req, res) => {
   try {
     const userId = req.params.id;
-    // 終極魔法：用 LEFT JOIN 一次查四張表，誰有名字就抓誰的！
     const sql = `
       SELECT t.*, 
         COALESCE(s.title, r.title, w.title, wr.title) AS item_name
@@ -96,66 +91,77 @@ router.get('/:id/transactions', async (req, res) => {
   }
 });
 
-// [POST] 點擊確認交易按鈕
+// [POST] 確認交易完成 (雙方確認機制)
 router.post('/transaction/:t_id/confirm', async (req, res) => {
     try {
         const { userId } = req.body; 
         const t_id = req.params.t_id;
 
         const [transactions] = await pool.execute('SELECT * FROM transactions WHERE transaction_id = ?', [t_id]);
-        if (transactions.length === 0) return res.status(404).json({ message: "找不到這筆交易！" });
+        if (transactions.length === 0) return res.status(404).json({ success: false, message: "Transaction not found" });
 
         const t = transactions[0];
         let updateSql = "";
 
+        // 判斷點擊者為買家或賣家
         if (t.seller_id == userId) {
             updateSql = 'UPDATE transactions SET seller_confirmed = 1 WHERE transaction_id = ?';
         } else if (t.buyer_id == userId) {
             updateSql = 'UPDATE transactions SET buyer_confirmed = 1 WHERE transaction_id = ?';
         } else {
-            return res.status(403).json({ message: "系統發現妳不是這筆交易的人喔！" });
+            return res.status(403).json({ success: false, message: "Unauthorized: You are not part of this transaction" });
         }
 
         await pool.execute(updateSql, [t_id]);
 
-        // 檢查是不是雙方都確認了
+        // 重新讀取交易狀態，檢查是否雙方皆已確認
         const [updated] = await pool.execute('SELECT * FROM transactions WHERE transaction_id = ?', [t_id]);
         const ut = updated[0];
 
         if (ut.seller_confirmed === 1 && ut.buyer_confirmed === 1) {
+            // 雙方確認後，將交易狀態設為已完成
             await pool.execute('UPDATE transactions SET status = "completed" WHERE transaction_id = ?', [t_id]);
             
-            // 更新四種子表的狀態
+            // 同步更新商品表狀態
             if (ut.item_type === 'sale') {
                 await pool.execute('UPDATE sale_item SET status = "Completed" WHERE item_id = ?', [ut.item_id]);
             } else if (ut.item_type === 'rent') {
                 await pool.execute('UPDATE rent_item SET status = "Completed" WHERE item_id = ?', [ut.item_id]);
             }
-            // (wanted 和 wanted_rent 依此類推，如果狀態設計有 Completed 的話)
 
-            return res.json({ success: true, message: "雙方皆已確認，交易圓滿達成！" });
+            return res.json({ success: true, message: "Transaction completed successfully!" });
         }
 
-        res.json({ success: true, message: "已收到您的確認，等待對方確認中～" });
+        res.json({ success: true, message: "Confirmation recorded. Waiting for the other party." });
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ success: false, error: error.message });
     }
 });
 
-// [POST] 新增一筆評價
+// [POST] 新增評價
 router.post('/rating', async (req, res) => {
   try {
-    // 從前端接收評價所需的資料
     const { transaction_id, rater_id, ratee_id, score, comment } = req.body;
-    
-    // 寫入 rating 資料表
     const sql = `INSERT INTO rating (transaction_id, rater_id, ratee_id, score, comment) VALUES (?, ?, ?, ?, ?)`;
     await pool.execute(sql, [transaction_id, rater_id, ratee_id, score, comment]);
     
-    res.json({ success: true, message: '評價成功送出！' });
+    res.json({ success: true, message: 'Rating submitted successfully!' });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }
 });
 
-export default router; // 🌟 這是 ESM 的導出方式
+// [POST] 提交檢舉案件 (預設狀態為 pending)
+router.post('/report', async (req, res) => {
+  try {
+    const { reporter_id, reported_user_id, transaction_id, reason, comment } = req.body;
+    const sql = `INSERT INTO report (reporter_id, reported_user_id, transaction_id, reason, comment, status) VALUES (?, ?, ?, ?, ?, 'pending')`;
+    await pool.execute(sql, [reporter_id, reported_user_id, transaction_id, reason, comment]);
+    
+    res.json({ success: true, message: 'Report submitted successfully. Waiting for review.' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+export default router;
