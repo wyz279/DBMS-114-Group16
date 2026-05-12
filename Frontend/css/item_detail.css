@@ -175,3 +175,69 @@
     transition: opacity 0.2s;
 }
 .main-action-btn:hover { opacity: 0.9; }
+
+/* Modal Overlay */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.6);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 2000;
+    backdrop-filter: blur(4px);
+}
+
+/* Modal Content Box */
+.modal-box {
+    background: white;
+    padding: 40px;
+    border-radius: 20px;
+    text-align: center;
+    max-width: 400px;
+    width: 90%;
+    box-shadow: var(--shadow-lg);
+    animation: slideIn 0.3s ease-out;
+}
+
+@keyframes slideIn {
+    from { transform: translateY(20px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+
+.modal-icon {
+    font-size: 60px;
+    color: #2ecc71; /* 成功綠色 */
+    margin-bottom: 20px;
+}
+
+.modal-box h2 {
+    font-family: "Segoe UI Black", sans-serif;
+    color: var(--text-dark);
+    margin-bottom: 15px;
+}
+
+.modal-box p {
+    color: var(--text-muted);
+    line-height: 1.6;
+    margin-bottom: 30px;
+}
+
+/* Modal Close Button */
+.btn-modal-close {
+    background-color: var(--primary-purple);
+    color: white;
+    border: none;
+    padding: 12px 40px;
+    border-radius: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.3s;
+}
+
+.btn-modal-close:hover {
+    background-color: var(--primary-purple-hover);
+}

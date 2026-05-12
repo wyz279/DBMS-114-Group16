@@ -1,176 +1,196 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>User Profile - CampuShare</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <link rel="stylesheet" href="css/global.css">
     <style>
-        /* 沿用基礎變數與佈局 */
-        body { background-color: #F8F9FA; color: #333; }
+        /* 沿用 profile.html 的核心變數 */
+        :root {
+            --deep-purple: #6F42C1;
+            --primary-purple: #8367C7;
+            --primary-purple-hover: #9373D4;
+            --light-gray: #F5F5F7;
+            --text-dark: #333;
+            --text-muted: #888;
+            --white: #FFFFFF;
+            --border-color: #E0E0E0;
+            --shadow-md: 0 4px 15px rgba(0,0,0,0.1);
+        }
 
+        /* 套用 profile.html 的字體設定 */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: "Segoe UI", "Segoe UI Black", sans-serif; }
+        body { background-color: #fcfcfc; color: var(--text-dark); }
+
+        /* --- Header (同步 profile.html 的設計) --- */
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 5%;
+            background: var(--white);
+            border-bottom: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            height: 70px; 
+        }
+
+        .logo {
+            font-size: 32px;
+            font-family: "Segoe UI Black", sans-serif;
+            font-weight: 900;
+            color: var(--primary-purple);
+            text-decoration: none;
+            letter-spacing: -0.5px;
+        }
+
+        /* 新增：搜尋欄樣式 */
+        .search-container {
+            flex-grow: 1;
+            margin: 0 30px;
+            position: relative;
+            max-width: 600px;
+        }
+
+        .search-container input {
+            width: 100%;
+            padding: 12px 45px 12px 15px;
+            background-color: var(--light-gray);
+            border: none;
+            border-radius: 8px;
+            outline: none;
+            font-size: 14px;
+        }
+
+        #headerActions { 
+            display: flex; 
+            align-items: center; 
+            gap: 15px;
+            flex-shrink: 0;
+        }
+
+        /* --- Profile Layout --- */
         .profile-container {
             max-width: 1200px;
             margin: 30px auto;
             display: grid;
-            grid-template-columns: 320px 1fr;
+            grid-template-columns: 300px 1fr;
             gap: 30px;
             padding: 0 20px;
         }
 
-        /* 左側：賣家信譽卡 */
         .profile-sidebar {
-            background: white;
-            border-radius: 15px;
+            background: var(--white);
+            border-radius: 20px;
             padding: 30px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            box-shadow: var(--shadow-md);
             height: fit-content;
+            text-align: center;
         }
 
         .profile-avatar {
-            width: 130px; height: 130px;
+            width: 140px; 
+            height: 140px;
             border-radius: 50%;
-            margin: 0 auto 20px;
-            display: block;
-            border: 4px solid var(--primary-purple);
+            margin-bottom: 20px;
+            border: 5px solid #f0edfa;
             object-fit: cover;
+            display: inline-block;
         }
 
-        .user-name { text-align: center; font-size: 24px; font-weight: 700; margin-bottom: 10px; }
-        .user-bio { font-size: 14px; color: #666; line-height: 1.6; margin-bottom: 25px; text-align: center; }
+        .user-name { font-size: 24px; font-weight: 900; color: var(--deep-purple); margin-bottom: 5px; }
+        .user-bio { font-size: 14px; color: var(--text-muted); margin-bottom: 25px; line-height: 1.6; }
 
-        /* 雙重評價與信用分區塊 */
-        .stats-box { 
-            background: #F8F9FA; 
-            border-radius: 12px; 
-            padding: 20px; 
-            margin-bottom: 20px; 
-        }
-        .stat-group-title {
-            font-size: 11px;
-            text-transform: uppercase;
-            color: #999;
-            font-weight: 700;
-            margin-bottom: 8px;
-            letter-spacing: 0.5px;
-        }
-        .stat-item { 
-            display: flex; 
-            justify-content: space-between; 
-            margin-bottom: 12px; 
-            font-size: 14px; 
-        }
-        .stat-item:last-child { margin-bottom: 0; }
-        .stat-value { font-weight: 700; color: var(--primary-purple); }
+        .stats-box { background: var(--light-gray); border-radius: 15px; padding: 20px; margin-bottom: 20px; text-align: left; }
+        .stat-group-title { font-size: 11px; text-transform: uppercase; color: #999; font-weight: 900; margin-bottom: 12px; letter-spacing: 0.5px; }
+        .stat-item { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 14px; font-weight: 600; }
+        .stat-value { color: var(--primary-purple); font-weight: 900; }
 
         .btn-message {
             background: var(--primary-purple); color: white;
-            width: 100%; padding: 12px; border-radius: 10px;
-            border: none; font-weight: 700; cursor: pointer;
+            width: 100%; padding: 15px; border-radius: 12px;
+            border: none; font-weight: 900; cursor: pointer;
             transition: 0.3s; display: flex; align-items: center; justify-content: center; gap: 8px;
         }
-        .btn-message:hover { background: var(--primary-purple-hover); }
+        .btn-message:hover { background: var(--primary-purple-hover); transform: translateY(-2px); }
 
-        /* 右側內容區 */
-        .profile-main { background: white; border-radius: 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
-        .tabs { display: flex; border-bottom: 1px solid #E0E0E0; padding: 0 20px; }
-        .tab-btn { padding: 20px; cursor: pointer; font-weight: 600; color: #666; border-bottom: 3px solid transparent; }
-        .tab-btn.active { color: var(--primary-purple); border-bottom-color: var(--primary-purple); }
-
-        .tab-content { padding: 30px; display: none; }
-        .tab-content.active { display: block; }
-
-        /* 商品網格與卡片 */
-        .item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px; }
-        .item-card { border: 1px solid #E0E0E0; border-radius: 12px; overflow: hidden; }
-        .item-info { padding: 12px; }
-
-        .report-user { text-align: center; margin-top: 20px; font-size: 12px; color: #999; cursor: pointer; }
-
-        /* Reviews 子分頁樣式 */
-        .sub-tabs {
-            display: flex;
-            gap: 10px;
-            margin-bottom: 25px;
-            background: var(--bg-light);
-            padding: 5px;
-            border-radius: 10px;
-            width: fit-content;
+        /* --- 主內容區與分頁設計 --- */
+        .profile-main {
+            background: var(--white);
+            border-radius: 20px;
+            box-shadow: var(--shadow-md);
+            overflow: hidden;
+            min-height: 700px;
         }
 
-        .sub-tab-btn {
-            padding: 8px 20px;
-            border: none;
-            background: none;
+        .tabs { display: flex; background: var(--light-gray); padding: 10px 20px 0; }
+        .tab-btn {
+            padding: 15px 25px;
             cursor: pointer;
-            font-weight: 600;
-            font-size: 14px;
+            font-weight: 900;
             color: var(--text-muted);
-            border-radius: 8px;
+            border-radius: 12px 12px 0 0;
             transition: 0.3s;
         }
+        .tab-btn.active { background: var(--white); color: var(--primary-purple); }
 
-        .sub-tab-btn.active {
-            background: var(--white);
-            color: var(--primary-purple);
-            box-shadow: var(--shadow-sm);
-        }
+        .tab-content { padding: 35px; display: none; }
+        .tab-content.active { display: block; }
+
+        /* 商品網格 */
+        .item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px; }
+        .item-card { border: 1px solid var(--border-color); border-radius: 15px; overflow: hidden; transition: 0.3s; }
+        .item-card:hover { transform: translateY(-5px); box-shadow: var(--shadow-md); }
+        .item-info { padding: 15px; }
+
+        /* Reviews 子分頁 */
+        .sub-tabs { display: flex; gap: 10px; margin-bottom: 25px; background: var(--light-gray); padding: 8px; border-radius: 12px; width: fit-content; }
+        .sub-tab-btn { padding: 10px 20px; border: none; background: none; cursor: pointer; font-weight: 700; font-size: 14px; color: var(--text-muted); border-radius: 8px; transition: 0.3s; }
+        .sub-tab-btn.active { background: var(--white); color: var(--primary-purple); box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
 
         .sub-content { display: none; }
         .sub-content.active { display: block; }
 
-        .review-item {
-            padding: 20px 0;
-            border-bottom: 1px solid var(--border);
-        }
-
-        .rev-user { font-weight: 700; margin-bottom: 5px; }
+        .review-item { padding: 20px 0; border-bottom: 1px solid var(--border-color); }
+        .rev-user { font-weight: 900; margin-bottom: 5px; color: var(--deep-purple); }
         .rev-stars { color: #f1c40f; font-size: 14px; margin-bottom: 8px; }
-            </style>
+        .report-user { text-align: center; margin-top: 25px; font-size: 12px; color: #999; cursor: pointer; font-weight: 600; }
+    </style>
 </head>
 <body>
 
 <header>
     <a href="index.html" class="logo">CampuShare</a>
+    <div class="search-container">
+        <input type="text" placeholder="Search for items, users, or chats...">
+        <i class="fas fa-search" style="position:absolute; right:15px; top:50%; transform:translateY(-50%); color:#AAA"></i>
+    </div>
     <div id="headerActions"></div>
 </header>
 
 <div class="profile-container">
-    <!-- Sidebar: Seller/Buyer Reputation -->
     <aside class="profile-sidebar">
-        <img id="userAvatar" src="https://via.placeholder.com/130" class="profile-avatar">
+        <img id="userAvatar" src="https://via.placeholder.com/140" class="profile-avatar">
         <h2 class="user-name" id="userName">Justin Liu</h2>
-        <p class="user-bio" id="userBio">Senior in NCCU.</p>
+        <p class="user-bio" id="userBio">Senior in NCCU. Love trading textbooks!</p>
         
         <div class="stats-box">
             <div class="stat-group-title">Trading Performance</div>
-            <div class="stat-item">
-                <span>As a Seller</span>
-                <span class="stat-value" id="sellerRating">⭐ 4.9 (10)</span>
-            </div>
-            <div class="stat-item">
-                <span>As a Buyer</span>
-                <span class="stat-value" id="buyerRating">⭐ 5.0 (2)</span>
-            </div>
-            
+            <div class="stat-item"><span>As a Seller</span><span class="stat-value" id="sellerRating">⭐ 4.9 (10)</span></div>
+            <div class="stat-item"><span>As a Buyer</span><span class="stat-value" id="buyerRating">⭐ 5.0 (2)</span></div>
             <hr style="border: none; border-top: 1px solid #E0E0E0; margin: 15px 0;">
-            
             <div class="stat-group-title">Account Trust</div>
-            <div class="stat-item">
-                <span>Credit Score</span>
-                <span class="stat-value" style="color: #28A745;">98/100</span>
-            </div>
+            <div class="stat-item"><span>Credit Score</span><span class="stat-value" style="color: #28A745;">98/100</span></div>
         </div>
 
         <button class="btn-message" onclick="alert('Redirecting to Chat...')">
             <i class="fas fa-comment-dots"></i> Message User
         </button>
-        
         <div class="report-user">Report this user</div>
     </aside>
 
-    <!-- Main Content: Tabs -->
     <main class="profile-main">
         <div class="tabs">
             <div class="tab-btn active" onclick="switchTab(event, 'listings')">Active Listings</div>
@@ -178,70 +198,58 @@
         </div>
 
         <div id="listings" class="tab-content active">
+            <h3 style="margin-bottom:20px; font-weight:900;">Items for Sale</h3>
             <div class="item-grid" id="userItems">
                 <div class="item-card">
-                    <div style="width:100%; aspect-ratio:1/1; background:#EEE;"></div>
+                    <div style="width:100%; aspect-ratio:1/1; background:#f5f5f7;"></div>
                     <div class="item-info">
-                        <p style="font-weight:600;">Calculus Textbook</p>
-                        <p style="color:var(--primary-purple); font-weight:700;">$ 350</p>
+                        <p style="font-weight:900; margin-bottom:5px;">Calculus Textbook</p>
+                        <p style="color:var(--primary-purple); font-weight:900;">$ 350</p>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- user_profile.html 的 Reviews Tab 內容[cite: 6] -->
         <div id="reviews" class="tab-content">
-            <div class="review-header">
-                <div class="sub-tabs">
-                    <button class="sub-tab-btn active" onclick="switchSubTab(event, 'seller-reviews')">As a Seller</button>
-                    <button class="sub-tab-btn" onclick="switchSubTab(event, 'buyer-reviews')">As a Buyer</button>
-                </div>
+            <h3 style="margin-bottom:20px; font-weight:900;">User Reviews</h3>
+            <div class="sub-tabs">
+                <button class="sub-tab-btn active" onclick="switchSubTab(event, 'seller-reviews')">As a Seller</button>
+                <button class="sub-tab-btn" onclick="switchSubTab(event, 'buyer-reviews')">As a Buyer</button>
             </div>
 
-            <!-- 作為賣家收到的評價 -->
             <div id="seller-reviews" class="sub-content active">
                 <div class="review-item">
                     <div class="rev-user">User_B (Buyer)</div>
                     <div class="rev-stars">⭐⭐⭐⭐⭐</div>
-                    <p>Calculus book is like new! Great seller.</p>
+                    <p>Great seller! The textbook is in perfect condition.</p>
                 </div>
             </div>
 
-            <!-- 作為買家收到的評價 -->
             <div id="buyer-reviews" class="sub-content">
                 <div class="review-item">
                     <div class="rev-user">Seller_Z</div>
                     <div class="rev-stars">⭐⭐⭐⭐⭐</div>
-                    <p>Punctual and friendly buyer. Recommended!</p>
+                    <p>Very punctual buyer. Highly recommend!</p>
                 </div>
             </div>
         </div>
     </main>
 </div>
 
+<script src="js/main.js"></script>
 <script>
-    // 分頁切換[cite: 6]
     function switchTab(evt, tabName) {
-        const contents = document.getElementsByClassName("tab-content");
-        for (let content of contents) content.style.display = "none";
-        const tabs = document.getElementsByClassName("tab-btn");
-        for (let tab of tabs) tab.classList.remove("active");
+        document.querySelectorAll(".tab-content").forEach(c => c.style.display = "none");
+        document.querySelectorAll(".tab-btn").forEach(t => t.classList.remove("active"));
         document.getElementById(tabName).style.display = "block";
-        evt.currentTarget.classList.add("active");
+        if(evt) evt.currentTarget.classList.add("active");
     }
 
     function switchSubTab(evt, subName) {
-        // 隱藏所有子內容
-        const subContents = document.getElementsByClassName("sub-content");
-        for (let content of subContents) content.style.display = "none";
-        
-        // 取消所有子標籤激活狀態
-        const subTabs = document.getElementsByClassName("sub-tab-btn");
-        for (let tab of subTabs) tab.classList.remove("active");
-        
-        // 顯示目標內容並激活標籤
+        document.querySelectorAll(".sub-content").forEach(c => c.style.display = "none");
+        document.querySelectorAll(".sub-tab-btn").forEach(t => t.classList.remove("active"));
         document.getElementById(subName).style.display = "block";
-        evt.currentTarget.classList.add("active");
+        if(evt) evt.currentTarget.classList.add("active");
     }
 </script>
 </body>
