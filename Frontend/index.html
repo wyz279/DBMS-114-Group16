@@ -12,27 +12,36 @@
 
     <header>
         <a href="index.html" class="logo">CampuShare</a>
-        <div class="search-container">
-            <input type="text" placeholder="Search for items...">
-            <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-        </div>
 
         <div class="header-actions">
+            <div class="search-container">
+                <input type="text" placeholder="Search for items...">
+                <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+            </div>
+
             <div class="msg-dropdown-container">
-                <div class="icon-btn" id="msgIcon">
+                <div class="icon-btn" id="msgIcon" onclick="toggleMsgDropdown(event)">
                     <i class="fas fa-comment-dots"></i>
-                    <span class="notification-badge">3</span> </div>
+                    <span class="notification-badge">3</span>
+                </div>
+                
                 <div class="msg-dropdown" id="msgDropdown">
-                    <h4>Recent Messages</h4>
+                    <div class="dropdown-header">Recent Messages</div>
                     <div class="msg-item" onclick="openMiniChat('小明')">
                         <div class="user-avatar-s"></div>
-                        <div class="msg-info"><strong>小明</strong><p>這本微積分還在嗎？</p></div>
+                        <div class="msg-info">
+                            <strong>小明</strong>
+                            <p>這本微積分還在嗎？</p>
+                        </div>
                     </div>
                     <div class="msg-item" onclick="openMiniChat('小華')">
                         <div class="user-avatar-s"></div>
-                        <div class="msg-info"><strong>小華</strong><p>謝謝，明天面交！</p></div>
+                        <div class="msg-info">
+                            <strong>小華</strong>
+                            <p>謝謝，明天面交！</p>
+                        </div>
                     </div>
                     <a href="profile.html?tab=chat" class="view-all-msg">View all in Profile</a>
                 </div>
@@ -45,20 +54,21 @@
             </a>
 
             <a href="sell.html" class="btn-sell">Sell & Share</a>
+            <a href="#" class="btn-logout" onclick="logoutUser()">Log out</a>
         </div>
 
         <div class="mini-chat-box" id="miniChat">
             <div class="chat-header">
                 <span id="chatTargetName">Chat with...</span>
-                <button onclick="closeMiniChat()">&times;</button>
+                <button class="close-chat" onclick="closeMiniChat()">&times;</button>
             </div>
             <div class="chat-body" id="chatBody">
-                <div class="msg-received">你好！</div>
-                <div class="msg-sent">哈囉！</div>
+                <div class="msg-received">你好！這件商品還在嗎？</div>
+                <div class="msg-sent">還在喔，請問想怎麼面交？</div>
             </div>
-            <div class="chat-input">
-                <input type="text" placeholder="Type a message...">
-                <button><i class="fas fa-paper-plane"></i></button>
+            <div class="chat-input-area">
+                <input type="text" id="chatInput" placeholder="Type a message...">
+                <button onclick="sendMessage()"><i class="fas fa-paper-plane"></i></button>
             </div>
         </div>
     </header>

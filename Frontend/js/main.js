@@ -62,17 +62,59 @@ function checkAuthAndRenderHeader() {
     }
 }
 
-// 登出
-function logoutUser() {
-    localStorage.removeItem('currentUser');
-    window.location.reload();
-}
-
 // 切換訊息下拉選單
 function toggleMsgDropdown(event) {
     event.stopPropagation();
     const dropdown = document.getElementById('msgDropdown');
     dropdown.classList.toggle('show');
+}
+
+// 點擊頁面其他地方關閉下拉選單
+window.onclick = function() {
+    document.getElementById('msgDropdown').classList.remove('show');
+}
+
+// 開啟右下角小聊天窗
+function openMiniChat(name) {
+    const chatBox = document.getElementById('miniChat');
+    const targetName = document.getElementById('chatTargetName');
+    
+    targetName.innerText = `Chat with ${name}`;
+    chatBox.style.display = 'flex';
+    
+    // 關閉下拉選單
+    document.getElementById('msgDropdown').classList.remove('show');
+}
+
+function closeMiniChat() {
+    document.getElementById('miniChat').style.display = 'none';
+}
+
+// 簡單的傳送訊息功能 (模擬)
+function sendMessage() {
+    const input = document.getElementById('chatInput');
+    const body = document.getElementById('chatBody');
+    
+    if (input.value.trim() !== "") {
+        const newMsg = document.createElement('div');
+        newMsg.className = 'msg-sent';
+        newMsg.innerText = input.value;
+        body.appendChild(newMsg);
+        
+        input.value = "";
+        body.scrollTop = body.scrollHeight; // 滾動到底部
+    }
+}
+
+// 登出功能
+function logoutUser() {
+    if(confirm("Are you sure you want to log out?")) {
+        // 1. 清除登入狀態
+        localStorage.removeItem('currentUser');
+        
+        // 2. 修正導向路徑：確保檔名與你的實際檔案 login_signup.html 一致
+        window.location.href = "login_signup.html"; 
+    }
 }
 
 // 點擊訊息：關閉下拉選單 + 打開小聊天框
