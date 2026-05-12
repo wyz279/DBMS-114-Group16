@@ -1,13 +1,7 @@
-/* ========================================
-   全站 JavaScript - 互動邏輯最終整合版
-   ======================================== */
-
 document.addEventListener('DOMContentLoaded', function() {
     
-    // 1. 初始化檢查登入狀態並渲染 Header
     checkAuthAndRenderHeader();
 
-    // 2. 處理 Hero Section 的 「Share Now」 按鈕跳轉邏輯 (新加入)
     const heroShareBtn = document.getElementById('heroShareBtn') || document.querySelector('.btn-share');
     if (heroShareBtn) {
         const user = JSON.parse(localStorage.getItem('currentUser'));
@@ -15,12 +9,11 @@ document.addEventListener('DOMContentLoaded', function() {
         heroShareBtn.href = user ? 'sell.html' : 'login_signup.html';
     }
 
-    // 3. 獲取所有需要的元素 (篩選標籤相關)
     const priceBtn = document.getElementById('priceSort');
     const allChips = document.querySelectorAll('.chip');
     const normalChips = document.querySelectorAll('.chip:not(.price-sort)');
 
-    // 4. 處理「價格排序」膠囊的特殊邏輯
+    // 處理「價格排序」膠囊的特殊邏輯
     if (priceBtn) {
         priceBtn.addEventListener('click', function() {
             const icon = this.querySelector('i');
@@ -41,7 +34,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // 5. 處理「一般分類」膠囊的切換邏輯
+    // 處理「一般分類」膠囊的切換邏輯
     normalChips.forEach(chip => {
         chip.addEventListener('click', function() {
             const parent = this.parentElement;
@@ -65,26 +58,34 @@ document.addEventListener('DOMContentLoaded', function() {
    ======================================== */
 
 function checkAuthAndRenderHeader() {
-    const authButtons = document.getElementById('header-auth-area') || document.querySelector('.header-actions');
-    if (!authButtons) return;
+    const authArea = document.querySelector('.header-actions');
+    if (!authArea) return;
 
     const user = JSON.parse(localStorage.getItem('currentUser'));
 
     if (user) {
-        // 如果有登入，更新 Header 內容
-        authButtons.innerHTML = `
-            <div class="header-user-actions" style="display:flex; align-items:center; gap:15px;">
-                <div class="msg-icon" onclick="alert('Open Chat List')" style="cursor:pointer; color:var(--primary-purple); font-size:20px;">
+        authArea.innerHTML = `
+            <div class="msg-dropdown-container" style="position: relative;">
+                <div class="icon-btn" onclick="toggleMsgDropdown(event)">
                     <i class="fas fa-comment-dots"></i>
+                    <span class="notification-badge" style="top:-2px; right:-5px;">3</span>
                 </div>
-                <a href="profile.html" style="text-decoration:none;">
-                    <div class="user-avatar" style="width:35px; height:35px; border-radius:50%; overflow:hidden; border:2px solid var(--primary-purple);">
-                        <img src="${user.avatar || 'https://via.placeholder.com/35'}" style="width:100%; height:100%; object-fit:cover;">
+                <div class="msg-dropdown" id="msgDropdown">
+                    <div style="padding:12px; font-weight:900; border-bottom:1px solid #f5f5f5; font-size:14px;">Messages</div>
+                    <div class="msg-item" onclick="openMiniChat('小明')" style="display:flex; align-items:center; padding:10px; gap:10px; cursor:pointer;">
+                        <img src="https://via.placeholder.com/35" style="width:35px; height:35px; border-radius:50%;">
+                        <div style="flex:1;"><strong style="font-size:13px;">小明</strong><p style="font-size:11px; color:#888; margin:0;">這本微積分還在嗎？</p></div>
                     </div>
-                </a>
-                <a href="sell.html" class="btn-sell">Sell & Share</a>
-                <button onclick="logoutUser()" style="background:none; border:none; color:#999; cursor:pointer; font-size:12px;">Logout</button>
+                    <a href="profile.html?tab=chat" style="display:block; text-align:center; padding:10px; color:var(--primary-purple); text-decoration:none; font-size:12px; font-weight:700;">View all</a>
+                </div>
             </div>
+
+            <a href="profile.html" class="avatar-circle">
+                <img src="${user.avatar || 'https://via.placeholder.com/40'}" alt="Profile">
+            </a>
+
+            <a href="sell.html" class="btn-sell">Sell & Share</a>
+            <a href="#" onclick="logoutUser()" class="logout-link">Log out</a>
         `;
     }
 }
@@ -93,3 +94,45 @@ function logoutUser() {
     localStorage.removeItem('currentUser');
     window.location.reload();
 }
+
+// 切換訊息下拉選單
+function toggleMsgDropdown(event) {
+    event.stopPropagation();
+    const dropdown = document.getElementById('msgDropdown');
+    dropdown.classList.toggle('show');
+}
+
+// 點擊訊息：關閉下拉選單 + 打開小聊天框
+function openDirectChat(name, lastMsg) {
+    // 1. 關閉下拉選單
+    document.getElementById('msgDropdown').classList.remove('show');
+    
+    // 2. 顯示小聊天框 (HTML 已預留在 header)
+    const miniChat = document.getElementById('miniChat');
+    document.getElementById('chatTargetName').innerText = `Chat with ${name}`;
+    miniChat.style.display = 'flex';
+}
+
+// 點擊頁面其他地方關閉下拉選單
+window.onclick = function(event) {
+    if (!event.target.matches('.icon-btn, .icon-btn *')) {
+        const dropdown = document.getElementById('msgDropdown');
+        if (dropdown && dropdown.classList.contains('show')) {
+            dropdown.classList.remove('show');
+        }
+    }
+}
+
+// 開啟右下角小聊天視窗
+function openMiniChat(name) {
+    const miniChat = document.getElementById('miniChat');
+    document.getElementById('chatTargetName').innerText = `Chat with ${name}`;
+    miniChat.style.display = 'flex';
+}
+
+function closeMiniChat() {
+    document.getElementById('miniChat').style.display = 'none';
+}
+
+// 初始化
+document.addEventListener('DOMContentLoaded', checkAuthAndRenderHeader);

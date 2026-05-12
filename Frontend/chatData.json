@@ -1,0 +1,49 @@
+{
+  "chats": [
+    {
+      "id": 1,
+      "user": {
+        "name": "小明",
+        "avatar": "https://api.dicebear.com/7.x/avataaars/svg?seed=XiaoMing"
+      },
+      "item": "Calculus Textbook",
+      "messages": [
+        {
+          "sender": "other",
+          "text": "你好！這本微積分還在嗎？",
+          "time": "2024-05-07 10:00"
+        },
+        {
+          "sender": "me",
+          "text": "哈囉！在喔！",
+          "time": "2024-05-07 10:05"
+        },
+        {
+          "sender": "other",
+          "text": "太好了！可以約時間見面嗎？",
+          "time": "2024-05-07 10:10"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "user": {
+        "name": "小華",
+        "avatar": "https://api.dicebear.com/7.x/avataaars/svg?seed=XiaoHua"
+      },
+      "item": "Vintage Sweater",
+      "messages": [
+        {
+          "sender": "other",
+          "text": "謝謝，明天面交！",
+          "time": "2024-05-06 15:00"
+        },
+        {
+          "sender": "me",
+          "text": "好的，明天見！",
+          "time": "2024-05-06 15:05"
+        }
+      ]
+    }
+  ]
+}

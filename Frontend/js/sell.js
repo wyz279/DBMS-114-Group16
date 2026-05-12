@@ -1,4 +1,12 @@
 document.addEventListener('DOMContentLoaded', function() {
+    // 檢查登入狀態
+    const user = JSON.parse(localStorage.getItem('currentUser'));
+    if (!user) {
+        document.getElementById('loginRequired').style.display = 'block';
+        document.getElementById('sellContainer').style.display = 'none';
+        return;
+    }
+
     const sellForm = document.getElementById('sellForm');
     const uploadBox = document.getElementById('uploadBox');
     const fileInput = document.getElementById('fileInput');

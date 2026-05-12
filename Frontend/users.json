@@ -1,13 +1,12 @@
 {
   "users": [
     {
-      "email": "test@nccu.edu.tw",
-      "password": "password123",
-      "nickname": "政大小當家",
-      "avatar": "https://api.dicebear.com/7.x/avataaars/svg?seed=Felix",
+      "nickname": "Cindy Wang",
+      "avatar": "https://api.dicebear.com/7.x/avataaars/svg?seed=Cindy",
+      "bio": "這是在政大的第 N 天...",
       "credit_score": 100,
-      "trade_rating": "5.0",
-      "bio": "傳播學院大三，誠信交易。"
+      "real_name": "王小明",
+      "student_id": "112000123"
     }
   ]
 }
