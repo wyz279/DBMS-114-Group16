@@ -1,99 +1,95 @@
+/* ========================================
+   全站 JavaScript - 互動邏輯最終整合版
+   ======================================== */
+
 document.addEventListener('DOMContentLoaded', function() {
-    // 1. 執行登入狀態檢查 (這會決定 Header 長怎樣)
+    
+    // 1. 初始化檢查登入狀態並渲染 Header
     checkAuthAndRenderHeader();
 
-    // 2. 原有的分類與排序邏輯
+    // 2. 處理 Hero Section 的 「Share Now」 按鈕跳轉邏輯 (新加入)
+    const heroShareBtn = document.getElementById('heroShareBtn') || document.querySelector('.btn-share');
+    if (heroShareBtn) {
+        const user = JSON.parse(localStorage.getItem('currentUser'));
+        // 如果已登入，連到 sell.html；否則連到 login_signup.html
+        heroShareBtn.href = user ? 'sell.html' : 'login_signup.html';
+    }
+
+    // 3. 獲取所有需要的元素 (篩選標籤相關)
     const priceBtn = document.getElementById('priceSort');
     const allChips = document.querySelectorAll('.chip');
+    const normalChips = document.querySelectorAll('.chip:not(.price-sort)');
 
+    // 4. 處理「價格排序」膠囊的特殊邏輯
     if (priceBtn) {
         priceBtn.addEventListener('click', function() {
             const icon = this.querySelector('i');
             let currentOrder = this.getAttribute('data-order');
+
             allChips.forEach(c => c.classList.remove('active'));
             this.classList.add('active');
 
             if (currentOrder === 'none' || currentOrder === 'desc') {
                 this.setAttribute('data-order', 'asc');
                 if (icon) icon.className = 'fas fa-caret-down sort-icon';
+                console.log('價格排序：從低到高');
             } else {
                 this.setAttribute('data-order', 'desc');
                 if (icon) icon.className = 'fas fa-caret-up sort-icon';
+                console.log('價格排序：從高到低');
             }
         });
     }
+
+    // 5. 處理「一般分類」膠囊的切換邏輯
+    normalChips.forEach(chip => {
+        chip.addEventListener('click', function() {
+            const parent = this.parentElement;
+            const currentActive = parent.querySelector('.active');
+            if (currentActive) {
+                currentActive.classList.remove('active');
+            }
+            this.classList.add('active');
+
+            if (priceBtn) {
+                priceBtn.setAttribute('data-order', 'none');
+                const priceIcon = priceBtn.querySelector('i');
+                if (priceIcon) priceIcon.className = 'fas fa-sort sort-icon';
+            }
+        });
+    });
 });
 
 /* ========================================
-   功能函式區
+   功能函式定義區
    ======================================== */
 
-// 檢查登入並渲染 Header
 function checkAuthAndRenderHeader() {
-    const authArea = document.getElementById('header-auth-area');
-    if (!authArea) return;
+    const authButtons = document.getElementById('header-auth-area') || document.querySelector('.header-actions');
+    if (!authButtons) return;
 
     const user = JSON.parse(localStorage.getItem('currentUser'));
 
     if (user) {
-        // --- 登入後的 HTML：顯示聊天圖示、下拉選單、頭像 ---
-        authArea.innerHTML = `
-            <div class="msg-dropdown-container" style="position:relative;">
-                <div class="icon-btn" onclick="toggleDropdown(event)">
-                    <i class="fas fa-comment-dots" style="font-size:20px; color:var(--primary-purple); cursor:pointer;"></i>
-                    <span class="notification-badge">3</span>
+        // 如果有登入，更新 Header 內容
+        authButtons.innerHTML = `
+            <div class="header-user-actions" style="display:flex; align-items:center; gap:15px;">
+                <div class="msg-icon" onclick="alert('Open Chat List')" style="cursor:pointer; color:var(--primary-purple); font-size:20px;">
+                    <i class="fas fa-comment-dots"></i>
                 </div>
-                <div class="msg-dropdown" id="msgDropdown" style="display:none;">
-                    <h4 style="margin-bottom:10px;">Recent Messages</h4>
-                    <div class="msg-item" onclick="openMiniChat('小明')">
-                        <div class="user-avatar-s"></div>
-                        <div class="msg-info"><strong>小明</strong><p>這本微積分還在嗎？</p></div>
+                <a href="profile.html" style="text-decoration:none;">
+                    <div class="user-avatar" style="width:35px; height:35px; border-radius:50%; overflow:hidden; border:2px solid var(--primary-purple);">
+                        <img src="${user.avatar || 'https://via.placeholder.com/35'}" style="width:100%; height:100%; object-fit:cover;">
                     </div>
-                    <div class="msg-item" onclick="openMiniChat('小華')">
-                        <div class="user-avatar-s"></div>
-                        <div class="msg-info"><strong>小華</strong><p>謝謝，明天面交！</p></div>
-                    </div>
-                    <a href="profile.html?tab=chat" class="view-all-msg">View all in Profile</a>
-                </div>
+                </a>
+                <a href="sell.html" class="btn-sell">Sell & Share</a>
+                <button onclick="logoutUser()" style="background:none; border:none; color:#999; cursor:pointer; font-size:12px;">Logout</button>
             </div>
-
-            <a href="profile.html" class="user-profile-btn">
-                <div class="avatar-circle">
-                    <img src="${user.avatar || 'https://via.placeholder.com/40'}" alt="Profile">
-                </div>
-            </a>
-            <a href="sell.html" class="btn-sell">Sell & Share</a>
-            <button onclick="logoutUser()" style="background:none; border:none; color:#999; cursor:pointer; font-size:12px; margin-left:10px;">Logout</button>
         `;
     }
 }
 
-// 登出
 function logoutUser() {
     localStorage.removeItem('currentUser');
     window.location.reload();
-}
-
-// 切換訊息下拉選單
-function toggleDropdown(e) {
-    e.stopPropagation();
-    const dropdown = document.getElementById('msgDropdown');
-    dropdown.style.display = (dropdown.style.display === 'none') ? 'block' : 'none';
-}
-
-// 點擊頁面其他地方關閉下拉選單
-window.onclick = function() {
-    const dropdown = document.getElementById('msgDropdown');
-    if (dropdown) dropdown.style.display = 'none';
-}
-
-// 開啟右下角小聊天視窗
-function openMiniChat(name) {
-    const miniChat = document.getElementById('miniChat');
-    document.getElementById('chatTargetName').innerText = `Chat with ${name}`;
-    miniChat.style.display = 'flex';
-}
-
-function closeMiniChat() {
-    document.getElementById('miniChat').style.display = 'none';
 }

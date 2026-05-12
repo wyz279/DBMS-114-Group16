@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - CampuShare</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="css/global.css">
+    <style>
+        /* --- 管理員介面專屬 CSS --- */
+        body { background-color: #f8f9fb; color: #333; margin: 0; }
+        
+        .admin-wrapper {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            min-height: 100vh;
+        }
+
+        /* 側邊欄 Sidebar */
+        .sidebar {
+            background-color: #2c3e50;
+            color: white;
+            padding: 40px 25px;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+        }
+        .sidebar h2 { 
+            font-family: "Segoe UI Black", sans-serif; 
+            color: #A799E2; /* var(--primary-purple-light) */
+            font-size: 24px;
+            margin-bottom: 50px; 
+        }
+        .nav-link {
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center; gap: 12px;
+            transition: 0.3s;
+            font-weight: 600;
+            color: #ecf0f1;
+        }
+        .nav-link:hover, .nav-link.active {
+            background-color: #8367C7; /* var(--primary-purple) */
+            color: white;
+        }
+
+        /* 主內容區 Main Area */
+        .main-content { padding: 50px; }
+        .dashboard-header {
+            margin-bottom: 40px; 
+            flex-direction: column;
+            align-items: flex-start;
+        }
+        .dashboard-header h1 { font-size: 32px; font-weight: 900; margin: 0; }
+        .dashboard-header p { color: #666; margin-top: 10px; }
+
+        /* 數據統計卡片 Stats Section */
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+        .stat-card {
+            background: white;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+        }
+        .stat-card small { 
+            color: #888; 
+            font-weight: 700; 
+            text-transform: uppercase; 
+            font-size: 11px; 
+            letter-spacing: 1px;
+        }
+        .stat-card div { font-size: 32px; font-weight: 900; color: #8367C7; margin-top: 10px; }
+
+        /* 表格區塊 Table Section */
+        .data-card {
+            background: white;
+            border-radius: 16px;
+            padding: 30px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+        }
+        .data-card h2 { margin-bottom: 25px; font-size: 20px; display: flex; align-items: center; gap: 10px; }
+        
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; padding: 18px; border-bottom: 2px solid #f0f0f0; color: #999; font-size: 13px; text-transform: uppercase; }
+        td { padding: 18px; border-bottom: 1px solid #f9f9f9; font-size: 14px; vertical-align: middle; }
+
+        /* 標籤 Badge */
+        .role-badge { padding: 4px 8px; border-radius: 4px; font-size: 10px; font-weight: 900; margin-left: 5px; }
+        .buyer-tag { background: #e3f2fd; color: #1976d2; }
+        .seller-tag { background: #f3e5f5; color: #8367C7; }
+
+        /* 動作按鈕 Buttons */
+        .action-btns { display: flex; gap: 8px; }
+        .btn-confirm { background: #2ecc71; color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-weight: 700; font-size: 12px; }
+        .btn-dismiss { background: #95a5a6; color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-weight: 700; font-size: 12px; }
+        .btn-evidence { background: #f1f2f6; color: #2f3542; border: 1px solid #dfe4ea; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-weight: 700; font-size: 12px; }
+        .btn-evidence:hover { background: #dfe4ea; }
+
+        /* --- 證據彈窗 Modal --- */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7);
+            display: none; 
+            justify-content: center; align-items: center; z-index: 2000;
+            backdrop-filter: blur(4px);
+        }
+        .modal-box {
+            background: white; padding: 30px; border-radius: 16px;
+            width: 550px; max-width: 90%;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid #eee; padding-bottom: 15px; }
+        .modal-header h3 { margin: 0; font-size: 20px; }
+        .close-btn { background: none; border: none; font-size: 24px; cursor: pointer; color: #999; }
+        .evidence-content p { color: #555; line-height: 1.6; font-size: 15px; }
+        .evidence-img-box { margin-top: 15px; border-radius: 8px; overflow: hidden; border: 1px solid #ddd; background: #f9f9f9; }
+        .evidence-img-box img { width: 100%; display: block; }
+    </style>
+</head>
+<body>
+
+<div class="admin-wrapper">
+    <aside class="sidebar">
+        <h2>CampuShare<br>Admin</h2>
+        <div class="nav-link"><i class="fas fa-chart-pie"></i> Dashboard Overview</div>
+        <div class="nav-link active"><i class="fas fa-gavel"></i> Transaction Disputes</div>
+        <div class="nav-link"><i class="fas fa-users"></i> User Directory</div>
+        <div class="nav-link"><i class="fas fa-shield-alt"></i> System Audit</div>
+        <div class="nav-link" style="margin-top: 60px; opacity: 0.6;" onclick="location.href='index.html'">
+            <i class="fas fa-arrow-left"></i> Exit to Site
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <header class="dashboard-header">
+            <h1>Transaction Dispute Center</h1>
+            <p>Manually review reports submitted after transaction completion.</p>
+        </header>
+
+        <section class="stats-row">
+            <div class="stat-card">
+                <small>Pending Disputes</small>
+                <div id="pendingCount">2</div>
+            </div>
+            <div class="stat-card">
+                <small>Resolved Disputes</small>
+                <div>148</div>
+            </div>
+            <div class="stat-card">
+                <small>System Integrity Score</small>
+                <div style="color: #2ecc71;">99.2%</div>
+            </div>
+        </section>
+
+        <div class="data-card">
+            <h2>  Reports Pending Review</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Trans. ID</th>
+                        <th>Reporter</th>
+                        <th>Accused User</th>
+                        <th>Reason</th>
+                        <th>Evidence</th>
+                        <th>Impact</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="disputeTable">
+                    <tr id="row-1">
+                        <td><strong>#TX8802</strong></td>
+                        <td>Justin Liu <span class="role-badge buyer-tag">BUYER</span></td>
+                        <td>Kevin Chen <span class="role-badge seller-tag">SELLER</span></td>
+                        <td><strong>No-show for meet-up</strong></td>
+                        <td>
+                            <button class="btn-evidence" onclick="openEvidence(1)">
+                                <i class="fas fa-search-plus"></i> View Detail
+                            </button>
+                        </td>
+                        <td><span style="color:#e74c3c; font-weight:700;">-10 Credit</span></td>
+                        <td>
+                            <div class="action-btns">
+                                <button class="btn-confirm" onclick="actionResolve(1, 'Kevin Chen', 10)">Deduct</button>
+                                <button class="btn-dismiss" onclick="actionDismiss(1)">Dismiss</button>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr id="row-2">
+                        <td><strong>#TX8754</strong></td>
+                        <td>Alice Wang <span class="role-badge buyer-tag">BUYER</span></td>
+                        <td>Justin Liu <span class="role-badge seller-tag">SELLER</span></td>
+                        <td><strong>Item description mismatch</strong></td>
+                        <td>
+                            <button class="btn-evidence" onclick="openEvidence(2)">
+                                <i class="fas fa-search-plus"></i> View Detail
+                            </button>
+                        </td>
+                        <td><span style="color:#e74c3c; font-weight:700;">-5 Credit</span></td>
+                        <td>
+                            <div class="action-btns">
+                                <button class="btn-confirm" onclick="actionResolve(2, 'Justin Liu', 5)">Deduct</button>
+                                <button class="btn-dismiss" onclick="actionDismiss(2)">Dismiss</button>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+</div>
+
+<div id="evidenceModal" class="modal-overlay">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3 id="modalTitle">Dispute Detail (#TX8802)</h3>
+            <button class="close-btn" onclick="closeModal()">&times;</button>
+        </div>
+        <div class="evidence-content">
+            <p><strong>Reporter Statement:</strong></p>
+            <p id="modalStatement">Waiting for data...</p>
+            <div class="evidence-img-box">
+                <img id="modalImg" src="" alt="Evidence Image">
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 模擬後端回傳的詳細證據數據
+    const mockEvidence = {
+        1: {
+            title: "Dispute Detail (#TX8802)",
+            statement: "Buyer Justin: The seller Kevin Chen never showed up at the NCCU Library at 2:00 PM. I waited for 30 minutes and he didn't reply to my messages. Here is the photo of the empty meeting spot.",
+            img: "https://images.unsplash.com/photo-1541339907198-e08756ebafe1?q=80&w=1000"
+        },
+        2: {
+            title: "Dispute Detail (#TX8754)",
+            statement: "Buyer Alice: The 'Calculus 9E' textbook I received has significant water damage on the last 20 pages, but the seller Justin Liu listed it as 'Like New' and didn't mention the damage during chat.",
+            img: "https://images.unsplash.com/photo-1512820790803-83ca734da794?q=80&w=1000"
+        }
+    };
+
+    //開啟證據彈窗
+    function openEvidence(id) {
+        const modal = document.getElementById('evidenceModal');
+        const data = mockEvidence[id];
+        
+        document.getElementById('modalTitle').innerText = data.title;
+        document.getElementById('modalStatement').innerText = data.statement;
+        document.getElementById('modalImg').src = data.img;
+
+        modal.style.display = 'flex';
+    }
+
+    //關閉證據彈窗
+    function closeModal() {
+        document.getElementById('evidenceModal').style.display = 'none';
+    }
+
+    //處理檢舉：扣除信用分
+    function actionResolve(id, userName, pts) {
+        const confirmMsg = `Review Complete: Deduct ${pts} credit points from ${userName}? \nThis action will notify the user and close the dispute.`;
+        if (confirm(confirmMsg)) {
+            alert(`SUCCESS: ${userName}'s credit score has been updated.`);
+            updatePendingUI(id);
+        }
+    }
+
+    //處理檢舉：駁回
+    function actionDismiss(id) {
+        if (confirm("Dismiss this report? No penalties will be applied to the accused user.")) {
+            updatePendingUI(id);
+        }
+    }
+
+    function updatePendingUI(id) {
+        const row = document.getElementById(`row-${id}`);
+        if (row) row.remove();
+
+        const countLabel = document.getElementById('pendingCount');
+        let currentCount = parseInt(countLabel.innerText);
+        if (currentCount > 0) {
+            countLabel.innerText = currentCount - 1;
+        }
+    }
+
+    // 點擊彈窗外部也可關閉
+    window.onclick = function(event) {
+        const modal = document.getElementById('evidenceModal');
+        if (event.target == modal) {
+            closeModal();
+        }
+    }
+</script>
+
+</body>
+</html>
