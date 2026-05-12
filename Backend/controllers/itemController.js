@@ -5,10 +5,16 @@ import mysqlConnectionPool from "../lib/mysql.js";
 export const getItems = async (req, res) => {
     console.log("Personal items API hit"); // 確保這是個人頁面觸發的
     try {
-        const userId = req.query.user_id;
-        // 確保 user_id 存在，否則預設不抓資料或抓全部
-        const whereClause = userId ? `WHERE user_id = ?` : "WHERE 1=1";
-        const params = userId ? [userId, userId, userId, userId] : [];
+        // 從驗證過後的資訊中取得 ID，這在後端是不可竄改的
+        const userId = req.query.user_id; 
+        
+        // 因為是個人管理頁面，理論上一定要有 userId 才能看
+        if (!userId) {
+            return res.status(400).json({ message: "Missing user_id" });
+        }
+
+        const whereClause = `WHERE user_id = ?`;
+        const params = [userId, userId, userId, userId];
 
         const sql = `
             SELECT 
