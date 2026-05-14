@@ -32,7 +32,7 @@ export const getItems = async (req, res) => {
                 ANY_VALUE(all_items.p4) AS p4,
                 ANY_VALUE(c1.category_name) AS sub_category_name,
                 ANY_VALUE(c2.category_name) AS main_category_name,
-                GROUP_CONCAT(img.image_file) AS images_str
+                GROUP_CONCAT(CONCAT('items/', img.image_file)) AS images_str
             FROM (
                 /* 核心修正：每一個子查詢都要加上 ${whereClause} */
                 SELECT item_id, title, category_id, description, user_id, create_date, status, 'sale' as item_type, price as p1, null as p2, null as p3, null as p4 FROM sale_item ${whereClause}
