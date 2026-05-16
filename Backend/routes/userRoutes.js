@@ -4,7 +4,7 @@ import pool from '../lib/mysql.js';
 
 const router = express.Router();
 
-// [GET] 取得個人資料 (進化版：自動計算平均評分！)
+// [GET] 取得個人資料 (自動計算平均評分與評分總數喵！)
 router.get('/:id', async (req, res) => {
   try {
     const userId = req.params.id;
@@ -157,12 +157,22 @@ router.post('/transaction/:t_id/confirm', async (req, res) => {
     }
 });
 
-// [POST] 新增評價
+// [POST] 新增評價 (自動發送全英文通知給對方！)
 router.post('/rating', async (req, res) => {
   try {
     const { transaction_id, rater_id, ratee_id, score, comment } = req.body;
+    
+    // 1. 寫入評價資料表
     const sql = `INSERT INTO rating (transaction_id, rater_id, ratee_id, score, comment) VALUES (?, ?, ?, ?, ?)`;
-    await pool.execute(sql, [transaction_id, rater_id, ratee_id, score, comment]);
+    const [result] = await pool.execute(sql, [transaction_id, rater_id, ratee_id, score, comment]);
+    const ratingId = result.insertId;
+    
+    // 2. 自動寄送通知給「收到評價的人」 (用英文標題與內文！)
+    const notifSql = `
+      INSERT INTO notification (user_id, type, title, content, is_read, source_type, source_id) 
+      VALUES (?, 'review_received', 'New Rating Received', 'Someone has left a new rating for your transaction.', FALSE, 'Rating', ?)
+    `;
+    await pool.execute(notifSql, [ratee_id, ratingId]);
     
     res.json({ success: true, message: 'Rating submitted successfully!' });
   } catch (error) {
@@ -170,12 +180,22 @@ router.post('/rating', async (req, res) => {
   }
 });
 
-// [POST] 提交檢舉案件 (預設狀態為 pending)
+// [POST] 提交檢舉案件 (自動發送全英文受理通知給檢舉人！)
 router.post('/report', async (req, res) => {
   try {
     const { reporter_id, reported_user_id, transaction_id, reason, comment } = req.body;
+    
+    // 1. 寫入檢舉資料表
     const sql = `INSERT INTO report (reporter_id, reported_user_id, transaction_id, reason, comment, status) VALUES (?, ?, ?, ?, ?, 'pending')`;
-    await pool.execute(sql, [reporter_id, reported_user_id, transaction_id, reason, comment]);
+    const [result] = await pool.execute(sql, [reporter_id, reported_user_id, transaction_id, reason, comment]);
+    const reportId = result.insertId;
+    
+    // 2. 自動寄送通知給「提出檢舉的人」 (用英文標題與內文！)
+    const notifSql = `
+      INSERT INTO notification (user_id, type, title, content, is_read, source_type, source_id) 
+      VALUES (?, 'report_submitted', 'Report Submitted', 'Your report has been submitted successfully and is awaiting admin review.', FALSE, 'Report', ?)
+    `;
+    await pool.execute(notifSql, [reporter_id, reportId]);
     
     res.json({ success: true, message: 'Report submitted successfully. Waiting for review.' });
   } catch (error) {
