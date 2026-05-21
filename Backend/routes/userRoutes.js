@@ -26,6 +26,7 @@ router.get('/:id', passport.authenticate("jwt", { session: false }), async (req,
     }
 
     const userData = rows[0];
+    delete userData.password; // 移除密碼
     // 處理數值：如果沒人評分就給 0.0，並取小數點後一位
     userData.avg_rating = userData.avg_rating ? parseFloat(userData.avg_rating).toFixed(1) : "0.0";
 

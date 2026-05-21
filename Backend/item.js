@@ -2,7 +2,7 @@ import express from "express";
 import fs from "fs";
 import cors from "cors"; 
 import passport from "passport";
-import initPassport from "./config/passport.js";
+import { initPassport } from "./config/passport.js";
 import itemRoutes from "./routes/itemRoutes.js";
 import authRoutes from "./routes/authRoutes.js"; 
 import userRoutes from "./routes/userRoutes.js"; // 個人頁面

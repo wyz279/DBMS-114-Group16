@@ -1,11 +1,9 @@
-// config/passport.js
-const JwtStrategy = require("passport-jwt").Strategy;
-const ExtractJwt = require("passport-jwt").ExtractJwt;
-const pool = require("../lib/mysql.js"); // 你們的 MySQL 連線
+import { Strategy as JwtStrategy, ExtractJwt } from "passport-jwt";
+import pool from "../lib/mysql.js";
 
-module.exports = (passport) => {
+export const initPassport = (passport) => {
   const opts = {
-    jwtFromRequest: ExtractJwt.fromAuthHeaderWithScheme("jwt"), // 前端要帶 Authorization: jwt <token>
+    jwtFromRequest: ExtractJwt.fromAuthHeaderWithScheme("jwt"),
     secretOrKey: process.env.PASSPORT_SECRET,
   };
 
@@ -14,13 +12,13 @@ module.exports = (passport) => {
       try {
         const [rows] = await pool.execute(
           "SELECT * FROM user WHERE user_id = ?",
-          [jwt_payload._id] // 登入時簽發 token 要打包 _id
+          [jwt_payload._id]
         );
 
         if (rows.length > 0) {
-          return done(null, rows[0]); // 驗證成功 → 存進 req.user
+          return done(null, rows[0]);
         } else {
-          return done(null, false); // 驗證失敗
+          return done(null, false);
         }
       } catch (error) {
         return done(error, false);
@@ -28,3 +26,4 @@ module.exports = (passport) => {
     })
   );
 };
+

@@ -1,6 +1,7 @@
 import express from "express";
 import adminController from "../controllers/adminController.js";
 import passport from "passport";
+import { verifyAdmin } from "../middleware/roleMiddleware.js";
 
 const router = express.Router();
 
