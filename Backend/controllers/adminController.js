@@ -1,4 +1,6 @@
+// controllers/adminController.js
 import db from "../lib/mysql.js";
+import notificationController from "./notificationController.js"; // 引入通知控制
 
 const adminController = {
     getAllReports: async (req, res) => {
@@ -17,11 +19,20 @@ const adminController = {
     reviewReport: async (req, res) => {
         const { report_id, action } = req.body; // action 為 'approve' 或 'cancel'
         
+        // 取得連線以啟用 Transaction 交易機制
+        const connection = await db.getConnection();
+        
         try {
-            const [report] = await db.query('SELECT * FROM report WHERE report_id = ?', [report_id]);
-            if (report.length === 0) return res.status(404).json({ message: "找不到該檢舉案" });
+            await connection.beginTransaction();
 
-            const { reported_user_id, reason } = report[0];
+            // 1. 檢查有無該筆檢舉案
+            const [report] = await connection.query('SELECT * FROM report WHERE report_id = ?', [report_id]);
+            if (report.length === 0) {
+                connection.release();
+                return res.status(404).json({ message: "找不到該檢舉案" });
+            }
+
+            const { reporter_id, reported_user_id, reason } = report[0];
 
             const penaltyMap = {
                 'Prohibited Items': 10, 'Counterfeits & Infringement': 15,
@@ -35,20 +46,61 @@ const adminController = {
             if (action === 'approve') {
                 const penaltyPoints = penaltyMap[reason] || 0;
                 
-                // 注意：這裡的 status 設為 'approve'
-                // 如果資料庫報錯，請先執行：ALTER TABLE report MODIFY COLUMN status enum('pending','investigating','approve','cancel');
-                await db.query("UPDATE report SET status = 'approve' WHERE report_id = ?", [report_id]);
-                await db.query('UPDATE user SET credit_score = credit_score - ? WHERE user_id = ?', [penaltyPoints, reported_user_id]);
+                // A. 更新檢舉狀態為 'approve'
+                await connection.query("UPDATE report SET status = 'approve' WHERE report_id = ?", [report_id]);
                 
-                res.json({ message: `檢舉成立，已扣除該用戶 ${penaltyPoints} 分` });
+                // B. 扣除被檢舉者分數
+                await connection.query('UPDATE user SET credit_score = credit_score - ? WHERE user_id = ?', [penaltyPoints, reported_user_id]);
+                
+                // C. 發送通知給檢舉人
+                await notificationController.createNotification({
+                    user_id: reporter_id,
+                    type: 'report_approved',
+                    title: '檢舉結果通知',
+                    content: `您先前提出的違規檢舉已審核通過。感謝您共同維護校園二手交易平台的環境。`,
+                    source_type: 'report',
+                    source_id: report_id
+                });
+
+                // D. 發送通知給被檢舉者
+                await notificationController.createNotification({
+                    user_id: reported_user_id,
+                    type: 'report_approved',
+                    title: '違規處分通知',
+                    content: `經系統管理員人工審核，確認您因「${reason}」違反平台守則，已扣除信用評分 ${penaltyPoints} 分。`,
+                    source_type: 'report',
+                    source_id: report_id
+                });
+                
+                await connection.commit();
+                res.json({ message: `檢舉成立，已扣除該用戶 ${penaltyPoints} 分，並已通知雙方` });
+
             } else if (action === 'cancel') {
-                // 這裡的 status 設為 'cancel'
-                await db.query("UPDATE report SET status = 'cancel' WHERE report_id = ?", [report_id]);
-                res.json({ message: "檢舉已取消/不成立" });
+                // A. 更新檢舉狀態為 'cancel'
+                await connection.query("UPDATE report SET status = 'cancel' WHERE report_id = ?", [report_id]);
+                
+                // B. 只發送通知給檢舉人 (被檢舉者不收到任何通知，不告知原因)
+                await notificationController.createNotification({
+                    user_id: reporter_id,
+                    type: 'report_canceled',
+                    title: '檢舉結果通知',
+                    content: `您先前提出的違規檢舉經人工審核，結果為不成立。`,
+                    source_type: 'report',
+                    source_id: report_id
+                });
+
+                await connection.commit();
+                res.json({ message: "檢舉不成立，已通知檢舉者" });
+            } else {
+                throw new Error("不合法的審核動作 (Action)");
             }
+
         } catch (error) {
-            console.error("審核過程失敗:", error);
-            res.status(500).json({ message: "審核失敗", error });
+            await connection.rollback();
+            console.error("審核過程失敗，資料已回滾:", error);
+            res.status(500).json({ message: "審核失敗", error: error.message });
+        } finally {
+            connection.release(); // 釋放連線回 Pool
         }
     }
 };
