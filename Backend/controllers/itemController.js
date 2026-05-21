@@ -105,36 +105,58 @@ export const createItem = async (req, res) => {
 };
 
 // 3. 修改商品 (PUT)
+// 修改商品狀態與資訊 (PUT /api/items/:id)
 export const updateItem = async (req, res) => {
     const connection = await mysqlConnectionPool.getConnection();
     try {
         await connection.beginTransaction();
         const itemId = req.params.id;
-        const { item_type, title, category_id, description, ...prices } = req.body;
-        const files = req.files; // 獲取新上傳的檔案
+        
+        // 確保前端有傳入 status (狀態) 與 user_id (用來發通知給賣家)
+        const { item_type, title, category_id, description, status, user_id, ...prices } = req.body;
+        const files = req.files; 
 
-        // 1. 更新商品文字資訊 (維持你原本的 switch 邏輯)
+        if (!user_id) {
+            return res.status(400).json({ error: "User ID is required to update item and send notification" });
+        }
+
+        // 1. 更新商品資訊的 SQL 邏輯
         let tableName = "";
         let updateFields = "title = ?, category_id = ?, description = ?";
         let values = [title, category_id || null, description || ""];
 
         switch(item_type) {
-            case 'sale': tableName = 'sale_item'; updateFields += ", price = ?"; values.push(prices.price || 0); break;
-            case 'wanted': tableName = 'wanted_item'; updateFields += ", price_min = ?, price_max = ?"; values.push(prices.price_min || 0, prices.price_max || 0); break;
-            case 'rent': tableName = 'rent_item'; updateFields += ", daily_rent = ?, deposit = ?"; values.push(prices.daily_rent || 0, prices.deposit || 0); break;
-            case 'wanted_rent': tableName = 'wanted_rent_item'; updateFields += ", daily_rent_min = ?, daily_rent_max = ?, deposit_min = ?, deposit_max = ?"; values.push(prices.daily_rent_min || 0, prices.daily_rent_max || 0, prices.deposit_min || 0, prices.deposit_max || 0); break;
+            case 'sale': 
+                tableName = 'sale_item'; 
+                updateFields += ", price = ?, status = ?"; 
+                values.push(prices.price || 0, status || '可購買'); 
+                break;
+            case 'wanted': 
+                tableName = 'wanted_item'; 
+                updateFields += ", price_min = ?, price_max = ?"; 
+                values.push(prices.price_min || 0, prices.price_max || 0); 
+                break;
+            case 'rent': 
+                tableName = 'rent_item'; 
+                updateFields += ", daily_rent = ?, deposit = ?, status = ?"; 
+                values.push(prices.daily_rent || 0, prices.deposit || 0, status || '可購買'); 
+                break;
+            case 'wanted_rent': 
+                tableName = 'wanted_rent_item'; 
+                updateFields += ", daily_rent_min = ?, daily_rent_max = ?, deposit_min = ?, deposit_max = ?"; 
+                values.push(prices.daily_rent_min || 0, prices.daily_rent_max || 0, prices.deposit_min || 0, prices.deposit_max || 0); 
+                break;
+            default:
+                throw new Error("Invalid item type");
         }
 
         values.push(itemId);
         const sql = `UPDATE ${tableName} SET ${updateFields} WHERE item_id = ?`;
         await connection.query(sql, values);
 
-        // 2. 核心修正：處理圖片替換 (只有當有新檔案上傳時執行)
+        // 2. 處理圖片替換 (維持既有邏輯)
         if (files && files.length > 0) {
-            // A. 刪除該商品的舊圖片紀錄
             await connection.query("DELETE FROM item_image WHERE item_id = ? AND item_type = ?", [itemId, item_type]);
-
-            // B. 插入新上傳的圖片檔名
             for (let file of files) {
                 await connection.query(
                     "INSERT INTO item_image (image_file, item_id, item_type) VALUES (?, ?, ?)", 
@@ -143,10 +165,24 @@ export const updateItem = async (req, res) => {
             }
         }
 
+        // === 【核心新增：商品狀態轉為保留時通知賣家】 ===
+        // 這裡的 '暫時保留/交易中' 字串請務必與你們前端/資料庫定義的 status 一致
+        if (status === '暫時保留/交易中') {
+            await notificationController.createNotification({
+                user_id: user_id,            // 賣家本人的 user_id
+                type: 'trade_request',       // 映射到你們的通知種類（交易申請/進度相關）
+                title: '商品狀態已變更為保留',
+                content: `您的商品「${title}」狀態已成功轉為「暫時保留/交易中」。系統已暫時為您鎖定該商品。`,
+                source_type: tableName,      // 來源資料表名稱，例如 'sale_item' 或 'rent_item'
+                source_id: itemId            // 商品的 ID
+            });
+        }
+
         await connection.commit();
-        res.json({ success: true });
+        res.json({ success: true, message: "商品更新成功，並已發送狀態變更通知" });
     } catch (error) {
         if (connection) await connection.rollback();
+        console.error("更新商品失敗，資料已回滾:", error);
         res.status(500).json({ error: error.message });
     } finally {
         if (connection) connection.release();
