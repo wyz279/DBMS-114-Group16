@@ -1,6 +1,8 @@
 import express from "express";
 import fs from "fs";
 import cors from "cors"; 
+import passport from "passport";
+import initPassport from "./config/passport.js";
 import itemRoutes from "./routes/itemRoutes.js";
 import authRoutes from "./routes/authRoutes.js"; 
 import userRoutes from "./routes/userRoutes.js"; // 個人頁面
@@ -15,6 +17,10 @@ const port = 3000;
 // 基礎設定
 app.use(express.json());
 app.use(cors()); 
+
+// 初始化Passport
+initPassport(passport);
+app.use(passport.initialize());
 
 // 靜態資源與資料夾檢查
 app.use('/uploads', express.static('uploads'));

@@ -1,11 +1,12 @@
 // routes/userRoutes.js
 import express from 'express';
 import pool from '../lib/mysql.js';
+import passport from "passport";
 
 const router = express.Router();
 
 // [GET] 取得個人資料 (自動計算平均評分與評分總數喵！)
-router.get('/:id', async (req, res) => {
+router.get('/:id', passport.authenticate("jwt", { session: false }), async (req, res) => {
   try {
     const userId = req.params.id;
     // 使用子查詢同時抓取使用者資料，並計算 rating 表中該使用者的平均分數 (AVG) 與評分總數 (COUNT)
@@ -35,7 +36,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // [PUT] 更新個人資料 (含簡介與頭像)
-router.put('/:id', async (req, res) => {
+router.put('/:id', passport.authenticate("jwt", { session: false }), async (req, res) => {
   try {
     const { username, phone, email, bio, avatar_url } = req.body;
     const [result] = await pool.execute(
@@ -50,7 +51,7 @@ router.put('/:id', async (req, res) => {
 });
 
 // [GET] 取得使用者收到的評價紀錄
-router.get('/:id/ratings', async (req, res) => {
+router.get('/:id/ratings', passport.authenticate("jwt", { session: false }), async (req, res) => {
   try {
     const userId = req.params.id;
     const sql = `
@@ -68,7 +69,7 @@ router.get('/:id/ratings', async (req, res) => {
 });
 
 // [GET] 取得個人的上架商品 (整合四張子表)
-router.get('/:id/items', async (req, res) => {
+router.get('/:id/items', passport.authenticate("jwt", { session: false }), async (req, res) => {
   try {
     const userId = req.params.id;
     const sql = `
@@ -89,7 +90,7 @@ router.get('/:id/items', async (req, res) => {
 });
 
 // [GET] 取得個人的交易紀錄 (聯集查詢商品名稱)
-router.get('/:id/transactions', async (req, res) => {
+router.get('/:id/transactions', passport.authenticate("jwt", { session: false }), async (req, res) => {
   try {
     const userId = req.params.id;
     const sql = `
@@ -111,7 +112,7 @@ router.get('/:id/transactions', async (req, res) => {
 });
 
 // [POST] 確認交易完成 (雙方確認機制)
-router.post('/transaction/:t_id/confirm', async (req, res) => {
+router.post('/transaction/:t_id/confirm', passport.authenticate("jwt", { session: false }), async (req, res) => {
     try {
         const { userId } = req.body; 
         const t_id = req.params.t_id;
@@ -158,7 +159,7 @@ router.post('/transaction/:t_id/confirm', async (req, res) => {
 });
 
 // [POST] 新增評價 (自動發送全英文通知給對方！)
-router.post('/rating', async (req, res) => {
+router.post('/rating', passport.authenticate("jwt", { session: false }), async (req, res) => {
   try {
     const { transaction_id, rater_id, ratee_id, score, comment } = req.body;
     
@@ -181,7 +182,7 @@ router.post('/rating', async (req, res) => {
 });
 
 // [POST] 提交檢舉案件 (自動發送全英文受理通知給檢舉人！)
-router.post('/report', async (req, res) => {
+router.post('/report', passport.authenticate("jwt", { session: false }), async (req, res) => {
   try {
     const { reporter_id, reported_user_id, transaction_id, reason, comment } = req.body;
     

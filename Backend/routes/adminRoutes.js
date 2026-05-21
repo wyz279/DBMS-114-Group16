@@ -1,12 +1,13 @@
 import express from "express";
 import adminController from "../controllers/adminController.js";
+import passport from "passport";
 
 const router = express.Router();
 
 // 獲取所有檢舉清單
-router.get("/reports", adminController.getAllReports);
+router.get("/reports", passport.authenticate("jwt", { session: false }), verifyAdmin, adminController.getAllReports);
 
-// 審核檢舉 (建議用 POST 或 PATCH)
-router.post("/reports/review", adminController.reviewReport);
+// 審核檢舉
+router.post("/reports/review", passport.authenticate("jwt", { session: false }), verifyAdmin, adminController.reviewReport);
 
 export default router;
