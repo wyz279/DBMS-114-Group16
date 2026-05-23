@@ -269,18 +269,19 @@
     </main>
 </div>
 
-<script src="js/main.js"></script>
-<script>
+<script type="module" src="js/main.js"></script>
+<script type="module">
+        import { ItemAPI } from './js/api.js';
     let chatData = [];
     let currentChatId = null;
 
     document.addEventListener('DOMContentLoaded', async () => {
         const user = JSON.parse(localStorage.getItem('currentUser'));
-        if (!user) { window.location.href = 'login_signup.html'; return; }
+        if (!user) { window.location.href = 'auth.html'; return; }
 
         await loadProfileData();
         await loadHistoryAndRating();
-        await loadMyListings();
+        await loadMyListings(user.id || user.user_id);
         await initChatHub();
 
         if (window.location.hash === '#chatroom') switchTab(null, 'chat');
@@ -379,7 +380,7 @@
         body.scrollTop = body.scrollHeight;
     }
 
-    function sendChatMessage() {
+    window.sendChatMessage = function(){
         const input = document.getElementById('chatInput');
         if (!input.value.trim() || !currentChatId) return;
         const chat = chatData.find(c => c.id === currentChatId);
@@ -389,7 +390,7 @@
     }
 
     // 處理聊天室上傳圖片
-    function uploadChatPhoto(input) {
+    window.uploadChatPhoto = function(input){
         if (input.files && input.files[0] && currentChatId) {
             const reader = new FileReader();
             reader.onload = function(e) {
@@ -401,7 +402,7 @@
         }
     }
 
-    function saveSettings() {
+    window.saveSettings = function(){
         const nickname = document.getElementById('setNickname').value;
         const bio = document.getElementById('setBio').value;
         const avatar = document.getElementById('editAvatarPreview').src;
@@ -426,22 +427,70 @@
         }
     });
 
-    function switchTab(evt, tabName) {
+    window.switchTab = function(evt, tabName){
         document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
         document.querySelectorAll(".tab-btn").forEach(t => t.classList.remove("active"));
         document.getElementById(tabName).classList.add("active");
         if (evt) evt.currentTarget.classList.add("active");
     }
 
-    async function loadMyListings() {
+    window.loadMyListings = async function(userId) {
         const grid = document.getElementById('myListingsGrid');
-        grid.innerHTML = `
-            <div style="border:1px solid #eee; padding:15px; border-radius:15px; background:#fff;">
-                <div style="height:120px; background:#f5f5f7; border-radius:10px; margin-bottom:12px;"></div>
-                <strong style="display:block; margin-bottom:5px;">Economics Textbook</strong>
-                <span style="color:var(--primary-purple); font-weight:900;">$ 350</span>
-            </div>`;
-    }
+        grid.innerHTML = '<p>Loading...</p>'; // 顯示載入中狀態
+
+        try {
+            // 3. 呼叫 API 獲取資料
+            const items = await ItemAPI.getUserItems(userId);
+            grid.innerHTML = ''; // 清空 Loading 文字
+
+            if (items.length === 0) {
+                grid.innerHTML = '<p style="grid-column: 1/-1; color: #888;">You have no active listings yet.</p>';
+                return;
+            }
+
+            // 4. 迴圈渲染每一個商品卡片
+            items.forEach(item => {
+                // 處理圖片：如果有陣列就抓第一張，沒有就給預設圖
+                // 注意：後端回傳的圖片路徑前綴已經是 'items/'，所以我們要加上後端的網址
+                const imageUrl = (item.images && item.images.length > 0) 
+                    ? `http://localhost:3000/uploads/${item.images[0].replace('items/', '')}` 
+                    : 'https://via.placeholder.com/300x300?text=No+Image';
+
+                // 處理價格顯示：根據 item_type 判斷要顯示 p1, p2 還是免費
+                let priceText = '';
+                if (item.item_type === 'sale' || item.item_type === 'wanted') {
+                    priceText = `$ ${item.p1}`;
+                } else if (item.item_type === 'rent') {
+                    priceText = `$ ${item.p1} <span style="font-size:12px; font-weight:normal; color:#888;">/day</span>`;
+                } else {
+                    priceText = 'Price Negotiable';
+                }
+
+                // 建立卡片 HTML
+                const cardHtml = `
+                    <div style="border:1px solid #eee; padding:15px; border-radius:15px; background:#fff; position: relative;">
+                        <div style="height:150px; background:#f5f5f7; border-radius:10px; margin-bottom:12px; overflow: hidden;">
+                            <img src="${imageUrl}" style="width: 100%; height: 100%; object-fit: cover;" alt="${item.title}">
+                        </div>
+                        
+                        <span style="position: absolute; top: 25px; left: 25px; background: var(--primary-purple); color: white; padding: 3px 8px; border-radius: 4px; font-size: 10px; font-weight: 900; text-transform: uppercase;">
+                            ${item.item_type.replace('_', ' ')}
+                        </span>
+
+                        <strong style="display:block; margin-bottom:5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                            ${item.title}
+                        </strong>
+                        <span style="color:var(--primary-purple); font-weight:900;">${priceText}</span>
+                    </div>
+                `;
+                
+                grid.innerHTML += cardHtml;
+            });
+
+        } catch (error) {
+            grid.innerHTML = '<p style="color: red;">Failed to load listings.</p>';
+        }
+    };
 </script>
 
 </body>

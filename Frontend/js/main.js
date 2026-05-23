@@ -1,138 +1,153 @@
+/* ========================================
+   全站 JavaScript - 首頁動態陳列與搜尋整合版
+   ======================================== */
+import { ItemAPI } from './api.js';
+
 document.addEventListener('DOMContentLoaded', function() {
     
+    // 1. 初始化檢查登入狀態並渲染 Header
     checkAuthAndRenderHeader();
 
+    // 2. 處理 Hero Section 的 「Share Now」 按鈕跳轉邏輯
     const heroShareBtn = document.getElementById('heroShareBtn') || document.querySelector('.btn-share');
     if (heroShareBtn) {
         const user = JSON.parse(localStorage.getItem('currentUser'));
-        // 如果已登入，連到 sell.html；否則連到 login_signup.html
-        heroShareBtn.href = user ? 'sell.html' : 'login_signup.html';
+        heroShareBtn.href = user ? 'sell.html' : 'auth.html';
     }
 
+    // 3. 核心功能：首頁首波商品載入
+    fetchAndRenderDisplayItems();
+
+    // 4. 核心功能：監聽關鍵字搜尋框 (按下 Enter 時觸發)
+    const searchInput = document.getElementById('homeSearchInput');
+    if (searchInput) {
+        searchInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                const keyword = this.value.trim();
+                console.log("正在搜尋關鍵字:", keyword);
+                // 帶入 search 參數重新呼叫 API
+                fetchAndRenderDisplayItems({ search: keyword });
+            }
+        });
+    }
+
+    // 5. 獲取所有需要的元素 (篩選標籤相關，供未來分類按鈕聯動)
     const priceBtn = document.getElementById('priceSort');
     const allChips = document.querySelectorAll('.chip');
     const normalChips = document.querySelectorAll('.chip:not(.price-sort)');
 
-    // 處理「價格排序」膠囊的特殊邏輯
     if (priceBtn) {
         priceBtn.addEventListener('click', function() {
             const icon = this.querySelector('i');
             let currentOrder = this.getAttribute('data-order');
-
             allChips.forEach(c => c.classList.remove('active'));
             this.classList.add('active');
 
             if (currentOrder === 'none' || currentOrder === 'desc') {
                 this.setAttribute('data-order', 'asc');
                 if (icon) icon.className = 'fas fa-caret-down sort-icon';
-                console.log('價格排序：從低到高');
+                fetchAndRenderDisplayItems({ sort: 'price_low' }); // 聯動後端排序
             } else {
                 this.setAttribute('data-order', 'desc');
                 if (icon) icon.className = 'fas fa-caret-up sort-icon';
-                console.log('價格排序：從高到低');
+                fetchAndRenderDisplayItems({ sort: 'price_high' }); // 聯動後端排序
             }
         });
     }
-
-    // 處理「一般分類」膠囊的切換邏輯
-    normalChips.forEach(chip => {
-        chip.addEventListener('click', function() {
-            const parent = this.parentElement;
-            const currentActive = parent.querySelector('.active');
-            if (currentActive) {
-                currentActive.classList.remove('active');
-            }
-            this.classList.add('active');
-
-            if (priceBtn) {
-                priceBtn.setAttribute('data-order', 'none');
-                const priceIcon = priceBtn.querySelector('i');
-                if (priceIcon) priceIcon.className = 'fas fa-sort sort-icon';
-            }
-        });
-    });
 });
 
 /* ========================================
-   功能函式定義區
+   核心功能：向後端請求商品並渲染至網格
    ======================================== */
+async function fetchAndRenderDisplayItems(params = {}) {
+    const grid = document.getElementById('homepageProductGrid');
+    if (!grid) return;
 
+    grid.innerHTML = '<p style="color:#888; grid-column:1/-1;">Loading items...</p>';
+
+    try {
+        // 呼叫 api.js 裡封裝好的 getDisplayItems
+        const response = await ItemAPI.getDisplayItems(params);
+        console.log("首頁商品 API 回傳結果:", response);
+
+        // 根據後端 itemController.js，資料放在 response.data 中
+        const items = response.data || []; 
+        grid.innerHTML = ''; // 清空載入中字樣
+
+        if (items.length === 0) {
+            grid.innerHTML = '<p style="color:#888; grid-column:1/-1; padding: 20px 0;">No items found matching your criteria.</p>';
+            return;
+        }
+
+        items.forEach(item => {
+            // 處理圖片路徑：後端傳回的是純檔名陣列，要加上後端主機的 uploads/ 路徑
+            const imageUrl = (item.images && item.images.length > 0)
+                ? `http://localhost:3000/uploads/${item.images[0]}`
+                : 'https://via.placeholder.com/300x300?text=CampuShare';
+
+            // 處理價格顯示標籤 (p1 欄位對應各子資料表的主價格)
+            let priceText = `$${item.p1}`;
+            if (item.item_type === 'rent') {
+                priceText = `$${item.p1} / day`;
+            } else if (item.item_type === 'wanted_rent') {
+                priceText = `$${item.p1} - $${item.p2} / day`;
+            } else if (item.item_type === 'wanted') {
+                priceText = `$${item.p1} - $${item.p2}`;
+            }
+
+            // 動態產生你在 index.html 定義好的 A 標籤商品卡片結構
+            const cardHtml = `
+                <a href="item_detail.html?id=${item.item_id}&type=${item.item_type}" class="product-card" style="text-decoration:none; color:inherit;">
+                    <div class="product-image" style="background-image: url('${imageUrl}'); background-size: cover; background-position: center; position:relative; height:180px; border-radius:10px; background-color:#f5f5f7;">
+                        <span class="type-tag ${item.item_type.toLowerCase()}" style="position:absolute; top:10px; left:10px; background:var(--primary-purple); color:white; padding:3px 8px; border-radius:4px; font-size:10px; font-weight:900;">
+                            ${item.item_type.toUpperCase()}
+                        </span>
+                    </div>
+                    <div class="product-name" style="font-weight:700; margin-top:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                        ${item.title}
+                    </div>
+                    <div class="product-price" style="color:var(--primary-purple); font-weight:900; margin-top:4px;">
+                        ${priceText}
+                    </div>
+                </a>
+            `;
+            grid.innerHTML += cardHtml;
+        });
+
+    } catch (error) {
+        console.error("渲染首頁商品失敗:", error);
+        grid.innerHTML = '<p style="color:#e74c3c; grid-column:1/-1;">Failed to load items. Please check if backend server is running.</p>';
+    }
+}
+
+/* ========================================
+   基礎功能：檢查登入與 Header 渲染
+   ======================================== */
 function checkAuthAndRenderHeader() {
-    const authArea = document.querySelector('.header-actions');
+    const authArea = document.getElementById('header-auth-area') || document.querySelector('.header-actions');
     if (!authArea) return;
 
     const user = JSON.parse(localStorage.getItem('currentUser'));
 
     if (user) {
         authArea.innerHTML = `
-            <div class="msg-dropdown-container" style="position: relative;">
-                <div class="icon-btn" onclick="toggleMsgDropdown(event)">
+            <div class="header-user-actions" style="display:flex; align-items:center; gap:15px;">
+                <div class="msg-icon" onclick="location.href='profile.html#chatroom'" style="cursor:pointer; color:var(--primary-purple); font-size:20px;">
                     <i class="fas fa-comment-dots"></i>
-                    <span class="notification-badge" style="top:-2px; right:-5px;">3</span>
                 </div>
-                <div class="msg-dropdown" id="msgDropdown">
-                    <div style="padding:12px; font-weight:900; border-bottom:1px solid #f5f5f5; font-size:14px;">Messages</div>
-                    <div class="msg-item" onclick="openMiniChat('小明')" style="display:flex; align-items:center; padding:10px; gap:10px; cursor:pointer;">
-                        <img src="https://via.placeholder.com/35" style="width:35px; height:35px; border-radius:50%;">
-                        <div style="flex:1;"><strong style="font-size:13px;">小明</strong><p style="font-size:11px; color:#888; margin:0;">這本微積分還在嗎？</p></div>
+                <a href="profile.html" style="text-decoration:none;">
+                    <div class="user-avatar" style="width:35px; height:35px; border-radius:50%; overflow:hidden; border:2px solid var(--primary-purple);">
+                        <img src="${user.avatar || 'https://via.placeholder.com/35'}" style="width:100%; height:100%; object-fit:cover;">
                     </div>
-                    <a href="profile.html?tab=chat" style="display:block; text-align:center; padding:10px; color:var(--primary-purple); text-decoration:none; font-size:12px; font-weight:700;">View all</a>
-                </div>
+                </a>
+                <a href="sell.html" class="btn-sell">Sell & Share</a>
+                <button onclick="logoutUser()" style="background:none; border:none; color:#999; cursor:pointer; font-size:12px;">Logout</button>
             </div>
-
-            <a href="profile.html" class="avatar-circle">
-                <img src="${user.avatar || 'https://via.placeholder.com/40'}" alt="Profile">
-            </a>
-
-            <a href="sell.html" class="btn-sell">Sell & Share</a>
-            <a href="#" onclick="logoutUser()" class="logout-link">Log out</a>
         `;
     }
 }
 
-function logoutUser() {
+window.logoutUser = function() {
     localStorage.removeItem('currentUser');
     window.location.reload();
 }
-
-// 切換訊息下拉選單
-function toggleMsgDropdown(event) {
-    event.stopPropagation();
-    const dropdown = document.getElementById('msgDropdown');
-    dropdown.classList.toggle('show');
-}
-
-// 點擊訊息：關閉下拉選單 + 打開小聊天框
-function openDirectChat(name, lastMsg) {
-    // 1. 關閉下拉選單
-    document.getElementById('msgDropdown').classList.remove('show');
-    
-    // 2. 顯示小聊天框 (HTML 已預留在 header)
-    const miniChat = document.getElementById('miniChat');
-    document.getElementById('chatTargetName').innerText = `Chat with ${name}`;
-    miniChat.style.display = 'flex';
-}
-
-// 點擊頁面其他地方關閉下拉選單
-window.onclick = function(event) {
-    if (!event.target.matches('.icon-btn, .icon-btn *')) {
-        const dropdown = document.getElementById('msgDropdown');
-        if (dropdown && dropdown.classList.contains('show')) {
-            dropdown.classList.remove('show');
-        }
-    }
-}
-
-// 開啟右下角小聊天視窗
-function openMiniChat(name) {
-    const miniChat = document.getElementById('miniChat');
-    document.getElementById('chatTargetName').innerText = `Chat with ${name}`;
-    miniChat.style.display = 'flex';
-}
-
-function closeMiniChat() {
-    document.getElementById('miniChat').style.display = 'none';
-}
-
-// 初始化
-document.addEventListener('DOMContentLoaded', checkAuthAndRenderHeader);
