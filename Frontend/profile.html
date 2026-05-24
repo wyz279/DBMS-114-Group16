@@ -332,15 +332,12 @@
 
     async function initChatHub() {
       try {
-        const user = JSON.parse(localStorage.getItem("currentUser"));
-        const token = localStorage.getItem("jwtToken");
-        const res = await fetch(`http://localhost:3000/chatroom/list/${user.user_id}`, {
-          headers: { Authorization: `jwt ${token}` }
-        });
-        chatData = await res.json();
+        const res = await fetch('chatData.json');
+        const data = await res.json();
+        chatData = data.chats;
         renderChatList();
-      } catch (e) { console.error("載入聊天室失敗:", e); }
-    }
+    } catch (e) { console.error(e); }
+}
 
     function renderChatList() {
         const list = document.getElementById('chatList');
@@ -361,22 +358,25 @@
 
     function openChat(chatId) {
           currentChatId = chatId;
-          renderChatList();
-
-          const token = localStorage.getItem("jwtToken");
-          const res = await fetch(`http://localhost:3000/chatroom/${chatId}/messages`, {
-        headers: { Authorization: `jwt ${token}` }
-          });
-          const messages = await res.json();
-
-          const body = document.getElementById("hubChatBody");
-          body.innerHTML = '';
-          messages.forEach(msg => {
+        renderChatList();
+        const chat = chatData.find(c => c.id === chatId);
+        document.getElementById('hubChatHeader').innerHTML = `
+            <img src="${chat.user.avatar}" style="width:40px; height:40px; border-radius:50%; object-fit:cover;">
+            <div style="flex:1">
+                <div style="font-weight:900;">${chat.user.name}</div>
+                <div style="font-size:11px; color:var(--primary-purple); font-weight:700;">Item: ${chat.item}</div>
+            </div>`;
+        const body = document.getElementById('hubChatBody');
+        body.innerHTML = '';
+        chat.messages.forEach(msg => {
             const wrap = document.createElement('div');
-            wrap.className = `msg-wrapper ${msg.sender_id === JSON.parse(localStorage.getItem("currentUser")).user_id ? 'me' : 'other'}`;
-            wrap.innerHTML = `<div class="msg-bubble">${msg.content}</div>`;
+            wrap.className = `msg-wrapper ${msg.sender === 'me' ? 'me' : 'other'}`;
+            const avatarSrc = msg.sender === 'me' ? document.getElementById('sideAvatar').src : chat.user.avatar;
+            wrap.innerHTML = `
+                <img src="${avatarSrc}" style="width:30px; height:30px; border-radius:50%; object-fit:cover;">
+                <div class="msg-bubble">${msg.text}</div>`;
             body.appendChild(wrap);
-          });
+        });
         body.scrollTop = body.scrollHeight;
     }
 
