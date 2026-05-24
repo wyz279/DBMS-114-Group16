@@ -129,7 +129,7 @@ export const updateItem = async (req, res) => {
             case 'sale': 
                 tableName = 'sale_item'; 
                 updateFields += ", price = ?, status = ?"; 
-                values.push(prices.price || 0, status || '可購買'); 
+                values.push(prices.price || 0, status || 'Open'); 
                 break;
             case 'wanted': 
                 tableName = 'wanted_item'; 
@@ -139,7 +139,7 @@ export const updateItem = async (req, res) => {
             case 'rent': 
                 tableName = 'rent_item'; 
                 updateFields += ", daily_rent = ?, deposit = ?, status = ?"; 
-                values.push(prices.daily_rent || 0, prices.deposit || 0, status || '可購買'); 
+                values.push(prices.daily_rent || 0, prices.deposit || 0, status || 'Open'); 
                 break;
             case 'wanted_rent': 
                 tableName = 'wanted_rent_item'; 
@@ -166,23 +166,22 @@ export const updateItem = async (req, res) => {
         }
 
         // === 【核心新增：商品狀態轉為保留時通知賣家】 ===
-        // 這裡的 '暫時保留/交易中' 字串請務必與你們前端/資料庫定義的 status 一致
-        if (status === '暫時保留/交易中') {
+        if (status === 'Reserved') {
             await notificationController.createNotification({
                 user_id: user_id,            // 賣家本人的 user_id
                 type: 'trade_request',       // 映射到你們的通知種類（交易申請/進度相關）
-                title: '商品狀態已變更為保留',
-                content: `您的商品「${title}」狀態已成功轉為「暫時保留/交易中」。系統已暫時為您鎖定該商品。`,
+                title: 'Item Status Changed.',
+                content: `The status of your item "${title}" has been updated to "Reserved" in Progress."`,
                 source_type: tableName,      // 來源資料表名稱，例如 'sale_item' 或 'rent_item'
                 source_id: itemId            // 商品的 ID
             });
         }
 
         await connection.commit();
-        res.json({ success: true, message: "商品更新成功，並已發送狀態變更通知" });
+        res.json({ success: true, message: "Item updated successfully." });
     } catch (error) {
         if (connection) await connection.rollback();
-        console.error("更新商品失敗，資料已回滾:", error);
+        console.error("Failed to update item. Data has been rolled back.", error);
         res.status(500).json({ error: error.message });
     } finally {
         if (connection) connection.release();
