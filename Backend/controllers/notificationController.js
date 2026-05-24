@@ -3,12 +3,33 @@ import db from "../lib/mysql.js";
 
 const notificationController = {
     // 供其他外部 Controller 呼叫的共用函數
-    createNotification: async ({ user_id, type, title, content, source_type, source_id }) => {
+    createNotification: async (
+        { user_id, type, title, content, source_type, source_id },
+        connection = db
+    ) => {
+
         const sql = `
-            INSERT INTO notification (user_id, type, title, content, is_read, source_type, source_id) 
+            INSERT INTO notification (
+                user_id,
+                type,
+                title,
+                content,
+                is_read,
+                source_type,
+                source_id
+            ) 
             VALUES (?, ?, ?, ?, FALSE, ?, ?)
         `;
-        const [result] = await db.execute(sql, [user_id, type, title, content, source_type, source_id]);
+
+        const [result] = await connection.execute(sql, [
+            user_id,
+            type,
+            title,
+            content,
+            source_type,
+            source_id
+        ]);
+
         return result;
     },
 

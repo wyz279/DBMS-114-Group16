@@ -152,11 +152,11 @@
             </div>
             <div class="stat-card">
                 <small>Resolved Disputes</small>
-                <div>148</div>
+                <div id="resolvedCount">0</div>
             </div>
             <div class="stat-card">
                 <small>System Integrity Score</small>
-                <div style="color: #2ecc71;">99.2%</div>
+                <div id="integrityScore" style="color: #2ecc71;">--%</div>
             </div>
         </section>
 
@@ -175,42 +175,6 @@
                     </tr>
                 </thead>
                 <tbody id="disputeTable">
-                    <tr id="row-1">
-                        <td><strong>#TX8802</strong></td>
-                        <td>Justin Liu <span class="role-badge buyer-tag">BUYER</span></td>
-                        <td>Kevin Chen <span class="role-badge seller-tag">SELLER</span></td>
-                        <td><strong>No-show for meet-up</strong></td>
-                        <td>
-                            <button class="btn-evidence" onclick="openEvidence(1)">
-                                <i class="fas fa-search-plus"></i> View Detail
-                            </button>
-                        </td>
-                        <td><span style="color:#e74c3c; font-weight:700;">-10 Credit</span></td>
-                        <td>
-                            <div class="action-btns">
-                                <button class="btn-confirm" onclick="actionResolve(1, 'Kevin Chen', 10)">Deduct</button>
-                                <button class="btn-dismiss" onclick="actionDismiss(1)">Dismiss</button>
-                            </div>
-                        </td>
-                    </tr>
-                    <tr id="row-2">
-                        <td><strong>#TX8754</strong></td>
-                        <td>Alice Wang <span class="role-badge buyer-tag">BUYER</span></td>
-                        <td>Justin Liu <span class="role-badge seller-tag">SELLER</span></td>
-                        <td><strong>Item description mismatch</strong></td>
-                        <td>
-                            <button class="btn-evidence" onclick="openEvidence(2)">
-                                <i class="fas fa-search-plus"></i> View Detail
-                            </button>
-                        </td>
-                        <td><span style="color:#e74c3c; font-weight:700;">-5 Credit</span></td>
-                        <td>
-                            <div class="action-btns">
-                                <button class="btn-confirm" onclick="actionResolve(2, 'Justin Liu', 5)">Deduct</button>
-                                <button class="btn-dismiss" onclick="actionDismiss(2)">Dismiss</button>
-                            </div>
-                        </td>
-                    </tr>
                 </tbody>
             </table>
         </div>
@@ -234,28 +198,116 @@
 </div>
 
 <script>
-    // 模擬後端回傳的詳細證據數據
-    const mockEvidence = {
-        1: {
-            title: "Dispute Detail (#TX8802)",
-            statement: "Buyer Justin: The seller Kevin Chen never showed up at the NCCU Library at 2:00 PM. I waited for 30 minutes and he didn't reply to my messages. Here is the photo of the empty meeting spot.",
-            img: "https://images.unsplash.com/photo-1541339907198-e08756ebafe1?q=80&w=1000"
-        },
-        2: {
-            title: "Dispute Detail (#TX8754)",
-            statement: "Buyer Alice: The 'Calculus 9E' textbook I received has significant water damage on the last 20 pages, but the seller Justin Liu listed it as 'Like New' and didn't mention the damage during chat.",
-            img: "https://images.unsplash.com/photo-1512820790803-83ca734da794?q=80&w=1000"
-        }
-    };
+    // 全域變數：儲存目前從後端獲取的 pending 檢舉資料
+    let currentReports = [];
 
-    //開啟證據彈窗
+    // 當頁面加載完成時，自動向後端 API 索取資料
+    document.addEventListener("DOMContentLoaded", fetchReports);
+
+    // 1. 從後端 API 撈取所有檢舉資料
+    async function fetchReports() {
+        try {
+            // 從 localStorage 取得管理員登入時的 JWT Token
+            const token = localStorage.getItem('token'); 
+
+            const response = await fetch('/admin/reports', {
+                method: 'GET',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                }
+            });
+
+            if (!response.ok) {
+                throw new Error('Failed to fetch dispute cases. Please ensure you are logged in as an administrator.');
+            }
+
+            // 解構後端傳回的資料物件
+            const { reports, resolvedDisputes, systemIntegrity } = await response.json();
+            
+            // 1. 過濾出 pending 案件供表格使用
+            currentReports = reports.filter(r => r.status === 'pending');
+            document.getElementById('pendingCount').innerText = currentReports.length;
+
+            // 🛠️ 2. 動態更新畫面上的數字卡片
+            // 請確保你的這兩個 HTML 標籤有對應的 id： id="resolvedCount" 與 id="integrityScore"
+            if(document.getElementById('resolvedCount')) {
+                document.getElementById('resolvedCount').innerText = resolvedDisputes;
+            }
+            if(document.getElementById('integrityScore')) {
+                document.getElementById('integrityScore').innerText = Number(systemIntegrity).toFixed(2) + "%";
+            }
+
+            // 渲染表格
+            renderTable(currentReports);
+
+        } catch (error) {
+            console.error('Backend connection failed:', error);
+            alert(error.message);
+        }
+    }
+
+    // 2. 將資料動態渲染到 HTML 表格 (完全不修改你原本的 CSS 結構與 class 命名)
+    function renderTable(reports) {
+        const tbody = document.getElementById('disputeTable');
+        tbody.innerHTML = ''; // 清空原本寫死的模擬資料
+
+        if (reports.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#999; padding: 30px;">No pending dispute cases at the moment.</td></tr>`;
+            return;
+        }
+
+        // 後端對應的扣分權重，用於顯示在前端 Impact 欄位
+        const penaltyMap = {
+            'Prohibited Items': 10, 'Counterfeits & Infringement': 15,
+            'Misleading Descriptions': 10, 'Keyword Spamming': 10,
+            'Directing Offline Transactions': 15, 'Malicious Non-payment/Non-pickup': 20,
+            'Duplicate Listings': 10, 'Inaccurate Pricing': 20,
+            'Verbal Abuse': 20, 'Spammin': 15, 'Retaliatory Ratings': 15,
+            'Phishing Links': 25, 'Suspicious Accounts': 15
+        };
+
+        reports.forEach(report => {
+            const points = penaltyMap[report.reason] || 0;
+            const tr = document.createElement('tr');
+            tr.id = `row-${report.report_id}`;
+            tr.innerHTML = `
+                <td><strong>#TX${report.report_id}</strong></td>
+                <td>User ID: ${report.reporter_id} <span class="role-badge buyer-tag">REPORTER</span></td>
+                <td>User ID: ${report.reported_user_id} <span class="role-badge seller-tag">ACCUSED</span></td>
+                <td><strong>${report.reason}</strong></td>
+                <td>
+                    <button class="btn-evidence" onclick="openEvidence(${report.report_id})">
+                        <i class="fas fa-search-plus"></i> View Detail
+                    </button>
+                </td>
+                <td><span style="color:#e74c3c; font-weight:700;">-${points} Credit</span></td>
+                <td>
+                    <div class="action-btns">
+                        <button class="btn-confirm" onclick="handleReview(${report.report_id}, 'approve')">Deduct</button>
+                        <button class="btn-dismiss" onclick="handleReview(${report.report_id}, 'cancel')">Dismiss</button>
+                    </div>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    // 3. 開啟詳細證據彈窗 (完全由前端陣列動態取出)
     function openEvidence(id) {
         const modal = document.getElementById('evidenceModal');
-        const data = mockEvidence[id];
+        const data = currentReports.find(r => r.report_id === id);
+       if (!data) return;
+
+        document.getElementById('modalTitle').innerText = `Dispute Detail (#TX${data.report_id})`;
         
-        document.getElementById('modalTitle').innerText = data.title;
-        document.getElementById('modalStatement').innerText = data.statement;
-        document.getElementById('modalImg').src = data.img;
+        // 渲染檢舉人填寫的細節說明 (對應資料庫欄位 comment)
+        document.getElementById('modalStatement').innerText = data.comment || `Dispute Reason:${data.reason}. No additional comments provided.`;
+        
+        // 圖片處理：此處預留給未來如果需要關聯 report_image 表撈圖時使用
+        const modalImg = document.getElementById('modalImg');
+        modalImg.style.display = 'none'; // 先隱藏模擬圖，可依需求自行綁定圖片網址
+
 
         modal.style.display = 'flex';
     }
@@ -265,19 +317,43 @@
         document.getElementById('evidenceModal').style.display = 'none';
     }
 
-    //處理檢舉：扣除信用分
-    function actionResolve(id, userName, pts) {
-        const confirmMsg = `Review Complete: Deduct ${pts} credit points from ${userName}? \nThis action will notify the user and close the dispute.`;
-        if (confirm(confirmMsg)) {
-            alert(`SUCCESS: ${userName}'s credit score has been updated.`);
-            updatePendingUI(id);
-        }
-    }
+    // 4. 發送審核動作（Approve 扣分成立 / Cancel 駁回）
+    async function handleReview(reportId, action) {
+        const targetCase = currentReports.find(r => r.report_id === reportId);
+        if (!targetCase) return;
 
-    //處理檢舉：駁回
-    function actionDismiss(id) {
-        if (confirm("Dismiss this report? No penalties will be applied to the accused user.")) {
-            updatePendingUI(id);
+        const confirmMsg = action === 'approve' 
+            ? `Are you sure you want to approve this dispute case?\nThis action will deduct credit points from the accused user (UID: ${targetCase.reported_user_id}) and send notifications to both parties.` 
+            : "Are you sure you want to dismiss this dispute case? (This will only notify the reporter that the case is invalid.)";
+            
+        if (!confirm(confirmMsg)) return;
+
+        try {
+            const token = localStorage.getItem('token');
+            const response = await fetch('/admin/reports/review', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    report_id: reportId,
+                    action: action
+                })
+            });
+
+            const result = await response.json();
+
+            if (response.ok) {
+                alert(`Review Completed:${result.message}`);
+                // 成功後動態從網頁上移除該列、並將計數減 1
+                fetchReports();
+            } else {
+                alert(`Review Failed:${result.message}`);
+            }
+        } catch (error) {
+            console.error('Failed to submit review request:', error);
+            alert('Unable to connect to the backend server.');
         }
     }
 
@@ -289,6 +365,12 @@
         let currentCount = parseInt(countLabel.innerText);
         if (currentCount > 0) {
             countLabel.innerText = currentCount - 1;
+        }
+
+        // 從全域暫存中移除
+        currentReports = currentReports.filter(r => r.report_id !== id);
+        if (currentReports.length === 0) {
+            renderTable([]);
         }
     }
 

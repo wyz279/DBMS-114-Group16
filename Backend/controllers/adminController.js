@@ -21,8 +21,8 @@ const adminController = {
             const [avgScoreResult] = await db.query(`
                 SELECT AVG(credit_score) AS avgScore FROM user
             `);
-            // 如果資料庫沒人，預設給 100 分，四捨五入取整數
-            const systemIntegrity = avgScoreResult[0].avgScore ? Math.round(avgScoreResult[0].avgScore) : 100;
+            // 改為保留原始數值，不做四捨五入取整
+            const systemIntegrity = avgScoreResult[0].avgScore ? Number(avgScoreResult[0].avgScore) : 100;
 
             // 包裝成一個物件包裹回傳給前端
             res.json({
@@ -49,7 +49,6 @@ const adminController = {
             // 1. 檢查有無該筆檢舉案
             const [report] = await connection.query('SELECT * FROM report WHERE report_id = ?', [report_id]);
             if (report.length === 0) {
-                connection.release();
                 return res.status(404).json({ message: "Report not found." });
             }
 
@@ -81,17 +80,17 @@ const adminController = {
                     content: `Your recent report has been reviewed and approved. Thank you for helping us maintain a safe environment for the campus second-hand marketplace.`,
                     source_type: 'report',
                     source_id: report_id
-                });
+                }, connection);
 
                 // D. 發送通知給被檢舉者
                 await notificationController.createNotification({
                     user_id: reported_user_id,
                     type: 'report_approved',
                     title: 'Notice of Violation Penalty',
-                    content: `Following a manual review by the administrator, it has been confirmed that you violated platform guidelines due to ${reason}.Credit points have been deducted from your account. ${penaltyPoints} 分。`,
+                    content: `Following a manual review by the administrator, it has been confirmed that you violated platform guidelines due to ${reason}.Credit points have been deducted from your account. (${penaltyPoints} points).`,
                     source_type: 'report',
                     source_id: report_id
-                });
+                }, connection);
                 
                 await connection.commit();
                 res.json({ message: `Report upheld. ${penaltyPoints} credit points have been deducted from the user, and both parties have been notified.` });
@@ -108,13 +107,14 @@ const adminController = {
                     content: `Following a manual review, your recent report has been dismissed (result: not upheld).`,
                     source_type: 'report',
                     source_id: report_id
-                });
+                }, connection);
 
                 await connection.commit();
                 res.json({ message: "Report not upheld; the reporter has been notified." });
             } else {
                 throw new Error("Invalid review action.");
             }
+            //await connection.commit(); // 成功就解鎖
 
         } catch (error) {
             await connection.rollback();
