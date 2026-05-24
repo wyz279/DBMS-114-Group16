@@ -5,14 +5,35 @@ import notificationController from "./notificationController.js"; // 引入通�
 const adminController = {
     getAllReports: async (req, res) => {
         try {
+            // A. 撈取所有原始檢舉案
             const [reports] = await db.query(`
                 SELECT * FROM report 
                 ORDER BY reported_time DESC
             `);
-            res.json(reports);
+
+            // B. 計算已處理案件數 (status 為 approve 或 cancel)
+            const [resolvedCountResult] = await db.query(`
+                SELECT COUNT(*) AS resolvedCount FROM report WHERE status IN ('approve', 'cancel')
+            `);
+            const resolvedDisputes = resolvedCountResult[0].resolvedCount;
+
+            // C. 計算全平台使用者的平均信用分數 (System Integrity)
+            const [avgScoreResult] = await db.query(`
+                SELECT AVG(credit_score) AS avgScore FROM user
+            `);
+            // 如果資料庫沒人，預設給 100 分，四捨五入取整數
+            const systemIntegrity = avgScoreResult[0].avgScore ? Math.round(avgScoreResult[0].avgScore) : 100;
+
+            // 包裝成一個物件包裹回傳給前端
+            res.json({
+                reports,
+                resolvedDisputes,
+                systemIntegrity
+            });
+
         } catch (error) {
-            console.error("獲取檢舉資料失敗:", error);
-            res.status(500).json({ message: "伺服器錯誤", error });
+            console.error("Failed to retrieve report data.", error);
+            res.status(500).json({ message: "Server error.", error });
         }
     },
 
@@ -29,7 +50,7 @@ const adminController = {
             const [report] = await connection.query('SELECT * FROM report WHERE report_id = ?', [report_id]);
             if (report.length === 0) {
                 connection.release();
-                return res.status(404).json({ message: "找不到該檢舉案" });
+                return res.status(404).json({ message: "Report not found." });
             }
 
             const { reporter_id, reported_user_id, reason } = report[0];
@@ -56,8 +77,8 @@ const adminController = {
                 await notificationController.createNotification({
                     user_id: reporter_id,
                     type: 'report_approved',
-                    title: '檢舉結果通知',
-                    content: `您先前提出的違規檢舉已審核通過。感謝您共同維護校園二手交易平台的環境。`,
+                    title: 'Notification of Report Result',
+                    content: `Your recent report has been reviewed and approved. Thank you for helping us maintain a safe environment for the campus second-hand marketplace.`,
                     source_type: 'report',
                     source_id: report_id
                 });
@@ -66,14 +87,14 @@ const adminController = {
                 await notificationController.createNotification({
                     user_id: reported_user_id,
                     type: 'report_approved',
-                    title: '違規處分通知',
-                    content: `經系統管理員人工審核，確認您因「${reason}」違反平台守則，已扣除信用評分 ${penaltyPoints} 分。`,
+                    title: 'Notice of Violation Penalty',
+                    content: `Following a manual review by the administrator, it has been confirmed that you violated platform guidelines due to ${reason}.Credit points have been deducted from your account. ${penaltyPoints} 分。`,
                     source_type: 'report',
                     source_id: report_id
                 });
                 
                 await connection.commit();
-                res.json({ message: `檢舉成立，已扣除該用戶 ${penaltyPoints} 分，並已通知雙方` });
+                res.json({ message: `Report upheld. ${penaltyPoints} credit points have been deducted from the user, and both parties have been notified.` });
 
             } else if (action === 'cancel') {
                 // A. 更新檢舉狀態為 'cancel'
@@ -83,22 +104,22 @@ const adminController = {
                 await notificationController.createNotification({
                     user_id: reporter_id,
                     type: 'report_canceled',
-                    title: '檢舉結果通知',
-                    content: `您先前提出的違規檢舉經人工審核，結果為不成立。`,
+                    title: 'Notification of Report Result',
+                    content: `Following a manual review, your recent report has been dismissed (result: not upheld).`,
                     source_type: 'report',
                     source_id: report_id
                 });
 
                 await connection.commit();
-                res.json({ message: "檢舉不成立，已通知檢舉者" });
+                res.json({ message: "Report not upheld; the reporter has been notified." });
             } else {
-                throw new Error("不合法的審核動作 (Action)");
+                throw new Error("Invalid review action.");
             }
 
         } catch (error) {
             await connection.rollback();
-            console.error("審核過程失敗，資料已回滾:", error);
-            res.status(500).json({ message: "審核失敗", error: error.message });
+            console.error("Review process failed. Data has been rolled back.:", error);
+            res.status(500).json({ message: "Review failed.", error: error.message });
         } finally {
             connection.release(); // 釋放連線回 Pool
         }
