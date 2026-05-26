@@ -123,6 +123,10 @@
         .evidence-content p { color: #555; line-height: 1.6; font-size: 15px; }
         .evidence-img-box { margin-top: 15px; border-radius: 8px; overflow: hidden; border: 1px solid #ddd; background: #f9f9f9; }
         .evidence-img-box img { width: 100%; display: block; }
+
+        /* 頁面分頁控制視權 */
+        .page-section { display: none; }
+        .page-section.active-page { display: block; }
     </style>
 </head>
 <body>
@@ -130,16 +134,23 @@
 <div class="admin-wrapper">
     <aside class="sidebar">
         <h2>CampuShare<br>Admin</h2>
-        <div class="nav-link"><i class="fas fa-chart-pie"></i> Dashboard Overview</div>
-        <div class="nav-link active"><i class="fas fa-gavel"></i> Transaction Disputes</div>
-        <div class="nav-link"><i class="fas fa-users"></i> User Directory</div>
-        <div class="nav-link"><i class="fas fa-shield-alt"></i> System Audit</div>
+        <div class="nav-link active" onclick="switchPage('disputes-page', this)">
+            <i class="fas fa-gavel"></i> Transaction Disputes
+        </div>
+        <div class="nav-link" onclick="switchPage('overview-page', this)">
+            <i class="fas fa-chart-pie"></i> Report Overview
+        </div>
         <div class="nav-link" style="margin-top: 60px; opacity: 0.6;" onclick="location.href='index.html'">
             <i class="fas fa-arrow-left"></i> Exit to Site
         </div>
     </aside>
 
     <main class="main-content">
+        <section id="disputes-page" class="page-section active-page">
+
+        <header class="dashboard-header">
+            <h1>Transaction Dispute Center</h1>
+            <p>Manually review reports submitted after transaction completion.</p>
         <header class="dashboard-header">
             <h1>Transaction Dispute Center</h1>
             <p>Manually review reports submitted after transaction completion.</p>
@@ -177,14 +188,41 @@
                 <tbody id="disputeTable">
                 </tbody>
             </table>
-        </div>
+</div>
+        </section>
+
+        <section id="overview-page" class="page-section">
+            <header class="dashboard-header">
+                <h1>Report Overview</h1>
+                <p>View historical records of all processed and non-pending dispute cases (Read-Only).</p>
+            </header>
+
+            <div class="data-card">
+                <h2>All Historical Records</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Trans. ID</th>
+                            <th>Reporter</th>
+                            <th>Accused User</th>
+                            <th>Reason</th>
+                            <th>Evidence</th>
+                            <th>Time Placed</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyTable">
+                    </tbody>
+                </table>
+            </div>
+        </section>
     </main>
 </div>
 
 <div id="evidenceModal" class="modal-overlay">
     <div class="modal-box">
         <div class="modal-header">
-            <h3 id="modalTitle">Dispute Detail (#TX8802)</h3>
+            <h3 id="modalTitle">Dispute Detail</h3>
             <button class="close-btn" onclick="closeModal()">&times;</button>
         </div>
         <div class="evidence-content">
@@ -197,17 +235,25 @@
     </div>
 </div>
 
-<script>
+<script>            
     // 全域變數：儲存目前從後端獲取的 pending 檢舉資料
     let currentReports = [];
 
     // 當頁面加載完成時，自動向後端 API 索取資料
     document.addEventListener("DOMContentLoaded", fetchReports);
 
+    // 頁面切換控制 (切換 active 樣式與顯示區塊)
+    function switchPage(pageId, element) {
+        document.querySelectorAll('.page-section').forEach(sec => sec.classList.remove('active-page'));
+        document.querySelectorAll('.sidebar .nav-link').forEach(link => link.classList.remove('active'));
+        
+        document.getElementById(pageId).classList.add('active-page');
+        element.classList.add('active');
+    }
+
     // 1. 從後端 API 撈取所有檢舉資料
     async function fetchReports() {
         try {
-            // 從 localStorage 取得管理員登入時的 JWT Token
             const token = localStorage.getItem('token'); 
 
             const response = await fetch('/admin/reports', {
@@ -222,15 +268,15 @@
                 throw new Error('Failed to fetch dispute cases. Please ensure you are logged in as an administrator.');
             }
 
-            // 解構後端傳回的資料物件
             const { reports, resolvedDisputes, systemIntegrity } = await response.json();
             
+            // 🛠️ 關鍵新增 1：把後端撈回來的完整原始陣列存到全域變數，供歷史總覽使用
+            window.allReportsRaw = reports || []; 
+
             // 1. 過濾出 pending 案件供表格使用
             currentReports = reports.filter(r => r.status === 'pending');
             document.getElementById('pendingCount').innerText = currentReports.length;
 
-            // 🛠️ 2. 動態更新畫面上的數字卡片
-            // 請確保你的這兩個 HTML 標籤有對應的 id： id="resolvedCount" 與 id="integrityScore"
             if(document.getElementById('resolvedCount')) {
                 document.getElementById('resolvedCount').innerText = resolvedDisputes;
             }
@@ -238,8 +284,11 @@
                 document.getElementById('integrityScore').innerText = Number(systemIntegrity).toFixed(2) + "%";
             }
 
-            // 渲染表格
+            // 渲染待處理表格
             renderTable(currentReports);
+
+            // 🛠️ 關鍵新增 2：在這裡補上這行，歷史總覽的表格才拿得到資料並動態渲染！
+            renderHistoryTable(window.allReportsRaw);
 
         } catch (error) {
             console.error('Backend connection failed:', error);
@@ -293,21 +342,67 @@
         });
     }
 
-    // 3. 開啟詳細證據彈窗 (完全由前端陣列動態取出)
-    function openEvidence(id) {
+    // 將資料動態渲染到「唯讀歷史總覽表格」（僅列出歷史狀態，不提供動作按鈕）
+    function renderHistoryTable(allReports) {
+        const tbody = document.getElementById('historyTable');
+        tbody.innerHTML = '';
+
+        // 歷史總覽：展示所有案件（包含已審核完畢的 approve 與 cancel，或者也可以包含 pending）
+        if (allReports.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#999; padding: 30px;">No records found in the system.</td></tr>`;
+            return;
+        }
+
+        allReports.forEach(report => {
+            // 將 ISO 時間格式漂亮切出
+            const dateStr = report.reported_time ? new Date(report.reported_time).toLocaleString() : 'N/A';
+            
+            // 根據不同狀態包裝對應的 CSS 樣式標籤
+            let statusBadge = '';
+            if (report.status === 'approve') {
+                statusBadge = `<span class="status-badge status-approve">Approved</span>`;
+            } else if (report.status === 'cancel') {
+                statusBadge = `<span class="status-badge status-cancel">Dismissed</span>`;
+            } else {
+                statusBadge = `<span class="status-badge" style="background:#f1f2f6; color:#7f8c8d;">Pending</span>`;
+            }
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><strong>#TX${report.report_id}</strong></td>
+                <td>User ID: ${report.reporter_id} <span class="role-badge buyer-tag">REPORTER</span></td>
+                <td>User ID: ${report.reported_user_id} <span class="role-badge seller-tag">ACCUSED</span></td>
+                <td><strong>${report.reason}</strong></td>
+                <td>
+                    <button class="btn-evidence" onclick="openEvidence(${report.report_id}, false)">
+                        <i class="fas fa-search-plus"></i> View Detail
+                    </button>
+                </td>
+                <td>${dateStr}</td>
+                <td>${statusBadge}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    // 3. 開啟詳細證據彈窗 (修正版：支援待審核頁面與歷史總覽頁面)
+    function openEvidence(id, isPending = true) {
         const modal = document.getElementById('evidenceModal');
-        const data = currentReports.find(r => r.report_id === id);
-       if (!data) return;
+        
+        // 🛠️ 如果是待審核點的就去 currentReports 找，如果是歷史總覽點的就去 window.allReportsRaw 找
+        const dataSource = isPending ? currentReports : (window.allReportsRaw || []);
+        const data = dataSource.find(r => r.report_id === id);
+        
+        if (!data) {
+            console.error("Cannot find report data for ID:", id);
+            return;
+        }
 
         document.getElementById('modalTitle').innerText = `Dispute Detail (#TX${data.report_id})`;
+        document.getElementById('modalStatement').innerText = data.comment || `Dispute Reason: ${data.reason}. No additional comments provided.`;
         
-        // 渲染檢舉人填寫的細節說明 (對應資料庫欄位 comment)
-        document.getElementById('modalStatement').innerText = data.comment || `Dispute Reason:${data.reason}. No additional comments provided.`;
-        
-        // 圖片處理：此處預留給未來如果需要關聯 report_image 表撈圖時使用
         const modalImg = document.getElementById('modalImg');
-        modalImg.style.display = 'none'; // 先隱藏模擬圖，可依需求自行綁定圖片網址
-
+        modalImg.style.display = 'none'; 
 
         modal.style.display = 'flex';
     }
