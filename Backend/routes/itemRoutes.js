@@ -22,8 +22,8 @@ router.get("/", passport.authenticate("jwt", { session: false }), itemController
 router.post("/", passport.authenticate("jwt", { session: false }), upload.array("images", 5), itemController.createItem);
 router.put("/:id", passport.authenticate("jwt", { session: false }), upload.array("images", 5), itemController.updateItem);
 router.delete("/:id", passport.authenticate("jwt", { session: false }), itemController.deleteItem);
-router.get("/categories", passport.authenticate("jwt", { session: false }), itemController.getCategories);
-router.get("/display", passport.authenticate("jwt", { session: false }), itemController.getDisplayItems);
+router.get("/categories", itemController.getCategories);
+router.get("/display", itemController.getDisplayItems);
 
 console.log("itemRoutes loaded");
 

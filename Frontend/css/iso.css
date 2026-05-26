@@ -85,10 +85,10 @@
 }
 
 .iso-post-card.rent {
-    border-left: 6px solid #eebbc3;
+    border-left: 6px solid #f78596;
 }
 .iso-post-card.rent .card-tag {
-    background-color: rgba(233, 60, 118, 0.09);
+    background-color: rgba(244, 116, 158, 0.126);
     color: #6d4c51;
 }
 

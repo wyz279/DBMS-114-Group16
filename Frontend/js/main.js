@@ -1,128 +1,122 @@
-/* ========================================
-   全站 JavaScript - 首頁動態陳列與搜尋整合版
-   ======================================== */
 import { ItemAPI } from './api.js';
+import { getItemLabel, buildProductCard } from './items-display.js';
+
+const CAMPUS_SURVIVAL_IDS = new Set([11, 22, 23, 24, 25, 26, 28]);
+const COZY_DORM_IDS = new Set([29, 30, 31, 32, 33, 35]);
 
 document.addEventListener('DOMContentLoaded', function() {
-    
-    // 1. 初始化檢查登入狀態並渲染 Header
     checkAuthAndRenderHeader();
 
-    // 2. 處理 Hero Section 的 「Share Now」 按鈕跳轉邏輯
     const heroShareBtn = document.getElementById('heroShareBtn') || document.querySelector('.btn-share');
     if (heroShareBtn) {
         const user = JSON.parse(localStorage.getItem('currentUser'));
         heroShareBtn.href = user ? 'sell.html' : 'auth.html';
     }
 
-    // 3. 核心功能：首頁首波商品載入
-    fetchAndRenderDisplayItems();
+    fetchAndRenderSections();
+    fetchAndRenderISOSidebar();
 
-    // 4. 核心功能：監聽關鍵字搜尋框 (按下 Enter 時觸發)
     const searchInput = document.getElementById('homeSearchInput');
     if (searchInput) {
         searchInput.addEventListener('keypress', function(e) {
             if (e.key === 'Enter') {
-                const keyword = this.value.trim();
-                console.log("正在搜尋關鍵字:", keyword);
-                // 帶入 search 參數重新呼叫 API
-                fetchAndRenderDisplayItems({ search: keyword });
-            }
-        });
-    }
-
-    // 5. 獲取所有需要的元素 (篩選標籤相關，供未來分類按鈕聯動)
-    const priceBtn = document.getElementById('priceSort');
-    const allChips = document.querySelectorAll('.chip');
-    const normalChips = document.querySelectorAll('.chip:not(.price-sort)');
-
-    if (priceBtn) {
-        priceBtn.addEventListener('click', function() {
-            const icon = this.querySelector('i');
-            let currentOrder = this.getAttribute('data-order');
-            allChips.forEach(c => c.classList.remove('active'));
-            this.classList.add('active');
-
-            if (currentOrder === 'none' || currentOrder === 'desc') {
-                this.setAttribute('data-order', 'asc');
-                if (icon) icon.className = 'fas fa-caret-down sort-icon';
-                fetchAndRenderDisplayItems({ sort: 'price_low' }); // 聯動後端排序
-            } else {
-                this.setAttribute('data-order', 'desc');
-                if (icon) icon.className = 'fas fa-caret-up sort-icon';
-                fetchAndRenderDisplayItems({ sort: 'price_high' }); // 聯動後端排序
+                fetchAndRenderSections({ search: this.value.trim() });
             }
         });
     }
 });
 
-/* ========================================
-   核心功能：向後端請求商品並渲染至網格
-   ======================================== */
-async function fetchAndRenderDisplayItems(params = {}) {
-    const grid = document.getElementById('homepageProductGrid');
+function renderGrid(gridId, items) {
+    const grid = document.getElementById(gridId);
     if (!grid) return;
+    if (items.length === 0) {
+        grid.innerHTML = '<p style="color:#888; grid-column:1/-1; padding:20px 0;">No items found.</p>';
+        return;
+    }
+    grid.innerHTML = items.map(item => buildProductCard(item)).join('');
+}
 
-    grid.innerHTML = '<p style="color:#888; grid-column:1/-1;">Loading items...</p>';
+async function fetchAndRenderSections(params = {}) {
+    ['newArrivalsGrid', 'campusSurvivalGrid', 'cozyDormGrid'].forEach(id => {
+        const g = document.getElementById(id);
+        if (g) g.innerHTML = '<p style="color:#888; grid-column:1/-1;">Loading items...</p>';
+    });
 
     try {
-        // 呼叫 api.js 裡封裝好的 getDisplayItems
         const response = await ItemAPI.getDisplayItems(params);
-        console.log("首頁商品 API 回傳結果:", response);
+        const items = response.data || [];
 
-        // 根據後端 itemController.js，資料放在 response.data 中
-        const items = response.data || []; 
-        grid.innerHTML = ''; // 清空載入中字樣
+        // New Arrivals: newest 9
+        renderGrid('newArrivalsGrid', items.slice(0, 9));
+
+        // Campus Survival: category_id in [11, 22~26, 28]
+        const campusItems = items
+            .filter(item => CAMPUS_SURVIVAL_IDS.has(Number(item.category_id)))
+            .slice(0, 9);
+        renderGrid('campusSurvivalGrid', campusItems);
+
+        // Cozy Dorm: category_id in [29~33, 35]
+        const dormItems = items
+            .filter(item => COZY_DORM_IDS.has(Number(item.category_id)))
+            .slice(0, 9);
+        renderGrid('cozyDormGrid', dormItems);
+
+    } catch (error) {
+        console.error("渲染首頁商品失敗:", error);
+        ['newArrivalsGrid', 'campusSurvivalGrid', 'cozyDormGrid'].forEach(id => {
+            const g = document.getElementById(id);
+            if (g) g.innerHTML = '<p style="color:#e74c3c; grid-column:1/-1;">Failed to load items. Please check if backend server is running.</p>';
+        });
+    }
+}
+
+async function fetchAndRenderISOSidebar() {
+    const sidebar = document.getElementById('isoSidebarList');
+    if (!sidebar) return;
+
+    try {
+        const [wantedRes, wantedRentRes] = await Promise.all([
+            ItemAPI.getDisplayItems({ item_type: 'wanted' }),
+            ItemAPI.getDisplayItems({ item_type: 'wanted_rent' })
+        ]);
+
+        const items = [
+            ...(wantedRes.data || []),
+            ...(wantedRentRes.data || [])
+        ]
+        .sort((a, b) => new Date(b.create_date) - new Date(a.create_date))
+        .slice(0, 5);
+
+        sidebar.innerHTML = '';
 
         if (items.length === 0) {
-            grid.innerHTML = '<p style="color:#888; grid-column:1/-1; padding: 20px 0;">No items found matching your criteria.</p>';
+            sidebar.innerHTML = '<p style="color:#888; font-size:13px;">No requests yet.</p>';
             return;
         }
 
         items.forEach(item => {
-            // 處理圖片路徑：後端傳回的是純檔名陣列，要加上後端主機的 uploads/ 路徑
-            const imageUrl = (item.images && item.images.length > 0)
-                ? `http://localhost:3000/uploads/${item.images[0]}`
-                : 'https://via.placeholder.com/300x300?text=CampuShare';
+            const { label } = getItemLabel(item);
+            const isRentRequest = item.item_type === 'wanted_rent';
+            const labelColor = isRentRequest ? '#f78596' : '#8367C7';
+            const cardClass = isRentRequest ? 'iso-card rent-request' : 'iso-card';
+            const budgetText = isRentRequest
+                ? `Budget: $${item.p1} - $${item.p2} / day`
+                : `Budget: $${item.p1} - $${item.p2}`;
 
-            // 處理價格顯示標籤 (p1 欄位對應各子資料表的主價格)
-            let priceText = `$${item.p1}`;
-            if (item.item_type === 'rent') {
-                priceText = `$${item.p1} / day`;
-            } else if (item.item_type === 'wanted_rent') {
-                priceText = `$${item.p1} - $${item.p2} / day`;
-            } else if (item.item_type === 'wanted') {
-                priceText = `$${item.p1} - $${item.p2}`;
-            }
-
-            // 動態產生你在 index.html 定義好的 A 標籤商品卡片結構
-            const cardHtml = `
-                <a href="item_detail.html?id=${item.item_id}&type=${item.item_type}" class="product-card" style="text-decoration:none; color:inherit;">
-                    <div class="product-image" style="background-image: url('${imageUrl}'); background-size: cover; background-position: center; position:relative; height:180px; border-radius:10px; background-color:#f5f5f7;">
-                        <span class="type-tag ${item.item_type.toLowerCase()}" style="position:absolute; top:10px; left:10px; background:var(--primary-purple); color:white; padding:3px 8px; border-radius:4px; font-size:10px; font-weight:900;">
-                            ${item.item_type.toUpperCase()}
-                        </span>
-                    </div>
-                    <div class="product-name" style="font-weight:700; margin-top:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                        ${item.title}
-                    </div>
-                    <div class="product-price" style="color:var(--primary-purple); font-weight:900; margin-top:4px;">
-                        ${priceText}
-                    </div>
+            sidebar.innerHTML += `
+                <a href="item_detail.html?id=${item.item_id}&type=${item.item_type}" class="${cardClass}" style="text-decoration:none; display:block;">
+                    <span style="font-size:11px; color:${labelColor}; font-weight:900;">${label}</span>
+                    <p style="font-weight:700; margin:5px 0; color:#000;">${item.title}</p>
+                    <p style="font-size:12px; color:#E91E63; font-weight:700;">${budgetText}</p>
                 </a>
             `;
-            grid.innerHTML += cardHtml;
         });
 
     } catch (error) {
-        console.error("渲染首頁商品失敗:", error);
-        grid.innerHTML = '<p style="color:#e74c3c; grid-column:1/-1;">Failed to load items. Please check if backend server is running.</p>';
+        console.error("渲染 ISO 側邊欄失敗:", error);
     }
 }
 
-/* ========================================
-   基礎功能：檢查登入與 Header 渲染
-   ======================================== */
 function checkAuthAndRenderHeader() {
     const authArea = document.getElementById('header-auth-area') || document.querySelector('.header-actions');
     if (!authArea) return;
@@ -150,14 +144,14 @@ function checkAuthAndRenderHeader() {
 window.logoutUser = function() {
     localStorage.removeItem('currentUser');
     window.location.reload();
-}
+};
 
 // 打開右下角聊天視窗
-function openMiniChat(name) {
+window.openMiniChat = function(name) {
     document.getElementById('chatTargetName').innerText = name;
     document.getElementById('miniChat').style.display = 'flex';
 }
 // 關閉右下角聊天視窗
-function closeMiniChat() {
+window.closeMiniChat = function() {
     document.getElementById('miniChat').style.display = 'none';
 }

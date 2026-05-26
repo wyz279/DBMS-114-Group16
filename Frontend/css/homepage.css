@@ -144,3 +144,6 @@
     box-shadow: var(--shadow-sm);
 }
 
+.iso-card.rent-request {
+    border-left-color: #f78596;
+}

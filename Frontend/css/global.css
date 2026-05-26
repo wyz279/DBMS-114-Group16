@@ -1,6 +1,4 @@
-/* ========================================
-   全局 CSS 變量和基礎樣式
-   ======================================== */
+/* 全局 CSS 變量和基礎樣式 */
 :root {
     --deep-purple: #6F42C1;
     --primary-purple: #8367C7;
@@ -16,9 +14,7 @@
     --shadow-lg: 0 8px 25px rgba(0,0,0,0.15);
 }
 
-/* ========================================
-   基礎重置
-   ======================================== */
+/* 基礎重置 */
 * {
     margin: 0;
     padding: 0;
@@ -37,9 +33,7 @@ body {
     min-width: 1200px;
 }
 
-/* ========================================
-   通用 Header 樣式
-   ======================================== */
+/* 通用 Header 樣式 */
 header {
     display: flex;
     align-items: center;
@@ -88,9 +82,7 @@ header {
     color: var(--text-muted);
 }
 
-/* ========================================
-   Header 動作區 (頭像、訊息、登入)
-   ======================================== */
+/* Header 動作區 (頭像、訊息、登入)*/
 .header-actions {
     display: flex;
     align-items: center;
@@ -113,7 +105,7 @@ header {
 .avatar-circle img {
     width: 100%;
     height: 100%;
-    object-fit: cover; /* 關鍵：保持比例並填滿 */
+    object-fit: cover; 
 }
 
 .avatar-circle:hover { transform: scale(1.1); }
@@ -158,9 +150,7 @@ header {
     padding: 10px 25px;
 }
 
-/* ========================================
-   全站通用導覽列 (橫向平分且變高)
-   ======================================== */
+/* 全站通用導覽列 */
 nav {
     display: flex;
     align-items: center;
@@ -193,9 +183,7 @@ nav a.active {
     color: var(--primary-purple);
 }
 
-/* ========================================
-   全站通用 Filter Bar (膠囊導覽列)
-   ======================================== */
+/* 全站通用 Filter Bar (膠囊導覽列) */
 .filter-bar {
     padding: 15px 5%;
     background-color: #fff;
@@ -232,6 +220,29 @@ nav a.active {
     background-color: #e5e5e5;
 }
 
+/* 子分類膠囊列 */
+.subcategory-bar {
+    padding: 8px 5%;
+    background-color: #fafafa;
+    border-bottom: 1px solid #f0f0f0;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    overflow-x: auto;
+    white-space: nowrap;
+}
+
+.subcategory-bar.visible {
+    display: flex;
+}
+
+.subcategory-bar::-webkit-scrollbar { display: none; }
+
+.chip.category-parent.expanded::after {
+    content: ' ▾';
+    font-size: 10px;
+}
+
 /* 激活狀態 (紫色背景 + 白色文字) */
 .chip.active {
     background-color: var(--primary-purple);
@@ -263,9 +274,7 @@ nav a.active {
     color: white !important;
 }
 
-/* ========================================
-   訊息下拉選單與聊天小方框
-   ======================================== */
+/* 訊息下拉選單與聊天小方框 */
 .msg-dropdown {
     display: none;
     position: absolute;
@@ -277,6 +286,7 @@ nav a.active {
     padding: 15px;
 }
 .msg-dropdown.active { display: block; }
+
 .notification-badge {
     position: absolute; top: -5px; right: -5px;
     background: #E91E63; color: white;
@@ -300,9 +310,7 @@ nav a.active {
 
 .chat-input input { flex: 1; border: none; background: #eee; padding: 8px; border-radius: 20px; outline: none; }
 
-/* ========================================
-   Footer 樣式
-   ======================================== */
+/* Footer 樣式 */
 footer {
     background-color: var(--primary-purple);
     color: var(--white);
@@ -310,9 +318,7 @@ footer {
     text-align: center;
 }
 
-/* ========================================
-   新增：通知下拉選單與商品標籤 (補充樣式)
-   ======================================== */
+/* 新增：通知下拉選單與商品標籤 (補充樣式) */
 .icon-btn-group { 
     display: flex; 
     gap: 15px; 
@@ -386,3 +392,19 @@ footer {
 .type-badge.sale { background: #4CAF50; }
 .type-badge.rent { background: #2196F3; }
 .type-badge.wanted { background: #FF9800; }
+/* 商品類型標籤 (Type Tags) */
+.type-tag {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 900;
+    color: white;
+}
+
+.type-tag.buy          { background: #8367C7; }
+.type-tag.giveaway     { background: #E91E63; }
+.type-tag.rent         { background: #FF9800; }
+.type-tag.buy-request  { background: #5B9BD5; }
+.type-tag.rent-request { background: #4CAF50; }
+

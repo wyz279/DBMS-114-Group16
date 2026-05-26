@@ -13,7 +13,7 @@
     <header>
         <a href="index.html" class="logo">CampuShare</a>
         <div class="search-container">
-            <input type="text" placeholder="Search for requests...">
+            <input type="text" id="searchInput" placeholder="Search for requests...">
             <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
@@ -43,73 +43,16 @@
         </div>
 
         <div class="filter-bar">
-            <button class="chip active">All</button>
-            <button class="chip"> Buy Request</button>
-            <button class="chip"> Sell Request</button>
-            
+            <button class="chip active" data-type="all">All</button>
+            <button class="chip" data-type="wanted">Buy Request</button>
+            <button class="chip" data-type="wanted_rent">Rent Request</button>
             <div class="filter-divider"></div>
-
-            <button class="chip">Clothing</button>
-            <button class="chip">Accessories</button>
-            <button class="chip">Cosmetics</button>
-            <button class="chip">Books</button>
-            <button class="chip">Electronics</button>
+            <div id="parentChips" style="display:contents;"></div>
         </div>
+        <div class="subcategory-bar" id="subcategoryBar"></div>
 
-        <section class="iso-grid">
-            <a href="item_detail.html" class="iso-post-card buy">
-                <div class="card-tag">Buy Request</div>
-                <h2 class="item-name">Calculus Textbook (Stewart 9th)</h2>
-                <div class="budget-info">
-                    <span class="label">Budget:</span>
-                    <span class="price-range">TWD 300 - 500</span>
-                </div>
-            </a>
-
-            <a href="item_detail.html" class="iso-post-card rent">
-                <div class="card-tag">Rent Request</div>
-                <h2 class="item-name">GoPro for Weekend Trip</h2>
-                <div class="budget-info">
-                    <span class="label">Budget:</span>
-                    <span class="price-range">TWD 200 - 400 / day</span>
-                </div>
-            </a>
-
-            <a href="item_detail.html" class="iso-post-card buy">
-                <div class="card-tag">Buy Request</div>
-                <h2 class="item-name">White Oversized Hoodie</h2>
-                <div class="budget-info">
-                    <span class="label">Budget:</span>
-                    <span class="price-range">TWD 100 - 250</span>
-                </div>
-            </a>
-
-            <a href="item_detail.html" class="iso-post-card rent">
-                <div class="card-tag">Rent Request</div>
-                <h2 class="item-name">GoPro for Weekend Trip</h2>
-                <div class="budget-info">
-                    <span class="label">Budget:</span>
-                    <span class="price-range">TWD 200 - 400 / day</span>
-                </div>
-            </a>
-
-            <a href="item_detail.html" class="iso-post-card buy">
-                <div class="card-tag">Buy Request</div>
-                <h2 class="item-name">Calculus Textbook (Stewart 9th)</h2>
-                <div class="budget-info">
-                    <span class="label">Budget:</span>
-                    <span class="price-range">TWD 300 - 500</span>
-                </div>
-            </a>
-
-            <a href="item_detail.html" class="iso-post-card rent">
-                <div class="card-tag">Rent Request</div>
-                <h2 class="item-name">GoPro for Weekend Trip</h2>
-                <div class="budget-info">
-                    <span class="label">Budget:</span>
-                    <span class="price-range">TWD 200 - 400 / day</span>
-                </div>
-            </a>
+        <section class="iso-grid" id="isoGrid">
+            <!-- Dynamically loaded by iso-page.js -->
         </section>
     </main>
 
@@ -121,6 +64,6 @@
         <p style="margin-top:10px; font-size:12px; opacity:0.6;">&copy; 2026 CampuShare. All rights reserved.</p>
     </footer>
 
-    <script src="js/main.js"></script>
+    <script type="module" src="js/iso-page.js"></script>
 </body>
 </html>
