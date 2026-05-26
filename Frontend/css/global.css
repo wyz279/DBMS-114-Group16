@@ -309,3 +309,80 @@ footer {
     padding: 40px;
     text-align: center;
 }
+
+/* ========================================
+   新增：通知下拉選單與商品標籤 (補充樣式)
+   ======================================== */
+.icon-btn-group { 
+    display: flex; 
+    gap: 15px; 
+}
+.icon-container { 
+    position: relative; 
+    cursor: pointer; 
+    color: var(--primary-purple); 
+    font-size: 22px; 
+    padding: 5px; 
+    transition: 0.2s;
+}
+.icon-container:hover { 
+    color: var(--deep-purple); 
+}
+
+/* 通知下拉選單 (預設隱藏，hover時顯示) */
+.dropdown-menu { 
+    display: none; 
+    position: absolute; 
+    right: 0; 
+    top: 40px; 
+    width: 300px; 
+    background: white; 
+    border-radius: 12px; 
+    box-shadow: 0 5px 20px rgba(0,0,0,0.15); 
+    border: 1px solid #eee; 
+    z-index: 1000; 
+    overflow: hidden; 
+}
+.icon-container:hover .dropdown-menu { 
+    display: block; 
+}
+.dropdown-header { 
+    padding: 12px 15px; 
+    background: #f8f9fa; 
+    border-bottom: 1px solid #eee; 
+    font-weight: 900; 
+    font-size: 14px; 
+    color: #333; 
+}
+.dropdown-item { 
+    padding: 12px 15px; 
+    border-bottom: 1px solid #f5f5f5; 
+    font-size: 13px; 
+    line-height: 1.4; 
+    transition: 0.2s; 
+}
+.dropdown-item:hover { 
+    background: #f0edfa; 
+    cursor: pointer; 
+}
+.dropdown-item strong { 
+    color: var(--primary-purple); 
+}
+
+/* 商品預覽卡片左上角的小 Badge */
+.type-badge { 
+    position: absolute; 
+    top: 15px; 
+    left: 15px; 
+    padding: 4px 10px; 
+    border-radius: 6px; 
+    font-size: 11px; 
+    font-weight: 900; 
+    color: white; 
+    text-transform: uppercase; 
+    box-shadow: 0 2px 5px rgba(0,0,0,0.2); 
+    z-index: 10;
+}
+.type-badge.sale { background: #4CAF50; }
+.type-badge.rent { background: #2196F3; }
+.type-badge.wanted { background: #FF9800; }

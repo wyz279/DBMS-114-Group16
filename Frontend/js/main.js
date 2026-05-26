@@ -151,3 +151,13 @@ window.logoutUser = function() {
     localStorage.removeItem('currentUser');
     window.location.reload();
 }
+
+// 打開右下角聊天視窗
+function openMiniChat(name) {
+    document.getElementById('chatTargetName').innerText = name;
+    document.getElementById('miniChat').style.display = 'flex';
+}
+// 關閉右下角聊天視窗
+function closeMiniChat() {
+    document.getElementById('miniChat').style.display = 'none';
+}

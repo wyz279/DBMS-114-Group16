@@ -271,226 +271,179 @@
 
 <script type="module" src="js/main.js"></script>
 <script type="module">
-        import { ItemAPI } from './js/api.js';
-    let chatData = [];
-    let currentChatId = null;
+    // 統一使用 127.0.0.1 (任務6 串接設定)
+    const BASE_USER_URL = 'http://127.0.0.1:3000/api/user';
+    // 從 localStorage 抓取目前登入者的資訊
+    const currentUser = JSON.parse(localStorage.getItem('currentUser')) || {};
+    // 確保能抓到 ID (依據你們登入 API 回傳的欄位名稱，可能是 id 或是 user_id)
+    const currentUserId = currentUser.id || currentUser.user_id || 1;
 
     document.addEventListener('DOMContentLoaded', async () => {
-        const user = JSON.parse(localStorage.getItem('currentUser'));
-        if (!user) { window.location.href = 'auth.html'; return; }
-
-        await loadProfileData();
-        await loadHistoryAndRating();
-        await loadMyListings(user.id || user.user_id);
-        await initChatHub();
-
-        if (window.location.hash === '#chat') switchTab(null, 'chat');
+        await loadUserProfile();
+        await loadMyListings();
+        await loadHistoryAndRatings();
+        
+        // 處理 Tab 切換
+        if (window.location.hash) {
+            const tabName = window.location.hash.substring(1);
+            if(document.getElementById(tabName)) switchTab(null, tabName);
+        }
     });
 
-    async function loadProfileData() {
+    // --- API: 1. 取得並渲染個人資料 ---
+    async function loadUserProfile() {
         try {
-            const res = await fetch('users.json');
-            const data = await res.json();
-            const dbUser = data.users[0];
-            const localUser = JSON.parse(localStorage.getItem('currentUser')) || {};
-
-            const avatar = localUser.avatar || dbUser.avatar;
-            const nickname = localUser.nickname || dbUser.nickname;
-
-            document.getElementById('sideAvatar').src = avatar;
-            document.getElementById('sideNickname').innerText = nickname;
-            document.getElementById('sideBio').innerText = localUser.bio || dbUser.bio;
-            document.getElementById('sideCredit').innerText = dbUser.credit_score;
-
-            document.getElementById('editAvatarPreview').src = avatar;
-            document.getElementById('setNickname').value = nickname;
-            document.getElementById('setRealName').value = dbUser.real_name || "Cindy Wang";
-            document.getElementById('setStudentID').value = dbUser.student_id || "112000123";
-            document.getElementById('setBio').value = localUser.bio || dbUser.bio;
-        } catch (e) { console.error(e); }
-    }
-
-    async function loadHistoryAndRating() {
-        const mockHistory = [
-            { item: "Calculus Textbook", role: "Seller", rating: 5 },
-            { item: "Vintage Sweater", role: "Buyer", rating: 4 },
-            { item: "Laptop Stand", role: "Seller", rating: 5 }
-        ];
-        let total = 0;
-        const list = document.getElementById('historyList');
-        list.innerHTML = '';
-        mockHistory.forEach(h => {
-            total += h.rating;
-            list.innerHTML += `
-                <div style="border:1px solid #eee; padding:20px; border-radius:15px; margin-bottom:15px; display:flex; justify-content:space-between; align-items:center;">
-                    <div><strong style="color:var(--deep-purple)">${h.item}</strong> <span style="font-size:12px; color:#999;">(${h.role})</span></div>
-                    <div style="color:#ff9800; font-weight:900;">⭐ ${h.rating.toFixed(1)}</div>
-                </div>`;
-        });
-        document.getElementById('sideRating').innerText = `⭐ ${(total / mockHistory.length).toFixed(1)}`;
-    }
-
-    async function initChatHub() {
-        try {
-            const user = JSON.parse(localStorage.getItem("currentUser"));
-            const token = localStorage.getItem("jwtToken");
-            const res = await fetch(`http://localhost:3000/chatroom/list/${user.user_id}`, {
-              headers: { Authorization: `jwt ${token}` }
+            const token = localStorage.getItem("jwtToken"); // 拿取通行證
+            const res = await fetch(`${BASE_USER_URL}/${currentUserId}`, {
+                headers: { 'Authorization': `jwt ${token}` }
             });
-            chatData = await res.json();
-            renderChatList();
-          } catch (e) { console.error("載入聊天室失敗:", e); }
+            const userData = await res.json();
+            
+            // 渲染左側 Sidebar
+            document.getElementById('sideAvatar').src = userData.avatar_url || 'https://via.placeholder.com/140';
+            document.getElementById('headerAvatar').src = userData.avatar_url || 'https://via.placeholder.com/40';
+            document.getElementById('sideNickname').innerText = userData.username || 'User';
+            document.getElementById('sideBio').innerText = userData.bio || 'This user has no bio yet.';
+            document.getElementById('sideRating').innerText = `⭐ ${userData.credit_score || '0.0'}`;
+            
+            // 填入 Settings 表單
+            document.getElementById('setNickname').value = userData.username || '';
+            document.getElementById('setBio').value = userData.bio || '';
+            document.getElementById('editAvatarPreview').src = userData.avatar_url || 'https://via.placeholder.com/80';
+        } catch (error) {
+            console.error('取得個人資料失敗:', error);
         }
-
-    function renderChatList() {
-        const list = document.getElementById('chatList');
-        list.innerHTML = '';
-        chatData.forEach(chat => {
-            const div = document.createElement('div');
-            div.className = `chat-user ${currentChatId === chat.id ? 'active' : ''}`;
-            div.onclick = () => openChat(chat.id);
-            div.innerHTML = `
-                <img src="${chat.user.avatar}" style="width:45px; height:45px; border-radius:50%; margin-right:12px; object-fit:cover;">
-                <div>
-                    <div style="font-weight:900; font-size:14px;">${chat.user.name}</div>
-                    <div style="font-size:12px; color:#888;">${chat.item}</div>
-                </div>`;
-            list.appendChild(div);
-        });
     }
 
-    function openChat(chatId) {
-            currentChatId = chatId;
-              renderChatList();
-            
-              const token = localStorage.getItem("jwtToken");
-              const res = await fetch(`http://localhost:3000/chatroom/${chatId}/messages`, {
-                headers: { Authorization: `jwt ${token}` }
-              });
-              const messages = await res.json();
-            
-              const body = document.getElementById("hubChatBody");
-              body.innerHTML = '';
-              messages.forEach(msg => {
-                const wrap = document.createElement('div');
-                wrap.className = `msg-wrapper ${msg.sender_id === JSON.parse(localStorage.getItem("currentUser")).user_id ? 'me' : 'other'}`;
-                wrap.innerHTML = `<div class="msg-bubble">${msg.content}</div>`;
-                body.appendChild(wrap);
-              });
-              body.scrollTop = body.scrollHeight;
+    // --- API: 2. 取得並渲染我的商品 (包含任務2的 Badge) ---
+    async function loadMyListings() {
+        const grid = document.getElementById('myListingsGrid');
+        grid.innerHTML = '<p>Loading items...</p>';
+
+        try {
+            const token = localStorage.getItem("jwtToken");
+            const res = await fetch(`${BASE_USER_URL}/${currentUserId}/items`, {
+                headers: { 'Authorization': `jwt ${token}` }
+            });
+            const items = await res.json();
+            grid.innerHTML = '';
+
+            if (!items || items.length === 0) {
+                grid.innerHTML = '<p style="grid-column: 1/-1; color: #888;">You have no active listings yet.</p>';
+                return;
             }
 
-    window.sendChatMessage = function(){
-        const input = document.getElementById('chatInput');
-        if (!input.value.trim() || !currentChatId) return;
-        const chat = chatData.find(c => c.id === currentChatId);
-        chat.messages.push({ sender: 'me', text: input.value });
-        input.value = '';
-        openChat(currentChatId);
-    }
+            items.forEach(item => {
+                const imgUrl = (item.images && item.images.length > 0) ? `http://127.0.0.1:3000/uploads/${item.images[0].replace('items/', '')}` : 'https://via.placeholder.com/300x300?text=No+Image';
+                
+                // 任務2: Badge 樣式判斷
+                let badgeClass = '';
+                let badgeText = item.transaction_type; // sale, rent, etc.
+                if(item.transaction_type === 'sale') badgeClass = 'sale';
+                else if(item.transaction_type === 'rent') badgeClass = 'rent';
+                else badgeClass = 'wanted';
 
-    // 處理聊天室上傳圖片
-    window.uploadChatPhoto = function(input){
-        if (input.files && input.files[0] && currentChatId) {
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                const chat = chatData.find(c => c.id === currentChatId);
-                chat.messages.push({ sender: 'me', text: `<img src="${e.target.result}">` });
-                openChat(currentChatId);
-            };
-            reader.readAsDataURL(input.files[0]);
+                const cardHtml = `
+                    <div style="border:1px solid #eee; padding:15px; border-radius:15px; background:#fff; position: relative;">
+                        <span class="type-badge ${badgeClass}">${badgeText}</span>
+                        <div style="height:150px; background:#f5f5f7; border-radius:10px; margin-bottom:12px; overflow: hidden;">
+                            <img src="${imgUrl}" style="width: 100%; height: 100%; object-fit: cover;">
+                        </div>
+                        <strong style="display:block; margin-bottom:5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${item.title || item.item_name}</strong>
+                        <span style="color:var(--primary-purple); font-weight:900;">$${item.price || 0}</span>
+                    </div>
+                `;
+                grid.innerHTML += cardHtml;
+            });
+        } catch (error) {
+            grid.innerHTML = '<p style="color: red;">Failed to load listings.</p>';
         }
     }
 
-    window.saveSettings = function(){
-        const nickname = document.getElementById('setNickname').value;
+    // --- API: 3. 取得並渲染評價與歷史 (任務3: 美化排版) ---
+    async function loadHistoryAndRatings() {
+
+        const list = document.getElementById('historyList');
+        list.innerHTML = '<p>Loading history...</p>';
+
+        try {
+            const token = localStorage.getItem("jwtToken"); // 拿取通行證
+            
+            // 只呼叫這一次，且帶上 headers
+            const res = await fetch(`${BASE_USER_URL}/${currentUserId}/ratings`, {
+                headers: { 'Authorization': `jwt ${token}` }
+            });
+            
+            const ratings = await res.json();
+            list.innerHTML = '';
+
+            if (!ratings || ratings.length === 0) {
+                list.innerHTML = '<p style="color: #888;">No transaction history yet.</p>';
+                return;
+            }
+
+            ratings.forEach(r => {
+                // 任務3: 整齊美觀的評價卡片排版
+                const stars = '⭐'.repeat(r.score) + '☆'.repeat(5 - r.score);
+                const historyHtml = `
+                    <div style="background: #fff; border: 1px solid #eee; border-radius: 12px; padding: 20px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.03);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f5f5f5; padding-bottom: 10px; margin-bottom: 10px;">
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <div style="width: 35px; height: 35px; background: #8367C7; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold;">
+                                    ${r.rater_name ? r.rater_name.charAt(0).toUpperCase() : 'U'}
+                                </div>
+                                <div>
+                                    <div style="font-weight: 900; color: #333; font-size: 14px;">${r.rater_name || 'Anonymous User'}</div>
+                                    <div style="font-size: 12px; color: #888;">Transaction #${r.transaction_id}</div>
+                                </div>
+                            </div>
+                            <div style="color: #FF9800; font-size: 16px; letter-spacing: 2px;">${stars}</div>
+                        </div>
+                        <div style="color: #555; font-size: 14px; line-height: 1.5; padding: 5px 0;">
+                            "${r.comment || 'No comment provided.'}"
+                        </div>
+                    </div>
+                `;
+                list.appendChild(historyHtml);
+            });
+        } catch (error) {
+            list.innerHTML = '<p style="color: red;">Failed to load history.</p>';
+        }
+    }
+
+    // --- API: 更新個人資料 (PUT) ---
+    window.saveSettings = async function() {
+        const username = document.getElementById('setNickname').value;
         const bio = document.getElementById('setBio').value;
-        const avatar = document.getElementById('editAvatarPreview').src;
-        let user = JSON.parse(localStorage.getItem('currentUser')) || {};
-        user.nickname = nickname;
-        user.bio = bio;
-        user.avatar = avatar;
-        localStorage.setItem('currentUser', JSON.stringify(user));
-        alert("Profile Updated!");
-        location.reload(); 
+        // 實務上頭像可能是檔案上傳，這邊依照原本的寫法傳 base64 或 URL
+        const avatar_url = document.getElementById('editAvatarPreview').src; 
+
+        try {
+            const res = await fetch(`${BASE_USER_URL}/${currentUserId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, bio, avatar_url })
+            });
+
+            if(res.ok) {
+                alert("Profile Updated Successfully!");
+                location.reload();
+            } else {
+                alert("Failed to update profile.");
+            }
+        } catch (error) {
+            console.error("更新失敗:", error);
+        }
     }
 
-    // 頭像即時預覽
-    document.getElementById('avatarUpload').addEventListener('change', function(e) {
-        const file = e.target.files[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onload = (event) => {
-                document.getElementById('editAvatarPreview').src = event.target.result;
-            };
-            reader.readAsDataURL(file);
-        }
-    });
-
+    // Tab 切換邏輯 (保留你原本的功能)
     window.switchTab = function(evt, tabName){
         document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
         document.querySelectorAll(".tab-btn").forEach(t => t.classList.remove("active"));
         document.getElementById(tabName).classList.add("active");
         if (evt) evt.currentTarget.classList.add("active");
+        else document.querySelector(`.tab-btn[onclick*="${tabName}"]`).classList.add("active");
     }
-
-    window.loadMyListings = async function(userId) {
-        const grid = document.getElementById('myListingsGrid');
-        grid.innerHTML = '<p>Loading...</p>'; // 顯示載入中狀態
-
-        try {
-            // 3. 呼叫 API 獲取資料
-            const items = await ItemAPI.getUserItems(userId);
-            grid.innerHTML = ''; // 清空 Loading 文字
-
-            if (items.length === 0) {
-                grid.innerHTML = '<p style="grid-column: 1/-1; color: #888;">You have no active listings yet.</p>';
-                return;
-            }
-
-            // 4. 迴圈渲染每一個商品卡片
-            items.forEach(item => {
-                // 處理圖片：如果有陣列就抓第一張，沒有就給預設圖
-                // 注意：後端回傳的圖片路徑前綴已經是 'items/'，所以我們要加上後端的網址
-                const imageUrl = (item.images && item.images.length > 0) 
-                    ? `http://localhost:3000/uploads/${item.images[0].replace('items/', '')}` 
-                    : 'https://via.placeholder.com/300x300?text=No+Image';
-
-                // 處理價格顯示：根據 item_type 判斷要顯示 p1, p2 還是免費
-                let priceText = '';
-                if (item.item_type === 'sale' || item.item_type === 'wanted') {
-                    priceText = `$ ${item.p1}`;
-                } else if (item.item_type === 'rent') {
-                    priceText = `$ ${item.p1} <span style="font-size:12px; font-weight:normal; color:#888;">/day</span>`;
-                } else {
-                    priceText = 'Price Negotiable';
-                }
-
-                // 建立卡片 HTML
-                const cardHtml = `
-                    <div style="border:1px solid #eee; padding:15px; border-radius:15px; background:#fff; position: relative;">
-                        <div style="height:150px; background:#f5f5f7; border-radius:10px; margin-bottom:12px; overflow: hidden;">
-                            <img src="${imageUrl}" style="width: 100%; height: 100%; object-fit: cover;" alt="${item.title}">
-                        </div>
-                        
-                        <span style="position: absolute; top: 25px; left: 25px; background: var(--primary-purple); color: white; padding: 3px 8px; border-radius: 4px; font-size: 10px; font-weight: 900; text-transform: uppercase;">
-                            ${item.item_type.replace('_', ' ')}
-                        </span>
-
-                        <strong style="display:block; margin-bottom:5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                            ${item.title}
-                        </strong>
-                        <span style="color:var(--primary-purple); font-weight:900;">${priceText}</span>
-                    </div>
-                `;
-                
-                grid.innerHTML += cardHtml;
-            });
-
-        } catch (error) {
-            grid.innerHTML = '<p style="color: red;">Failed to load listings.</p>';
-        }
-    };
 </script>
 
 </body>
