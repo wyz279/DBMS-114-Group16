@@ -19,6 +19,8 @@ export const ItemAPI = {
     // 取得完整分類清單
     getCategories: () => apiCall('/items/categories'),
 
+    getItemDetail: (id, type) => apiCall(`/items/detail?id=${id}&type=${type}`),
+
     // 首頁商品陳列與搜尋 (支援篩選)
     getDisplayItems: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();

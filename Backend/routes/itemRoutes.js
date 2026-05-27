@@ -18,6 +18,7 @@ const storage = multer.diskStorage({
 const upload = multer({ storage: storage, limits: { fileSize: 5 * 1024 * 1024 } });
 
 // 定義路由與 Controller 的對應
+router.get("/detail", itemController.getItemDetail);
 router.get("/", passport.authenticate("jwt", { session: false }), itemController.getItems);
 router.post("/", passport.authenticate("jwt", { session: false }), upload.array("images", 5), itemController.createItem);
 router.put("/:id", passport.authenticate("jwt", { session: false }), upload.array("images", 5), itemController.updateItem);

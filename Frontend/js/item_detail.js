@@ -1,117 +1,282 @@
-document.addEventListener('DOMContentLoaded', function() {
-    // 1. 模擬從 API 取得的商品數據
-    const mockItem = {
-        subtype: 'BUY',      // BUY, GIVEAWAY, RENT
-        status: 'AVAILABLE', // AVAILABLE, RESERVED, SOLD
-        price: 450,
-        title: 'Calculus Textbook 9E'
-    };
+import { ItemAPI } from './api.js';
 
-    renderItemData(mockItem);
+const BASE_BACKEND = 'http://localhost:3000';
+const params       = new URLSearchParams(window.location.search);
+const ITEM_ID      = params.get('id');
+const ITEM_TYPE    = params.get('type');
 
-    // 2. 綁定 Reserve 按鈕點擊事件 (顯示成功彈窗)
-    const reserveBtn = document.getElementById('mainActionBtn');
-    const modal = document.getElementById('reserveModal');
+let itemImages     = [];
+let currentImgIdx  = 0;
+let currentItem    = null;
 
-    if (reserveBtn) {
-        reserveBtn.addEventListener('click', function() {
-            // 如果按鈕非禁用狀態，則顯示彈窗
-            if (!this.disabled) {
-                console.log("Reservation request sent to chatroom...");
-                modal.style.display = 'flex';
-            }
-        });
+const STATUS_COLORS = {
+    AVAILABLE: 'var(--primary-purple)',
+    RESERVED:  '#F2994A',
+    RENTING:   '#2F80ED',
+    COMPLETED: '#828282'
+};
+
+document.addEventListener('DOMContentLoaded', async () => {
+    renderHeader();
+
+    if (!ITEM_ID || !ITEM_TYPE) { showError("Invalid item URL."); return; }
+
+    try {
+        const res = await ItemAPI.getItemDetail(ITEM_ID, ITEM_TYPE);
+        if (!res.success) throw new Error(res.error || "Item not found");
+        currentItem = res.data;
+        renderAll(currentItem);
+    } catch (err) {
+        showError("Failed to load item. Please check if the backend is running.");
+        console.error(err);
     }
 });
 
-/**
- * 根據商品數據渲染頁面內容與按鈕狀態
- */
-function renderItemData(data) {
-    const subtypeEl = document.getElementById('itemSubtype');
-    const statusEl = document.getElementById('itemStatus');
-    const actionBtn = document.getElementById('mainActionBtn');
-    const priceDisplay = document.getElementById('itemPriceDisplay');
-    const priceValue = document.getElementById('priceValue');
-
-    subtypeEl.innerText = data.subtype;
-    statusEl.innerText = data.status;
-
-    // 處理價格格式
-    if (data.subtype === 'GIVEAWAY') {
-        priceDisplay.innerText = 'FREE';
-        priceDisplay.classList.add('free');
-    } else if (data.subtype === 'RENT') {
-        priceDisplay.innerHTML = `$${data.price} <span style="font-size: 16px; color: #666; font-weight: 400;">/ day</span>`;
-        priceDisplay.classList.remove('free');
+function renderHeader() {
+    const area = document.getElementById('headerActions');
+    if (!area) return;
+    const user = JSON.parse(localStorage.getItem('currentUser'));
+    if (user) {
+        area.innerHTML = `
+            <div style="display:flex;align-items:center;gap:15px;">
+                <a href="profile.html" style="text-decoration:none;">
+                    <img src="${user.avatar_url || 'https://via.placeholder.com/35'}"
+                         style="width:35px;height:35px;border-radius:50%;border:2px solid var(--primary-purple);object-fit:cover;">
+                </a>
+                <a href="sell.html" class="btn-sell">Sell & Share</a>
+            </div>`;
     } else {
-        priceValue.innerText = data.price;
-        priceDisplay.classList.remove('free');
-    }
-
-    // 根據狀態渲染按鈕樣式
-    if (data.status === 'AVAILABLE') {
-        statusEl.style.color = 'var(--primary-purple)';
-        actionBtn.innerText = 'Reserve';
-        actionBtn.disabled = false;
-    } else if (data.status === 'RESERVED') {
-        statusEl.style.color = '#F2994A'; // 橘色
-        actionBtn.innerText = 'Currently Reserved';
-        actionBtn.style.backgroundColor = '#CCC';
-        actionBtn.disabled = true;
-    } else if (data.status === 'SOLD') {
-        statusEl.style.color = '#828282'; // 灰色
-        actionBtn.innerText = 'Item Sold';
-        actionBtn.style.backgroundColor = '#828282';
-        actionBtn.disabled = true;
+        area.innerHTML = `<a href="auth.html" class="btn-sell">Login / Register</a>`;
     }
 }
 
-/**
- * 關閉預約成功彈窗
- */
-function closeReserveModal() {
-    const modal = document.getElementById('reserveModal');
-    if (modal) modal.style.display = 'none';
+function renderAll(item) {
+    renderCarousel(item.images || []);
+    renderTagAndStatus(item);
+    renderTitleAndDate(item);
+    renderPrice(item);
+    renderDescription(item);
+    renderSeller(item);
+    renderActionButton(item);
 }
 
-// 點擊彈窗遮罩層也可關閉
-window.onclick = function(event) {
-    const modal = document.getElementById('reserveModal');
-    if (event.target == modal) {
-        closeReserveModal();
+// 圖片輪播
+function renderCarousel(images) {
+    itemImages     = images;
+    currentImgIdx  = 0;
+    const imgEl    = document.getElementById('itemImg');
+    const dotsEl   = document.querySelector('.carousel-dots');
+    const leftBtn  = document.querySelector('.arrow-btn.left');
+    const rightBtn = document.querySelector('.arrow-btn.right');
+
+    if (images.length === 0) {
+        const isISO = ITEM_TYPE === 'wanted' || ITEM_TYPE === 'wanted_rent';
+        const container = document.querySelector('.main-img-container');
+
+        container.innerHTML = isISO
+            ? `<div style="width:100%;height:100%;display:flex;flex-direction:column;
+                align-items:center;justify-content:center;
+                background:linear-gradient(135deg,#f0edfa 0%,#e4d9f5 100%);
+                border-radius:4px;gap:16px;">
+                <i class="fas fa-search" style="font-size:72px;color:#c4b5f4;"></i>
+                <span style="color:#9a82d4;font-weight:700;font-size:18px;letter-spacing:2px;">
+                    ISO REQUEST
+                </span>
+            </div>`
+            : `<div style="width:100%;height:100%;display:flex;flex-direction:column;
+                align-items:center;justify-content:center;
+                background:#f5f5f7;border-radius:4px;gap:12px;">
+                <i class="fas fa-image" style="font-size:64px;color:#ddd;"></i>
+                <span style="color:#bbb;font-size:14px;">No Image Available</span>
+            </div>`;
+
+        dotsEl.innerHTML = '';
+        leftBtn.style.display = rightBtn.style.display = 'none';
+        return;
+    }
+
+    imgEl.src = `${BASE_BACKEND}/uploads/${images[0]}`;
+
+    dotsEl.innerHTML = images.map((_, i) =>
+        `<span class="dot ${i === 0 ? 'active' : ''}" style="cursor:pointer" onclick="goToImg(${i})"></span>`
+    ).join('');
+
+    const showArrows = images.length > 1;
+    leftBtn.style.display  = showArrows ? '' : 'none';
+    rightBtn.style.display = showArrows ? '' : 'none';
+}
+
+window.goToImg = function(idx) {
+    currentImgIdx = idx;
+    document.getElementById('itemImg').src = `${BASE_BACKEND}/uploads/${itemImages[idx]}`;
+    document.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === idx));
+};
+window.nextImg = () => goToImg((currentImgIdx + 1) % itemImages.length);
+window.prevImg = () => goToImg((currentImgIdx - 1 + itemImages.length) % itemImages.length);
+
+function renderTagAndStatus(item) {
+    const labelMap = {
+        sale:        Number(item.p1) === 0 ? 'GIVEAWAY' : 'BUY',
+        rent:        'RENT',
+        wanted:      'BUY REQUEST',
+        wanted_rent: 'RENT REQUEST'
+    };
+    document.getElementById('itemSubtype').innerText = labelMap[item.item_type] || item.item_type.toUpperCase();
+
+    const rawStatus    = item.status || 'Open';
+    const statusDisplay = rawStatus === 'Open' ? 'AVAILABLE' : rawStatus.toUpperCase();
+    const statusEl     = document.getElementById('itemStatus');
+    statusEl.innerText = statusDisplay;
+    statusEl.style.color = STATUS_COLORS[statusDisplay] || '#333';
+}
+
+function renderTitleAndDate(item) {
+    document.querySelector('.item-title').innerText = item.title || 'Untitled';
+    const date = new Date(item.create_date);
+    document.querySelector('.post-on').innerText =
+        `Post on: ${date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}`;
+}
+
+function renderPrice(item) {
+    const el = document.getElementById('itemPriceDisplay');
+    switch (item.item_type) {
+        case 'sale':
+            el.innerHTML = Number(item.p1) === 0
+                ? '<span style="color:var(--primary-purple)">FREE</span>'
+                : `$<span id="priceValue">${item.p1}</span>`;
+            break;
+        case 'rent':
+            el.innerHTML = `$${item.p1} <span style="font-size:16px;color:#666;font-weight:400;">/ day</span>
+                            <br><span style="font-size:16px;color:#888;font-weight:400;">Deposit: $${item.p2}</span>`;
+            break;
+        case 'wanted':
+            el.innerHTML = `Budget: $${item.p1} <span style="font-weight:400">—</span> $${item.p2}`;
+            break;
+        case 'wanted_rent':
+            el.innerHTML = `Budget: $${item.p1} — $${item.p2} <span style="font-size:16px;color:#666;font-weight:400;">/ day</span>`;
+            break;
     }
 }
 
-// 模擬圖片切換函式
-function nextImg() { console.log("Next Image triggered"); }
-function prevImg() { console.log("Previous Image triggered"); }
+function renderDescription(item) {
+    document.querySelector('.description-block p').innerText =
+        item.description || 'No description provided.';
+}
 
-document.addEventListener('DOMContentLoaded', function() {
-    const reserveBtn = document.getElementById('mainActionBtn');
+function renderSeller(item) {
+    const isISO = item.item_type === 'wanted' || item.item_type === 'wanted_rent';
+
+    document.querySelector('.seller-name').innerText    = item.seller_name || 'Unknown';
+    document.querySelector('.seller-avatar-s img').src  = item.seller_avatar || 'https://via.placeholder.com/50';
+    document.querySelector('.seller-rating').innerHTML  =
+        `<i class="fas fa-star"></i> ${item.seller_rating} (${item.seller_review_count} Reviews)`;
+    document.querySelector('.seller-profile-link').onclick =
+        () => location.href = `user_profile.html?user=${item.seller_id}`;
+
+    const chatBtn = document.querySelector('.chat-btn-purple');
+    chatBtn.innerHTML = isISO
+        ? '<i class="fas fa-comment-dots"></i> Contact'
+        : '<i class="fas fa-comment-dots"></i> Chat';
+    chatBtn.onclick = () => handleChatClick(item);
+}
+
+async function handleChatClick(item) {
+    const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+    if (!currentUser) {
+        alert("Please log in to chat.");
+        location.href = 'auth.html';
+        return;
+    }
+    const myId = String(currentUser.user_id || currentUser.id);
+    if (myId === String(item.seller_id)) {
+        alert("This is your own listing.");
+        return;
+    }
+
+    const priceText = (() => {
+        if (item.item_type === 'sale')        return Number(item.p1) === 0 ? 'FREE' : `$${item.p1}`;
+        if (item.item_type === 'rent')        return `$${item.p1} / day`;
+        if (item.item_type === 'wanted')      return `Budget $${item.p1} – $${item.p2}`;
+        if (item.item_type === 'wanted_rent') return `Budget $${item.p1} – $${item.p2} / day`;
+        return '';
+    })();
+
+    sessionStorage.setItem('chatItemContext', JSON.stringify({
+        item_id:    item.item_id,
+        item_type:  item.item_type,
+        item_title: item.title,
+        item_price: priceText,
+        seller_id:  item.seller_id,
+        seller_name: item.seller_name
+    }));
+    location.href = 'profile.html#chat';
+}
+
+function renderActionButton(item) {
+    const btn    = document.getElementById('mainActionBtn');
+    const isISO  = item.item_type === 'wanted' || item.item_type === 'wanted_rent';
+
+    if (isISO) { btn.style.display = 'none'; return; }
+
+    const statusMap = {
+        Open:      { text: 'Reserve',            disabled: false, bg: ''        },
+        Reserved:  { text: 'Currently Reserved', disabled: true,  bg: '#CCC'    },
+        Renting:   { text: 'Currently Renting',  disabled: true,  bg: '#CCC'    },
+        Completed: { text: 'Item Sold',           disabled: true,  bg: '#828282' }
+    };
+    const s = statusMap[item.status || 'Open'] || statusMap['Open'];
+    btn.innerText         = s.text;
+    btn.disabled          = s.disabled;
+    btn.style.backgroundColor = s.bg;
+
+    btn.onclick = async () => {
+        if (btn.disabled) return;
+        const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+        if (!currentUser) { alert("Please log in."); location.href = 'auth.html'; return; }
+
+        await sendReserveRequest(item, currentUser);
+    };
+}
+
+async function sendReserveRequest(item, currentUser) {
     const modal = document.getElementById('reserveModal');
+    try {
+        const token  = localStorage.getItem('jwtToken');
+        const myId   = currentUser.user_id || currentUser.id;
+        const myName = currentUser.username || currentUser.nickname || 'Buyer';
 
-    if (reserveBtn) {
-        reserveBtn.addEventListener('click', function() {
-            // 這裡未來會接妳的 API 發送申請邏輯
-            console.log("Reservation request sent to chatroom...");
-            
-            // 顯示成功彈窗
-            modal.style.display = 'flex';
+        const res = await fetch(`http://localhost:3000/chatroom/reserve`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `jwt ${token}` },
+            body: JSON.stringify({
+                seller_id:  item.seller_id,
+                buyer_id:   myId,
+                buyer_name: myName,
+                item_id:    item.item_id,
+                item_type:  item.item_type,
+                item_title: item.title
+            })
         });
-    }
-});
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error);
 
-// 關閉彈窗的函式
-function closeReserveModal() {
-    const modal = document.getElementById('reserveModal');
-    modal.style.display = 'none';
+        modal.style.display = 'flex';
+    } catch (err) {
+        console.error("Reserve failed:", err);
+        alert("Failed to send reservation. Please try again.");
+    }
 }
 
-// 點選遮罩層也可以關閉
-window.onclick = function(event) {
+window.closeReserveModal = () => {
+    document.getElementById('reserveModal').style.display = 'none';
+    location.href = 'profile.html#chat';
+};
+window.onclick = e => {
     const modal = document.getElementById('reserveModal');
-    if (event.target == modal) {
-        closeReserveModal();
-    }
+    if (e.target === modal) window.closeReserveModal();
+};
+
+function showError(msg) {
+    document.querySelector('.item-container').innerHTML =
+        `<p style="color:#e74c3c;padding:40px;font-size:18px;">${msg}</p>`;
 }

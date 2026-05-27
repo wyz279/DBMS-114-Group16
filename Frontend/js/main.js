@@ -20,7 +20,14 @@ document.addEventListener('DOMContentLoaded', function() {
     if (searchInput) {
         searchInput.addEventListener('keypress', function(e) {
             if (e.key === 'Enter') {
-                fetchAndRenderSections({ search: this.value.trim() });
+                const val = this.value.trim();
+                fetchAndRenderSections(val ? { search: val } : {});
+            }
+        });
+        searchInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                this.value = '';
+                fetchAndRenderSections({});
             }
         });
     }
@@ -36,36 +43,58 @@ function renderGrid(gridId, items) {
     grid.innerHTML = items.map(item => buildProductCard(item)).join('');
 }
 
+const NORMAL_SECTIONS = ['newArrivalsSection', 'campusSurvivalSection', 'cozyDormSection'];
+
 async function fetchAndRenderSections(params = {}) {
-    ['newArrivalsGrid', 'campusSurvivalGrid', 'cozyDormGrid'].forEach(id => {
+    const isSearching = !!(params.search && params.search.trim());
+
+    NORMAL_SECTIONS.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = isSearching ? 'none' : 'block';
+    });
+    const searchSection = document.getElementById('searchResultsSection');
+    if (searchSection) searchSection.style.display = isSearching ? 'block' : 'none';
+
+    const loadingIds = isSearching
+        ? ['searchResultsGrid']
+        : ['newArrivalsGrid', 'campusSurvivalGrid', 'cozyDormGrid'];
+    loadingIds.forEach(id => {
         const g = document.getElementById(id);
         if (g) g.innerHTML = '<p style="color:#888; grid-column:1/-1;">Loading items...</p>';
     });
 
     try {
         const response = await ItemAPI.getDisplayItems(params);
-        const items = response.data || [];
+        const allItems = (response.data || []).filter(
+            item => item.item_type !== 'wanted' && item.item_type !== 'wanted_rent'
+        );
 
-        // New Arrivals: newest 9
-        renderGrid('newArrivalsGrid', items.slice(0, 9));
+        if (isSearching) {
+            const title = document.getElementById('searchResultsTitle');
+            if (title) title.textContent = `Search Results for "${params.search}"`;
+            renderGrid('searchResultsGrid', allItems);
+            return;
+        }
 
-        // Campus Survival: category_id in [11, 22~26, 28]
-        const campusItems = items
-            .filter(item => CAMPUS_SURVIVAL_IDS.has(Number(item.category_id)))
+        const newArrivalItems = allItems.slice(0, 9);
+        const shownIds = new Set(newArrivalItems.map(item => `${item.item_id}_${item.item_type}`));
+        renderGrid('newArrivalsGrid', newArrivalItems);
+
+        const campusItems = allItems
+            .filter(item => !shownIds.has(`${item.item_id}_${item.item_type}`) && CAMPUS_SURVIVAL_IDS.has(Number(item.category_id)))
             .slice(0, 9);
         renderGrid('campusSurvivalGrid', campusItems);
 
-        // Cozy Dorm: category_id in [29~33, 35]
-        const dormItems = items
-            .filter(item => COZY_DORM_IDS.has(Number(item.category_id)))
+        const dormItems = allItems
+            .filter(item => !shownIds.has(`${item.item_id}_${item.item_type}`) && COZY_DORM_IDS.has(Number(item.category_id)))
             .slice(0, 9);
         renderGrid('cozyDormGrid', dormItems);
 
     } catch (error) {
         console.error("渲染首頁商品失敗:", error);
-        ['newArrivalsGrid', 'campusSurvivalGrid', 'cozyDormGrid'].forEach(id => {
+        loadingIds.forEach(id => {
             const g = document.getElementById(id);
-            if (g) g.innerHTML = '<p style="color:#e74c3c; grid-column:1/-1;">Failed to load items. Please check if backend server is running.</p>';
+            if (g) g.innerHTML = '<p style="color:#e74c3c; grid-column:1/-1;">Failed to load. Please check if backend is running.</p>';
         });
     }
 }

@@ -318,3 +318,51 @@ export const getDisplayItems = async (req, res) => {
         res.status(500).json({ success: false, error: error.message });
     }
 };
+
+// 6. 取得單一商品詳細資訊（含賣家資訊與圖片）
+export const getItemDetail = async (req, res) => {
+    try {
+        const { id, type } = req.query;
+        if (!id || !type) return res.status(400).json({ success: false, error: "Missing id or type" });
+
+        const typeQueries = {
+            sale:        `SELECT item_id, title, category_id, description, user_id, create_date, status,       'sale'        AS item_type, price           AS p1, NULL            AS p2, NULL           AS p3, NULL           AS p4 FROM sale_item        WHERE item_id = ?`,
+            rent:        `SELECT item_id, title, category_id, description, user_id, create_date, status,       'rent'        AS item_type, daily_rent      AS p1, deposit         AS p2, NULL           AS p3, NULL           AS p4 FROM rent_item        WHERE item_id = ?`,
+            wanted:      `SELECT item_id, title, category_id, description, user_id, create_date, NULL AS status,'wanted'      AS item_type, price_min       AS p1, price_max       AS p2, NULL           AS p3, NULL           AS p4 FROM wanted_item      WHERE item_id = ?`,
+            wanted_rent: `SELECT item_id, title, category_id, description, user_id, create_date, NULL AS status,'wanted_rent' AS item_type, daily_rent_min  AS p1, daily_rent_max  AS p2, deposit_min   AS p3, deposit_max   AS p4 FROM wanted_rent_item WHERE item_id = ?`
+        };
+
+        const itemQuery = typeQueries[type];
+        if (!itemQuery) return res.status(400).json({ success: false, error: "Invalid item type" });
+
+        const sql = `
+            SELECT
+                i.*,
+                c1.category_name AS sub_category_name,
+                c2.category_name AS main_category_name,
+                GROUP_CONCAT(img.image_file ORDER BY img.image_id ASC) AS images_str,
+                u.user_id        AS seller_id,
+                u.username       AS seller_name,
+                u.avatar_url     AS seller_avatar,
+                IFNULL((SELECT ROUND(AVG(score),1) FROM rating WHERE ratee_id = u.user_id), 0) AS seller_rating,
+                (SELECT COUNT(*) FROM rating WHERE ratee_id = u.user_id) AS seller_review_count
+            FROM (${itemQuery}) AS i
+            LEFT JOIN category   c1  ON i.category_id = c1.category_id
+            LEFT JOIN category   c2  ON c1.parent_id  = c2.category_id
+            LEFT JOIN item_image img ON i.item_id = img.item_id AND img.item_type = ?
+            LEFT JOIN user       u   ON i.user_id  = u.user_id
+            GROUP BY i.item_id
+        `;
+
+        const [rows] = await mysqlConnectionPool.query(sql, [id, type]);
+        if (rows.length === 0) return res.status(404).json({ success: false, error: "Item not found" });
+
+        const item = { ...rows[0], images: rows[0].images_str ? rows[0].images_str.split(',') : [] };
+        delete item.images_str;
+
+        res.json({ success: true, data: item });
+    } catch (error) {
+        console.error("getItemDetail Error:", error.message);
+        res.status(500).json({ success: false, error: error.message });
+    }
+};
