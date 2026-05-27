@@ -45,19 +45,13 @@
 
                     <div class="form-group full-width">
                         <label>What are you listing?</label>
-                        <input type="text" placeholder="e.g. Calculus Textbook, Vintage Sweater" required>
+                        <input type="text" id="itemTitle" placeholder="e.g. Calculus Textbook, Vintage Sweater" required>
                     </div>
 
                     <div class="form-group">
                         <label>Category</label>
-                        <select required>
-                            <option value="">Select Category</option>
-                            <option value="fashion">Fashion</option>
-                            <option value="accessories">Accessories</option>
-                            <option value="beauty">Beauty</option>
-                            <option value="academics">Academics</option>
-                            <option value="electronics">Electronics</option>
-                            <option value="living">Living</option>
+                        <select id="categorySelect" required>
+                            <option value="">Loading categories...</option>
                         </select>
                     </div>
 
@@ -82,9 +76,20 @@
                             <span>-</span>
                             <input type="number" id="isoMax" placeholder="Max" style="width: 45%;">
                         </div>
-                        <div id="depositGroup" style="display: none; margin-top: 10px;">
+                        <div id="depositGroup" style="display: none; margin-top: 14px;">
                             <label>Deposit (TWD)</label>
-                            <input type="number" id="depositVal" placeholder="Security Deposit Amount" min="0">
+                            <div style="display: flex; align-items: center; gap: 14px;">
+                                <input type="number" id="depositVal" placeholder="Security Deposit Amount" min="0">
+                            </div>
+                        </div>
+
+                        <div id="isoRentDepositGroup" style="display: none; margin-top: 14px;">
+                            <label style="font-weight: 700; font-size: 14px; display: block; margin-bottom: 8px;">Deposit Range (TWD)</label>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <input type="number" id="isoDepositMin" placeholder="Min" style="width: 45%; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 14px; background-color: var(--light-gray);" min="0">
+                                <span>-</span>
+                                <input type="number" id="isoDepositMax" placeholder="Max" style="width: 45%; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 14px; background-color: var(--light-gray);" min="0">
+                            </div>
                         </div>
                     </div>
 
@@ -105,7 +110,6 @@
         <p style="margin-top:10px; font-size:12px; opacity:0.6;">&copy; 2026 CampuShare. All rights reserved.</p>
     </footer>
 
-    <script src="js/main.js"></script>
-    <script src="js/sell.js"></script>
+    <script type="module" src="js/sell.js"></script>
 </body>
 </html>

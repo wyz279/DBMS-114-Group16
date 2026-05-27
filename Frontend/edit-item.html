@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edit Listing - CampuShare</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="css/global.css">
+    <link rel="stylesheet" href="css/sell.css">
+    <style>
+        .type-badge-lg {
+            display: inline-block;
+            padding: 6px 18px;
+            border-radius: 6px;
+            color: white;
+            font-size: 13px;
+            font-weight: 900;
+            text-transform: uppercase;
+            margin-bottom: 20px;
+            letter-spacing: 0.5px;
+        }
+        .btn-delete {
+            width: 100%;
+            padding: 15px;
+            background-color: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-weight: 900;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 12px;
+            transition: 0.3s;
+        }
+        .btn-delete:hover {
+            background-color: #c0392b;
+            transform: translateY(-2px);
+        }
+        .btn-delete:disabled,
+        .btn-submit-item:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+        .image-preview-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+            min-height: 30px;
+        }
+        .image-preview-row img {
+            width: 80px;
+            height: 80px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+        }
+        .section-note {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 6px;
+        }
+        .divider {
+            border: none;
+            border-top: 2px solid #f0f0f0;
+            margin: 24px 0 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <a href="index.html" class="logo">CampuShare</a>
+        <div class="search-container">
+            <input type="text" placeholder="Search for items...">
+            <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+        </div>
+        <div style="display:flex; align-items:center; gap:20px;">
+            <a href="profile.html" style="color:var(--primary-purple); font-weight:700; text-decoration:none; font-size:14px;">
+                ← Back to Profile
+            </a>
+            <a href="sell.html" class="btn-sell">Sell & Share</a>
+        </div>
+    </header>
+
+    <main class="main-container">
+        <div class="sell-container">
+            <h1 class="sell-title">Edit Your Listing</h1>
+            <div style="text-align:center;">
+                <span class="type-badge-lg" id="typeBadge">Loading...</span>
+            </div>
+
+            <form id="editForm">
+                <div class="form-grid">
+
+                    <!-- 現有圖片預覽 -->
+                    <div class="form-group full-width">
+                        <label>Current Images</label>
+                        <p class="section-note" id="currentImagesNote" style="display:none;">
+                            Existing images shown below. Upload new files to replace them all at once.
+                        </p>
+                        <div class="image-preview-row" id="imagePreviewContainer">
+                            <span style="font-size:13px; color:#aaa;">No images yet.</span>
+                        </div>
+                    </div>
+
+                    <!-- 上傳新圖片 -->
+                    <div class="form-group full-width">
+                        <label>
+                            Upload New Images
+                            <span style="font-size:12px; color:#888; font-weight:400;"> — replaces all existing (max 5)</span>
+                        </label>
+                        <div class="image-upload-box" id="uploadBox">
+                            <i class="fas fa-cloud-upload-alt"></i>
+                            <span>Click to select new images</span>
+                            <input type="file" id="fileInput" hidden accept="image/*" multiple>
+                        </div>
+                        <p class="section-note" id="newImagesNote" style="display:none; margin-top:8px;">
+                            New images selected (will replace existing on save):
+                        </p>
+                        <div class="image-preview-row" id="newImagePreviewContainer"></div>
+                    </div>
+
+                    <!-- 標題 -->
+                    <div class="form-group full-width">
+                        <label>Title</label>
+                        <input type="text" id="titleInput" placeholder="Item title" required>
+                    </div>
+
+                    <!-- 分類 -->
+                    <div class="form-group">
+                        <label>Category</label>
+                        <select id="categorySelect">
+                            <option value="">Loading categories...</option>
+                        </select>
+                    </div>
+
+                    <!-- 狀態 (sale / rent 才顯示) -->
+                    <div class="form-group" id="statusRow" style="display:none;">
+                        <label>Status</label>
+                        <select id="statusSelect">
+                            <option value="Open">Open</option>
+                            <option value="Reserved">Reserved</option>
+                            <option value="Completed">Completed</option>
+                        </select>
+                    </div>
+
+                    <!-- 價格欄位 (由 JS 動態產生) -->
+                    <div id="priceFields" style="display:contents;"></div>
+
+                    <!-- 描述 -->
+                    <div class="form-group full-width">
+                        <label>Description</label>
+                        <textarea id="descInput" rows="4" placeholder="Describe condition, size, or other details..."></textarea>
+                    </div>
+
+                </div>
+
+                <button type="submit" class="btn-submit-item" id="saveBtn">
+                    <i class="fas fa-save" style="margin-right:8px;"></i>Save Changes
+                </button>
+            </form>
+
+            <hr class="divider">
+
+            <button class="btn-delete" id="deleteBtn">
+                <i class="fas fa-trash-alt" style="margin-right:8px;"></i>Delete This Item
+            </button>
+        </div>
+    </main>
+
+    <footer>
+        <h2 style="font-weight:900; font-size:32px; font-family:'Segoe UI Black';">CampuShare</h2>
+        <p style="margin-top:20px; opacity:0.8; font-weight:600;">Your trusted campus community marketplace.</p>
+        <p style="margin-top:10px; font-size:12px; opacity:0.6;">&copy; 2026 CampuShare. All rights reserved.</p>
+    </footer>
+
+    <script type="module" src="js/edit-item.js"></script>
+</body>
+</html>

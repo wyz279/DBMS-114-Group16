@@ -389,8 +389,8 @@ footer {
     box-shadow: 0 2px 5px rgba(0,0,0,0.2); 
     z-index: 10;
 }
-.type-badge.sale { background: #4CAF50; }
-.type-badge.rent { background: #2196F3; }
+.type-badge.sale { background: #8367C7; }
+.type-badge.rent { background: #2A9D95; }
 .type-badge.wanted { background: #FF9800; }
 /* 商品類型標籤 (Type Tags) */
 .type-tag {
@@ -403,8 +403,8 @@ footer {
 }
 
 .type-tag.buy          { background: #8367C7; }
-.type-tag.giveaway     { background: #E91E63; }
-.type-tag.rent         { background: #FF9800; }
-.type-tag.buy-request  { background: #5B9BD5; }
-.type-tag.rent-request { background: #4CAF50; }
+.type-tag.giveaway     { background: #3B86C4; }
+.type-tag.rent         { background: #2A9D95; }
+.type-tag.buy-request  { background: #5B6BCB; }
+.type-tag.rent-request { background: #f78596; }
 

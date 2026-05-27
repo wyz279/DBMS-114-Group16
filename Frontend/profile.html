@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CampuShare - My Profile</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="css/global.css">
     <style>
         :root {
             --deep-purple: #6F42C1;
@@ -299,10 +300,9 @@
             });
             const userData = await res.json();
             
-            // 渲染左側 Sidebar
+            // 左側 Sidebar
             document.getElementById('sideAvatar').src = userData.avatar_url || 'https://via.placeholder.com/140';
-            document.getElementById('headerAvatar').src = userData.avatar_url || 'https://via.placeholder.com/40';
-            document.getElementById('sideNickname').innerText = userData.username || 'User';
+            document.getElementById('sideNickname').innerText = userData.nickname || userData.username || 'User';
             document.getElementById('sideBio').innerText = userData.bio || 'This user has no bio yet.';
             document.getElementById('sideRating').innerText = `⭐ ${userData.credit_score || '0.0'}`;
             
@@ -315,7 +315,7 @@
         }
     }
 
-    // --- API: 2. 取得並渲染我的商品 (包含任務2的 Badge) ---
+    // --- API: 取得並渲染我的商品  ---
     async function loadMyListings() {
         const grid = document.getElementById('myListingsGrid');
         grid.innerHTML = '<p>Loading items...</p>';
@@ -325,42 +325,47 @@
             const res = await fetch(`${BASE_USER_URL}/${currentUserId}/items`, {
                 headers: { 'Authorization': `jwt ${token}` }
             });
-            const items = await res.json();
+            const result = await res.json();
+            const items = result.data || [];   // ← 取出 data 陣列
             grid.innerHTML = '';
 
-            if (!items || items.length === 0) {
+            if (items.length === 0) {
                 grid.innerHTML = '<p style="grid-column: 1/-1; color: #888;">You have no active listings yet.</p>';
                 return;
             }
 
             items.forEach(item => {
-                const imgUrl = (item.images && item.images.length > 0) ? `http://127.0.0.1:3000/uploads/${item.images[0].replace('items/', '')}` : 'https://via.placeholder.com/300x300?text=No+Image';
-                
-                // 任務2: Badge 樣式判斷
+                const imgUrl = 'https://via.placeholder.com/300x300?text=No+Image';
+
                 let badgeClass = '';
-                let badgeText = item.transaction_type; // sale, rent, etc.
-                if(item.transaction_type === 'sale') badgeClass = 'sale';
-                else if(item.transaction_type === 'rent') badgeClass = 'rent';
+                const badgeText = item.item_type;           // ← item_type
+                if (item.item_type === 'sale') badgeClass = 'sale';
+                else if (item.item_type === 'rent') badgeClass = 'rent';
                 else badgeClass = 'wanted';
 
                 const cardHtml = `
-                    <div style="border:1px solid #eee; padding:15px; border-radius:15px; background:#fff; position: relative;">
+                    <div style="border:1px solid #eee; padding:15px; border-radius:15px; background:#fff; position:relative; display:flex; flex-direction:column;">
                         <span class="type-badge ${badgeClass}">${badgeText}</span>
-                        <div style="height:150px; background:#f5f5f7; border-radius:10px; margin-bottom:12px; overflow: hidden;">
-                            <img src="${imgUrl}" style="width: 100%; height: 100%; object-fit: cover;">
+                        <div style="height:150px; background:#f5f5f7; border-radius:10px; margin-bottom:12px; overflow:hidden;">
+                            <img src="${imgUrl}" style="width:100%; height:100%; object-fit:cover;">
                         </div>
-                        <strong style="display:block; margin-bottom:5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${item.title || item.item_name}</strong>
-                        <span style="color:var(--primary-purple); font-weight:900;">$${item.price || 0}</span>
+                        <strong style="display:block; margin-bottom:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${item.title}</strong>
+                        <span style="color:var(--primary-purple); font-weight:900; margin-bottom:10px;">$${item.display_price || 0}</span>
+                        <a href="edit-item.html?id=${item.item_id}&type=${item.item_type}"
+                        style="display:block; margin-top:auto; text-align:center; padding:8px 0; background:var(--primary-purple); color:white; border-radius:8px; text-decoration:none; font-weight:700; font-size:13px;">
+                            Edit
+                        </a>
                     </div>
                 `;
                 grid.innerHTML += cardHtml;
             });
         } catch (error) {
+            console.error('loadMyListings error:', error);
             grid.innerHTML = '<p style="color: red;">Failed to load listings.</p>';
         }
     }
 
-    // --- API: 3. 取得並渲染評價與歷史 (任務3: 美化排版) ---
+    // --- API: 取得並渲染評價與歷史 ---
     async function loadHistoryAndRatings() {
 
         const list = document.getElementById('historyList');
@@ -383,7 +388,6 @@
             }
 
             ratings.forEach(r => {
-                // 任務3: 整齊美觀的評價卡片排版
                 const stars = '⭐'.repeat(r.score) + '☆'.repeat(5 - r.score);
                 const historyHtml = `
                     <div style="background: #fff; border: 1px solid #eee; border-radius: 12px; padding: 20px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.03);">
