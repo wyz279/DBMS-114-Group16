@@ -153,8 +153,27 @@ function checkAuthAndRenderHeader() {
     const user = JSON.parse(localStorage.getItem('currentUser'));
 
     if (user) {
+        // 為了相容不同的命名習慣，確保能抓到使用者的 ID 
+        const userId = user.user_id || user.id;
+
         authArea.innerHTML = `
-            <div class="header-user-actions" style="display:flex; align-items:center; gap:15px;">
+            <div class="header-user-actions" style="display:flex; align-items:center; gap:15px; position:relative;">
+                
+                <div class="notif-icon" onclick="toggleNotifMenu()" style="cursor:pointer; color:var(--primary-purple); font-size:20px; position:relative; margin-right:10px;">
+                    <i class="fas fa-bell"></i>
+                    <span id="notif-badge" style="display:none; position:absolute; top:-5px; right:-8px; background:#E91E63; color:white; font-size:10px; font-weight:900; padding:2px 6px; border-radius:10px;">0</span>
+                </div>
+
+                <div id="notif-menu" style="display:none; position:absolute; top:45px; right:120px; width:300px; background:white; border-radius:15px; box-shadow:0 5px 20px rgba(0,0,0,0.15); border:1px solid #E0E0E0; z-index:9999; overflow:hidden;">
+                    <div style="padding:12px 15px; border-bottom:1px solid #eee; display:flex; justify-content:space-between; align-items:center; background:var(--light-gray);">
+                        <span style="font-weight:900; font-size:14px; color:var(--deep-purple);">Notifications</span>
+                        <span onclick="markAllAsRead()" style="font-size:12px; color:var(--primary-purple); cursor:pointer; font-weight:700;">Mark all read</span>
+                    </div>
+                    <div id="notif-list" style="max-height:300px; overflow-y:auto; padding:5px;">
+                        <div style="text-align:center; color:#888; font-size:12px; padding:20px;">Loading...</div>
+                    </div>
+                </div>
+
                 <div class="msg-icon" onclick="location.href='profile.html#chatroom'" style="cursor:pointer; color:var(--primary-purple); font-size:20px;">
                     <i class="fas fa-comment-dots"></i>
                 </div>
@@ -167,7 +186,109 @@ function checkAuthAndRenderHeader() {
                 <button onclick="logoutUser()" style="background:none; border:none; color:#999; cursor:pointer; font-size:12px;">Logout</button>
             </div>
         `;
+
+        // 登入後立刻去後端抓通知！
+        if (userId) {
+            fetchNotifications(userId);
+        }
     }
+}
+
+/* =========================================
+   通知系統
+   ========================================= */
+
+// 展開 / 收起下拉選單
+window.toggleNotifMenu = function() {
+    const menu = document.getElementById('notif-menu');
+    menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+};
+
+// 去後端抓通知清單
+window.fetchNotifications = async function(userId) {
+    try {
+        const token = localStorage.getItem('jwtToken'); // 通行證
+        const res = await fetch(`http://127.0.0.1:3000/api/notifications/${userId}`, {
+            headers: { 'Authorization': `jwt ${token}` } 
+        });
+        const data = await res.json();
+        if (data.success) renderNotifications(data.data);
+    } catch(e) { console.error("Failed to fetch notifications:", e); }
+};
+
+// 把通知畫到畫面上 
+window.renderNotifications = function(notifs) {
+    const list = document.getElementById('notif-list');
+    const badge = document.getElementById('notif-badge');
+    
+    const unreadCount = notifs.filter(n => !n.is_read).length;
+    if (unreadCount > 0) {
+        badge.innerText = unreadCount > 99 ? '99+' : unreadCount;
+        badge.style.display = 'block';
+    } else {
+        badge.style.display = 'none';
+    }
+
+    if (notifs.length === 0) {
+        list.innerHTML = '<div style="text-align:center; color:#999; font-size:12px; padding:20px; font-weight:700;">No notifications yet!</div>';
+        return;
+    }
+
+    list.innerHTML = notifs.map(n => `
+        <div style="padding:12px; border-bottom:1px solid #f5f5f7; background:${n.is_read ? 'white' : '#f0edfa'}; cursor:pointer; border-radius:8px; transition:0.3s;" 
+             onclick="markAsRead(${n.notification_id})"
+             onmouseover="this.style.filter='brightness(0.95)'"
+             onmouseout="this.style.filter='brightness(1)'">
+            <div style="font-weight:900; font-size:13px; color:var(--deep-purple);">${n.title}</div>
+            <div style="font-size:12px; color:#555; margin-top:4px; line-height:1.4;">${n.content}</div>
+        </div>
+    `).join('');
+};
+
+// 點擊單筆通知變成已讀
+window.markAsRead = async function(notifId) {
+    try {
+        const token = localStorage.getItem('jwtToken');
+        await fetch(`http://127.0.0.1:3000/api/notifications/${notifId}/read`, { 
+            method: 'PUT',
+            headers: { 'Authorization': `jwt ${token}` }
+        });
+        const user = JSON.parse(localStorage.getItem('currentUser'));
+        if(user) fetchNotifications(user.user_id || user.id);
+    } catch(e) { console.error(e); }
+};
+
+// 一鍵全部已讀
+window.markAllAsRead = async function() {
+    const user = JSON.parse(localStorage.getItem('currentUser'));
+    if(!user) return;
+    const userId = user.user_id || user.id;
+    try {
+        const token = localStorage.getItem('jwtToken');
+        await fetch(`http://127.0.0.1:3000/api/notifications/user/${userId}/read-all`, { 
+            method: 'PUT',
+            headers: { 'Authorization': `jwt ${token}` }
+        });
+        fetchNotifications(userId); 
+    } catch(e) { console.error(e); }
+};
+
+/* =========================================
+   其他函數 (Logout & MiniChat)
+   ========================================= */
+
+window.logoutUser = function() {
+    localStorage.removeItem('currentUser');
+    window.location.reload();
+};
+
+window.openMiniChat = function(name) {
+    document.getElementById('chatTargetName').innerText = name;
+    document.getElementById('miniChat').style.display = 'flex';
+}
+
+window.closeMiniChat = function() {
+    document.getElementById('miniChat').style.display = 'none';
 }
 
 window.logoutUser = function() {
