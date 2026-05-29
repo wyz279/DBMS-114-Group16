@@ -74,13 +74,34 @@ router.get('/:id/items', passport.authenticate("jwt", { session: false }), async
   try {
     const userId = req.params.id;
     const sql = `
-      SELECT item_id, title, price as display_price, 'sale' as item_type, status, create_date FROM sale_item WHERE user_id = ?
+      SELECT
+        si.item_id, si.title, si.price AS display_price,
+        NULL AS p_min, si.price AS p_max, NULL AS p3_min, NULL AS p3_max,
+        'sale' AS item_type, si.status, si.create_date,
+        (SELECT image_file FROM item_image WHERE item_id = si.item_id AND item_type = 'sale' ORDER BY image_id ASC LIMIT 1) AS first_image
+      FROM sale_item si WHERE si.user_id = ?
       UNION ALL
-      SELECT item_id, title, daily_rent as display_price, 'rent' as item_type, status, create_date FROM rent_item WHERE user_id = ?
+      SELECT
+        ri.item_id, ri.title, ri.daily_rent AS display_price,
+        NULL AS p_min, ri.daily_rent AS p_max, NULL AS p3_min, NULL AS p3_max,
+        'rent' AS item_type, ri.status, ri.create_date,
+        (SELECT image_file FROM item_image WHERE item_id = ri.item_id AND item_type = 'rent' ORDER BY image_id ASC LIMIT 1) AS first_image
+      FROM rent_item ri WHERE ri.user_id = ?
       UNION ALL
-      SELECT item_id, title, price_max as display_price, 'wanted' as item_type, 'Open' as status, create_date FROM wanted_item WHERE user_id = ?
+      SELECT
+        wi.item_id, wi.title, wi.price_max AS display_price,
+        wi.price_min AS p_min, wi.price_max AS p_max, NULL AS p3_min, NULL AS p3_max,
+        'wanted' AS item_type, 'Open' AS status, wi.create_date,
+        NULL AS first_image
+      FROM wanted_item wi WHERE wi.user_id = ?
       UNION ALL
-      SELECT item_id, title, daily_rent_max as display_price, 'wanted_rent' as item_type, 'Open' as status, create_date FROM wanted_rent_item WHERE user_id = ?
+      SELECT
+        wri.item_id, wri.title, wri.daily_rent_max AS display_price,
+        wri.daily_rent_min AS p_min, wri.daily_rent_max AS p_max,
+        wri.deposit_min AS p3_min, wri.deposit_max AS p3_max,
+        'wanted_rent' AS item_type, 'Open' AS status, wri.create_date,
+        NULL AS first_image
+      FROM wanted_rent_item wri WHERE wri.user_id = ?
       ORDER BY create_date DESC
     `;
     const [rows] = await pool.execute(sql, [userId, userId, userId, userId]);

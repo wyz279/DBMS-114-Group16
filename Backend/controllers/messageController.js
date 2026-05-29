@@ -48,3 +48,9 @@ export const getUnreadCount = async (req, res) => {
         res.status(500).json({ success: false, message: "DB error", error: err.message });
     }
 };
+
+export const uploadImage = (req, res) => {
+    if (!req.file) return res.status(400).json({ success: false, error: "No file uploaded" });
+    const imageUrl = `http://localhost:3000/uploads/${req.file.filename}`;
+    res.json({ success: true, url: imageUrl });
+};
