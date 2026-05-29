@@ -35,11 +35,15 @@
             <form id="sellForm">
                 <div class="form-grid">
                     <div class="form-group full-width">
-                        <label>Product Image</label>
+                        <label>
+                            Product Images
+                            <span style="font-size:12px;color:#888;font-weight:400;"> — min 1, max 5 (optional for ISO listings)</span>
+                        </label>
+                        <div id="sellImagePreviewContainer"
+                            style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;min-height:0;"></div>
                         <div class="image-upload-box" id="uploadBox">
                             <i class="fas fa-cloud-upload-alt"></i>
-                            <span>Click to upload images</span>
-                            <input type="file" id="fileInput" hidden accept="image/*" multiple>
+                            <span id="uploadBoxHint">Click to add images</span>
                         </div>
                     </div>
 

@@ -36,7 +36,7 @@ export const ItemAPI = {
             return await response.json();
         } catch (error) {
             console.error("Fetch user items failed:", error);
-            return []; // 失敗時回傳空陣列避免前端報錯
+            return []; 
         }
     },
 

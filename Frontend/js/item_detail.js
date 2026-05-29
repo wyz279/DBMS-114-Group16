@@ -213,11 +213,18 @@ async function handleChatClick(item) {
 }
 
 function renderActionButton(item) {
-    const btn    = document.getElementById('mainActionBtn');
-    const isISO  = item.item_type === 'wanted' || item.item_type === 'wanted_rent';
+    const btn   = document.getElementById('mainActionBtn');
+    const isISO = item.item_type === 'wanted' || item.item_type === 'wanted_rent';
 
-    if (isISO) { btn.style.display = 'none'; return; }
-
+    if (isISO) {
+        btn.style.display = '';
+        btn.disabled      = false;
+        btn.style.backgroundColor = '';
+        btn.innerText = item.item_type === 'wanted' ? 'I can sell' : 'I can rent';
+        btn.onclick   = () => handleChatClick(item);
+        return;
+    }
+    
     const statusMap = {
         Open:      { text: 'Reserve',            disabled: false, bg: ''        },
         Reserved:  { text: 'Currently Reserved', disabled: true,  bg: '#CCC'    },

@@ -6,175 +6,7 @@
     <title>CampuShare - My Profile</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="css/global.css">
-    <style>
-        :root {
-            --deep-purple: #6F42C1;
-            --primary-purple: #8367C7;
-            --primary-purple-hover: #9373D4;
-            --light-gray: #F5F5F7;
-            --text-dark: #333;
-            --text-muted: #888;
-            --white: #FFFFFF;
-            --border-color: #E0E0E0;
-            --shadow-md: 0 4px 15px rgba(0,0,0,0.1);
-        }
-
-        * { margin: 0; padding: 0; box-sizing: border-box; font-family: "Segoe UI", "Segoe UI Black", sans-serif; }
-        body { background-color: #fcfcfc; color: var(--text-dark); }
-
-        /* --- Header --- */
-        header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 10px 5%;
-            background: var(--white);
-            border-bottom: 1px solid var(--border-color);
-            position: sticky;
-            top: 0;
-            z-index: 1000;
-            height: 70px; 
-        }
-
-        .logo {
-            font-size: 32px;
-            font-family: "Segoe UI Black", sans-serif;
-            font-weight: 900;
-            color: var(--primary-purple);
-            text-decoration: none;
-            letter-spacing: -0.5px;
-        }
-
-        .search-container {
-            flex-grow: 1;
-            margin: 0 30px;
-            position: relative;
-            max-width: 600px;
-        }
-
-        .search-container input {
-            width: 100%;
-            padding: 12px 45px 12px 15px;
-            background-color: var(--light-gray);
-            border: none;
-            border-radius: 8px;
-            outline: none;
-            font-size: 14px;
-        }
-
-        #header-auth-area { 
-            display: flex; 
-            align-items: center; 
-            gap: 15px;
-            flex-shrink: 0;
-        }
-
-        /* --- Profile Layout --- */
-        .profile-container {
-            max-width: 1200px;
-            margin: 30px auto;
-            display: grid;
-            grid-template-columns: 300px 1fr;
-            gap: 30px;
-            padding: 0 20px;
-        }
-
-        .profile-sidebar {
-            background: var(--white);
-            border-radius: 20px;
-            padding: 30px;
-            box-shadow: var(--shadow-md);
-            height: fit-content;
-            text-align: center;
-        }
-
-        .profile-avatar {
-            width: 140px; 
-            height: 140px;
-            border-radius: 50%;
-            margin-bottom: 20px;
-            border: 5px solid #f0edfa;
-            object-fit: cover; 
-            display: inline-block;
-        }
-
-        .user-name { font-size: 24px; font-weight: 900; color: var(--deep-purple); margin-bottom: 5px; }
-        .user-bio { font-size: 14px; color: var(--text-muted); margin-bottom: 25px; line-height: 1.6; }
-
-        .stats-box { background: var(--light-gray); border-radius: 15px; padding: 20px; margin-bottom: 20px; }
-        .stat-item { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 14px; font-weight: 600; }
-        .stat-value { color: var(--primary-purple); font-weight: 900; }
-
-        .profile-main {
-            background: var(--white);
-            border-radius: 20px;
-            box-shadow: var(--shadow-md);
-            overflow: hidden;
-            min-height: 700px;
-        }
-
-        .tabs { display: flex; background: var(--light-gray); padding: 10px 20px 0; }
-        .tab-btn {
-            padding: 15px 25px;
-            cursor: pointer;
-            font-weight: 900;
-            color: var(--text-muted);
-            border-radius: 12px 12px 0 0;
-            transition: 0.3s;
-        }
-        .tab-btn.active { background: var(--white); color: var(--primary-purple); }
-
-        .tab-content { padding: 35px; display: none; }
-        .tab-content.active { display: block; }
-
-        /* --- Chat Hub --- */
-        .chat-hub { display: grid; grid-template-columns: 280px 1fr; height: 550px; border: 1px solid var(--border-color); border-radius: 15px; overflow: hidden; }
-        .chat-list { background: #fafafa; border-right: 1px solid var(--border-color); overflow-y: auto; }
-        .chat-user { display: flex; align-items: center; padding: 15px; border-bottom: 1px solid #eee; cursor: pointer; }
-        .chat-user:hover { background: #f0edfa; }
-        .chat-user.active { background: #f0edfa; border-left: 5px solid var(--primary-purple); }
-        
-        .chat-window { display: flex; flex-direction: column; background: white; }
-        .chat-header { padding: 15px 20px; border-bottom: 1px solid var(--border-color); display: flex; align-items: center; gap: 12px; }
-        .chat-messages { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; background: #f9f9f9; }
-        
-        .msg-wrapper { display: flex; gap: 10px; max-width: 85%; }
-        .msg-wrapper.me { align-self: flex-end; flex-direction: row-reverse; }
-        .msg-bubble { padding: 12px 16px; border-radius: 18px; font-size: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); max-width: 100%; }
-        
-        .msg-bubble img { max-width: 250px; border-radius: 10px; display: block; margin-top: 5px; }
-        .msg-wrapper.other .msg-bubble { background: #fff; color: #333; }
-        .msg-wrapper.me .msg-bubble { background: var(--primary-purple); color: white; }
-
-        .chat-input-area { padding: 15px; border-top: 1px solid var(--border-color); display: flex; gap: 10px; }
-        .chat-input-area input { flex: 1; padding: 12px; border-radius: 10px; border: 1px solid var(--border-color); outline: none; }
-
-        /* --- Settings --- */
-        .settings-grid { max-width: 550px; display: grid; gap: 20px; }
-        .setting-item label { display: block; margin-bottom: 8px; font-weight: 900; font-size: 14px; color: var(--deep-purple); }
-        .std-input { width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--light-gray); font-size: 14px; }
-        .readonly-input { background: #eee; color: #888; cursor: not-allowed; }
-
-        #editAvatarPreview {
-            width: 80px;
-            height: 80px;
-            border-radius: 50%;
-            object-fit: cover;
-            border: 2px solid var(--primary-purple);
-        }
-
-        .btn-update {
-            background: var(--primary-purple);
-            color: white;
-            border: none;
-            padding: 15px;
-            border-radius: 12px;
-            font-weight: 900;
-            cursor: pointer;
-            transition: 0.3s;
-        }
-        .btn-update:hover { background: var(--primary-purple-hover); transform: translateY(-2px); }
-    </style>
+    <link rel="stylesheet" href="css/profile.css">
 </head>
 <body>
 
@@ -182,7 +14,7 @@
     <a href="index.html" class="logo">CampuShare</a>
     <div class="search-container">
         <input type="text" placeholder="Search for items, users, or chats...">
-        <i class="fas fa-search" style="position:absolute; right:15px; top:50%; transform:translateY(-50%); color:#AAA"></i>
+        <i class="fas fa-search" style="position:absolute;right:15px;top:50%;transform:translateY(-50%);color:#AAA"></i>
     </div>
     <div id="header-auth-area"></div>
 </header>
@@ -192,7 +24,6 @@
         <img id="sideAvatar" src="https://via.placeholder.com/140" class="profile-avatar">
         <h2 class="user-name" id="sideNickname">Loading...</h2>
         <p class="user-bio" id="sideBio">...</p>
-        
         <div class="stats-box">
             <div class="stat-item"><span>Trading Rating</span><span class="stat-value" id="sideRating">⭐ 0.0</span></div>
             <div class="stat-item"><span>Credit Score</span><span class="stat-value" id="sideCredit">100</span></div>
@@ -202,22 +33,34 @@
 
     <main class="profile-main">
         <div class="tabs">
-            <div class="tab-btn active" onclick="switchTab(event, 'listings')">My Listings</div>
-            <div class="tab-btn" onclick="switchTab(event, 'history')">History</div>
-            <div class="tab-btn" onclick="switchTab(event, 'chat')">Chat Hub</div>
-            <div class="tab-btn" onclick="switchTab(event, 'settings')">Settings</div>
+            <div class="tab-btn active" onclick="switchTab(event,'listings')">My Listings</div>
+            <div class="tab-btn" onclick="switchTab(event,'history')">History</div>
+            <div class="tab-btn" onclick="switchTab(event,'chat')">Chat Hub</div>
+            <div class="tab-btn" onclick="switchTab(event,'settings')">Settings</div>
         </div>
 
+        <!-- Listings -->
         <div id="listings" class="tab-content active">
-            <h3 style="margin-bottom:20px; font-weight:900;">Active Listings</h3>
-            <div id="myListingsGrid" style="display:grid; grid-template-columns: repeat(3, 1fr); gap:20px;"></div>
+            <h3 style="margin-bottom:20px;font-weight:900;">Active Listings</h3>
+            <div id="myListingsGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;"></div>
+
+            <h3 style="margin:30px 0 20px;font-weight:900;">Renting Listings</h3>
+            <div id="myRentingGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;"></div>
+
+            <h3 style="margin:30px 0 20px;font-weight:900;">Reserved Listings</h3>
+            <div id="myReservedGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;"></div>
+
+            <h3 style="margin:30px 0 20px;font-weight:900;">ISO Listings</h3>
+            <div id="myISOGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;"></div>
         </div>
 
+        <!-- History -->
         <div id="history" class="tab-content">
-            <h3 style="margin-bottom:20px; font-weight:900;">Transaction History</h3>
+            <h3 style="margin-bottom:20px;font-weight:900;">Transaction History</h3>
             <div id="historyList"></div>
         </div>
 
+        <!-- Chat Hub -->
         <div id="chat" class="tab-content">
             <div class="chat-hub">
                 <div class="chat-list" id="chatList"></div>
@@ -226,22 +69,32 @@
                     <div id="hubReserveNotice"></div>
                     <div class="chat-messages" id="hubChatBody"></div>
                     <div class="chat-input-area">
-                        <i class="fas fa-image" style="cursor:pointer; padding:10px; color:#666;" onclick="document.getElementById('chatPhoto').click()"></i>
-                        <input type="file" id="chatPhoto" hidden onchange="uploadChatPhoto(this)">
+                        <i id="chatPhotoIcon" class="fas fa-image" style="cursor:pointer;padding:10px;color:#666;"></i>
+                        <input type="file" id="chatPhoto" accept="image/*" style="display:none">
                         <input type="text" id="chatInput" placeholder="Write a message...">
-                        <button onclick="sendChatMessage()" style="border:none; background:none; color:var(--primary-purple); font-size:20px; cursor:pointer;"><i class="fas fa-paper-plane"></i></button>
+                        <div id="chatImgPreview">
+                            <img id="chatImgPreviewThumb" alt="preview">
+                            <span id="chatImgPreviewName"></span>
+                            <i id="chatImgCancelBtn" class="fas fa-times"></i>
+                        </div>
+
+                        <button type="button" id="chatSendBtn"
+                                style="border:none;background:none;color:var(--primary-purple);font-size:20px;cursor:pointer;">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
                     </div>
                 </div>
             </div>
         </div>
 
+        <!-- Settings -->
         <div id="settings" class="tab-content">
-            <h3 style="margin-bottom:20px; font-weight:900;">Account Settings</h3>
+            <h3 style="margin-bottom:20px;font-weight:900;">Account Settings</h3>
             <div class="settings-grid">
-                <div style="display:flex; align-items:center; gap:20px; background:#f0edfa; padding:20px; border-radius:15px;">
+                <div style="display:flex;align-items:center;gap:20px;background:#f0edfa;padding:20px;border-radius:15px;">
                     <img id="editAvatarPreview" src="https://via.placeholder.com/80">
                     <div>
-                        <label style="display:block; margin-bottom:8px; font-weight:900; font-size:14px;">Update Photo</label>
+                        <label style="display:block;margin-bottom:8px;font-weight:900;font-size:14px;">Update Photo</label>
                         <input type="file" id="avatarUpload" accept="image/*" style="font-size:12px;">
                     </div>
                 </div>
@@ -261,478 +114,25 @@
                     <label>Bio</label>
                     <textarea id="setBio" rows="3" class="std-input" style="font-family:sans-serif;"></textarea>
                 </div>
-                <button class="btn-update" onclick="saveSettings()">Save Changes</button>
+                <button type="button" class="btn-update" onclick="saveSettings()">Save Changes</button>
             </div>
         </div>
     </main>
 </div>
 
+<!-- Image Lightbox -->
+<div id="imgLightbox"
+     style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.88);
+            align-items:center;justify-content:center;z-index:9999;cursor:zoom-out;"
+     onclick="this.style.display='none'">
+    <img id="imgLightboxImg"
+         style="max-width:90vw;max-height:90vh;border-radius:10px;object-fit:contain;
+                cursor:default;box-shadow:0 8px 40px rgba(0,0,0,0.5);"
+         onclick="event.stopPropagation()">
+</div>
+
 <script type="module" src="js/main.js"></script>
-<script type="module">
-    const BASE_USER_URL = 'http://127.0.0.1:3000/api/user';
-    const currentUser = JSON.parse(localStorage.getItem('currentUser')) || {};
-    const currentUserId = currentUser.id || currentUser.user_id || 1;
-
-    document.addEventListener('DOMContentLoaded', async () => {
-        try { await loadUserProfile(); } catch(e) { console.error("Profile load failed:", e); }
-        try { await loadMyListings(); } catch(e) { console.error("Listings load failed:", e); }
-        try { await loadHistoryAndRatings(); } catch(e) { console.error("History load failed:", e); }
-        try { await loadChatrooms(); } catch(e) { console.error("Chatrooms load failed:", e); }
-
-        if (window.location.hash) {
-            const tabName = window.location.hash.substring(1);
-            if (document.getElementById(tabName)) switchTab(null, tabName);
-        }
-
-        const ctx = sessionStorage.getItem('chatItemContext');
-        if (ctx && window.location.hash === '#chat') {
-            try {
-                const context = JSON.parse(ctx);
-                sessionStorage.removeItem('chatItemContext');
-                await openOrCreateChatFromItem(context);
-            } catch(e) { console.error("Open chat from item failed:", e); }
-        }
-    });
-
-    async function loadUserProfile() {
-        try {
-            const token = localStorage.getItem("jwtToken"); 
-            const res = await fetch(`${BASE_USER_URL}/${currentUserId}`, {
-                headers: { 'Authorization': `jwt ${token}` }
-            });
-            const userData = await res.json();
-            
-            document.getElementById('sideAvatar').src = userData.avatar_url || 'https://via.placeholder.com/140';
-            document.getElementById('sideNickname').innerText = userData.nickname || userData.username || 'User';
-            document.getElementById('sideBio').innerText = userData.bio || 'This user has no bio yet.';
-            document.getElementById('sideRating').innerText = `⭐ ${userData.credit_score || '0.0'}`;
-            
-            document.getElementById('setNickname').value = userData.username || '';
-            document.getElementById('setBio').value = userData.bio || '';
-            document.getElementById('editAvatarPreview').src = userData.avatar_url || 'https://via.placeholder.com/80';
-        } catch (error) {
-            console.error('取得個人資料失敗:', error);
-        }
-    }
-
-    async function loadMyListings() {
-        const grid = document.getElementById('myListingsGrid');
-        grid.innerHTML = '<p>Loading items...</p>';
-
-        try {
-            const token = localStorage.getItem("jwtToken");
-            const res = await fetch(`${BASE_USER_URL}/${currentUserId}/items`, {
-                headers: { 'Authorization': `jwt ${token}` }
-            });
-            const result = await res.json();
-            const items = result.data || []; 
-            grid.innerHTML = '';
-
-            if (items.length === 0) {
-                grid.innerHTML = '<p style="grid-column: 1/-1; color: #888;">You have no active listings yet.</p>';
-                return;
-            }
-
-            items.forEach(item => {
-                const imgUrl = 'https://via.placeholder.com/300x300?text=No+Image';
-
-                let badgeClass = '';
-                const badgeText = item.item_type;  
-                if (item.item_type === 'sale') badgeClass = 'sale';
-                else if (item.item_type === 'rent') badgeClass = 'rent';
-                else badgeClass = 'wanted';
-
-                const cardHtml = `
-                    <div style="border:1px solid #eee; padding:15px; border-radius:15px; background:#fff; position:relative; display:flex; flex-direction:column;">
-                        <span class="type-badge ${badgeClass}">${badgeText}</span>
-                        <div style="height:150px; background:#f5f5f7; border-radius:10px; margin-bottom:12px; overflow:hidden;">
-                            <img src="${imgUrl}" style="width:100%; height:100%; object-fit:cover;">
-                        </div>
-                        <strong style="display:block; margin-bottom:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${item.title}</strong>
-                        <span style="color:var(--primary-purple); font-weight:900; margin-bottom:10px;">$${item.display_price || 0}</span>
-                        <a href="edit-item.html?id=${item.item_id}&type=${item.item_type}"
-                        style="display:block; margin-top:auto; text-align:center; padding:8px 0; background:var(--primary-purple); color:white; border-radius:8px; text-decoration:none; font-weight:700; font-size:13px;">
-                            Edit
-                        </a>
-                    </div>
-                `;
-                grid.innerHTML += cardHtml;
-            });
-        } catch (error) {
-            console.error('loadMyListings error:', error);
-            grid.innerHTML = '<p style="color: red;">Failed to load listings.</p>';
-        }
-    }
-
-    async function loadHistoryAndRatings() {
-
-        const list = document.getElementById('historyList');
-        list.innerHTML = '<p>Loading history...</p>';
-
-        try {
-            const token = localStorage.getItem("jwtToken"); 
-            
-            const res = await fetch(`${BASE_USER_URL}/${currentUserId}/ratings`, {
-                headers: { 'Authorization': `jwt ${token}` }
-            });
-            
-            const ratings = await res.json();
-            list.innerHTML = '';
-
-            if (!ratings || ratings.length === 0) {
-                list.innerHTML = '<p style="color: #888;">No transaction history yet.</p>';
-                return;
-            }
-
-            ratings.forEach(r => {
-                const stars = '⭐'.repeat(r.score) + '☆'.repeat(5 - r.score);
-                const historyHtml = `
-                    <div style="background: #fff; border: 1px solid #eee; border-radius: 12px; padding: 20px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.03);">
-                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f5f5f5; padding-bottom: 10px; margin-bottom: 10px;">
-                            <div style="display: flex; align-items: center; gap: 10px;">
-                                <div style="width: 35px; height: 35px; background: #8367C7; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold;">
-                                    ${r.rater_name ? r.rater_name.charAt(0).toUpperCase() : 'U'}
-                                </div>
-                                <div>
-                                    <div style="font-weight: 900; color: #333; font-size: 14px;">${r.rater_name || 'Anonymous User'}</div>
-                                    <div style="font-size: 12px; color: #888;">Transaction #${r.transaction_id}</div>
-                                </div>
-                            </div>
-                            <div style="color: #FF9800; font-size: 16px; letter-spacing: 2px;">${stars}</div>
-                        </div>
-                        <div style="color: #555; font-size: 14px; line-height: 1.5; padding: 5px 0;">
-                            "${r.comment || 'No comment provided.'}"
-                        </div>
-                    </div>
-                `;
-                list.appendChild(historyHtml);
-            });
-        } catch (error) {
-            list.innerHTML = '<p style="color: red;">Failed to load history.</p>';
-        }
-    }
-
-    window.saveSettings = async function() {
-        const username = document.getElementById('setNickname').value;
-        const bio = document.getElementById('setBio').value;
-        const avatar_url = document.getElementById('editAvatarPreview').src; 
-
-        try {
-            const res = await fetch(`${BASE_USER_URL}/${currentUserId}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ username, bio, avatar_url })
-            });
-
-            if(res.ok) {
-                alert("Profile Updated Successfully!");
-                location.reload();
-            } else {
-                alert("Failed to update profile.");
-            }
-        } catch (error) {
-            console.error("更新失敗:", error);
-        }
-    }
-
-    window.switchTab = function(evt, tabName){
-        document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
-        document.querySelectorAll(".tab-btn").forEach(t => t.classList.remove("active"));
-        document.getElementById(tabName).classList.add("active");
-        if (evt) evt.currentTarget.classList.add("active");
-        else document.querySelector(`.tab-btn[onclick*="${tabName}"]`).classList.add("active");
-    }
-
-    const BASE_URL   = 'http://localhost:3000';
-    let activeChatroomId = null;
-
-    //  載入聊天室列表 
-    async function loadChatrooms() {
-        const token = localStorage.getItem('jwtToken');
-        const res   = await fetch(`${BASE_URL}/chatroom/list/${currentUserId}`, {
-            headers: { 'Authorization': `jwt ${token}` }
-        });
-        const data  = await res.json();
-        const rooms = Array.isArray(data) ? data : (data.data || []);
-
-        const chatList = document.getElementById('chatList');
-        chatList.innerHTML = '';
-        if (rooms.length === 0) {
-            chatList.innerHTML = '<p style="padding:15px;color:#888;font-size:13px;">No conversations yet.</p>';
-            return;
-        }
-
-        rooms.forEach(room => {
-            const otherNickname = room.seller_id == currentUserId
-                ? (room.buyer_nickname  || `User #${room.buyer_id}`)
-                : (room.seller_nickname || `User #${room.seller_id}`);
-            const otherInitial = otherNickname.charAt(0).toUpperCase();
-
-            const div = document.createElement('div');
-            div.className = 'chat-user';
-            div.dataset.chatroomId = room.chatroom_id;
-            div.innerHTML = `
-                <div style="width:40px;height:40px;border-radius:50%;background:#8367C7;color:white;
-                    display:flex;align-items:center;justify-content:center;font-weight:bold;
-                    margin-right:10px;flex-shrink:0;">
-                    ${otherInitial}
-                </div>
-                <div style="overflow:hidden;">
-                    <div style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                        ${otherNickname}
-                    </div>
-                </div>
-            `;
-            div.addEventListener('click', () => openChatroom(room));
-            chatList.appendChild(div);
-        });
-    }
-
-    // 開啟特定聊天室 
-    async function openChatroom(room) {
-        activeChatroomId = room.chatroom_id;
-        document.querySelectorAll('.chat-user').forEach(el =>
-            el.classList.toggle('active', el.dataset.chatroomId == room.chatroom_id));
-
-        const otherNickname = room.seller_id == currentUserId
-            ? (room.buyer_nickname  || `User #${room.buyer_id}`)
-            : (room.seller_nickname || `User #${room.seller_id}`);
-        const chatHeader = document.getElementById('hubChatHeader');
-        chatHeader.innerHTML = `<div><strong>${otherNickname}</strong></div>`;
-
-        const token = localStorage.getItem('jwtToken');
-        const res   = await fetch(`${BASE_URL}/chatroom/${room.chatroom_id}/messages`, {
-            headers: { 'Authorization': `jwt ${token}` }
-        });
-        const data = await res.json();
-        const msgs = Array.isArray(data) ? data : (data.data || []);
-        renderMessages(msgs, room);
-    }
-
-    function renderMessages(msgs, room) {
-        const body        = document.getElementById('hubChatBody');
-        const noticeArea  = document.getElementById('hubReserveNotice');
-        body.innerHTML = '';
-        if (noticeArea) noticeArea.innerHTML = '';
-
-        let latestReserve = null; 
-
-        msgs.forEach(msg => {
-            const isMe = msg.sender_id == currentUserId;
-
-            if (msg.message_type === 'item_context') {
-                const d = JSON.parse(msg.message_content || '{}');
-                const sysDiv = document.createElement('div');
-                sysDiv.style.cssText = 'text-align:center;padding:6px 0;margin:6px 0;';
-                sysDiv.innerHTML = `
-                    <a href="item_detail.html?id=${d.item_id}&type=${d.item_type}"
-                    style="display:inline-flex;align-items:center;gap:8px;text-decoration:none;
-                            background:#f0edfa;border-radius:20px;padding:7px 16px;">
-                        <span style="font-size:14px;">📦</span>
-                        <span style="font-weight:700;color:var(--primary-purple);font-size:13px;">${d.item_title}</span>
-                        ${d.item_price
-                            ? `<span style="color:#aaa;font-size:12px;">·</span>
-                            <span style="color:var(--primary-purple);font-size:13px;font-weight:700;">${d.item_price}</span>`
-                            : ''}
-                    </a>`;
-                body.appendChild(sysDiv);
-                return;
-            }
-
-            if (msg.message_type === 'reserve_request') {
-                latestReserve = msg; 
-                return;     
-            }
-
-            const wrapper = document.createElement('div');
-            wrapper.className = `msg-wrapper ${isMe ? 'me' : 'other'}`;
-            wrapper.innerHTML = `<div class="msg-bubble">${msg.message_content}</div>`;
-            body.appendChild(wrapper);
-        });
-
-        if (latestReserve && noticeArea) {
-            noticeArea.appendChild(buildReserveCard(latestReserve, room));
-        }
-
-        body.scrollTop = body.scrollHeight;
-    }
-
-    // Reserve 申請卡片 
-    function buildReserveCard(msg, room) {
-        const data     = JSON.parse(msg.message_content || '{}');
-        const isSeller = currentUserId == room.seller_id;
-        const status   = data.status || 'pending';
-
-        const card = document.createElement('div');
-        card.id    = `reserve-card-${msg.message_id}`;
-        card.style.cssText = `
-            background:#faf8ff;
-            border-bottom:2px solid #e0d7f5;
-            padding:10px 20px;
-            width:100%;`;
-        const statusBadge = {
-            pending:   '<span style="color:#F2994A;font-weight:700;">⏳ Pending</span>',
-            accepted:  '<span style="color:#27AE60;font-weight:700;">✅ Accepted</span>',
-            declined:  '<span style="color:#828282;font-weight:700;">❌ Declined</span>',
-            withdrawn: '<span style="color:#828282;font-weight:700;">↩ Withdrawn</span>'
-        }[status] || '';
-
-        let actions = '';
-        if (status === 'pending') {
-            if (isSeller) {
-                actions = `
-                    <div style="display:flex;gap:8px;margin-top:10px;">
-                        <button onclick="respondReserve(${msg.message_id},'decline')"
-                            style="flex:1;padding:8px;border:1px solid #ccc;border-radius:8px;
-                                background:white;cursor:pointer;font-weight:700;color:#666;">
-                            Decline
-                        </button>
-                        <button onclick="respondReserve(${msg.message_id},'accept')"
-                            style="flex:1;padding:8px;border:none;border-radius:8px;
-                                background:var(--primary-purple);color:white;cursor:pointer;font-weight:700;">
-                            Accept ✓
-                        </button>
-                    </div>`;
-            } else {
-                actions = `
-                    <button onclick="respondReserve(${msg.message_id},'withdraw')"
-                        style="width:100%;margin-top:10px;padding:8px;border:1px solid #ccc;
-                            border-radius:8px;background:white;cursor:pointer;color:#666;font-weight:700;">
-                        ↩ Withdraw Request
-                    </button>`;
-            }
-        }
-
-        card.innerHTML = `
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-                <span style="font-size:12px;color:#888;">📦 Reserve Request</span>
-                <button onclick="toggleReserveCard(this)" 
-                    style="background:none;border:none;cursor:pointer;color:#aaa;font-size:16px;">▲</button>
-            </div>
-            <div class="reserve-card-body">
-                <div style="font-weight:700;margin:6px 0;font-size:14px;">
-                    <a href="item_detail.html?id=${data.item_id}&type=${data.item_type}"
-                    style="color:#333;text-decoration:none;">${data.item_title}</a>
-                </div>
-                <div style="font-size:12px;color:#555;">
-                    ${isSeller
-                        ? `<strong>${data.buyer_name}</strong> wants to reserve this item.`
-                        : `You sent a reserve request for this item.`}
-                </div>
-                <div style="margin-top:6px;">${statusBadge}</div>
-                ${actions}
-            </div>`;
-
-        return card;
-    }
-
-    window.toggleReserveCard = function(btn) {
-        const body = btn.closest('div').nextElementSibling;
-        const collapsed = body.style.display === 'none';
-        body.style.display = collapsed ? '' : 'none';
-        btn.textContent    = collapsed ? '▲' : '▼';
-    };
-
-    // Reserve 回應 
-    window.respondReserve = async function(messageId, action) {
-        const token = localStorage.getItem('jwtToken');
-        try {
-            const res = await fetch(`${BASE_URL}/chatroom/reserve/respond`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `jwt ${token}` },
-                body: JSON.stringify({ message_id: messageId, action, responder_id: currentUserId })
-            });
-            const data = await res.json();
-            if (!data.success) throw new Error(data.error);
-            const room = document.querySelector('.chat-user.active');
-            if (room) room.click();
-        } catch (err) {
-            alert("Action failed: " + err.message);
-        }
-    };
-
-    // 從 item_detail 跳轉時自動開啟聊天室
-    async function openOrCreateChatFromItem(context) {
-        const token = localStorage.getItem('jwtToken');
-        try {
-            const res = await fetch(`${BASE_URL}/chatroom/find-or-create`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `jwt ${token}` },
-                body: JSON.stringify({
-                    seller_id:  context.seller_id,
-                    buyer_id:   currentUserId,
-                    item_id:    context.item_id,
-                    item_type:  context.item_type,
-                    item_title: context.item_title,
-                    item_price: context.item_price || ''
-                })
-            });
-
-            const raw = await res.text();
-            let data;
-            try { data = JSON.parse(raw); }
-            catch { console.error('find-or-create non-JSON response:', raw); return; }
-
-            console.log('find-or-create result:', data);
-            if (!data.success) { console.error('find-or-create failed:', data); return; }
-
-            const chatroomId = data.chatroom_id;
-
-            activeChatroomId = chatroomId;
-
-            document.getElementById('hubChatHeader').innerHTML = `
-                <div>
-                    <strong>${context.seller_name || 'User'}</strong>
-                    <a href="item_detail.html?id=${context.item_id}&type=${context.item_type}"
-                    style="display:block;font-size:11px;color:var(--primary-purple);
-                            text-decoration:none;margin-top:2px;">
-                        📦 ${context.item_title}${context.item_price ? '  ·  ' + context.item_price : ''}
-                    </a>
-                </div>`;
-
-            const msgRes = await fetch(`${BASE_URL}/chatroom/${chatroomId}/messages`, {
-                headers: { 'Authorization': `jwt ${token}` }
-            });
-            const msgRaw = await msgRes.text();
-            let msgData;
-            try { msgData = JSON.parse(msgRaw); } catch { msgData = []; }
-            const msgs = Array.isArray(msgData) ? msgData : (msgData.data || []);
-
-            const fakeRoom = { chatroom_id: chatroomId, seller_id: context.seller_id, buyer_id: currentUserId };
-            renderMessages(msgs, fakeRoom);
-
-            await loadChatrooms();
-            document.querySelectorAll('.chat-user').forEach(el => {
-                el.classList.toggle('active', el.dataset.chatroomId == chatroomId);
-            });
-
-        } catch (err) {
-            console.error('openOrCreateChatFromItem error:', err);
-        }
-    }
-
-    window.sendChatMessage = async function() {
-        const input = document.getElementById('chatInput');
-        const text  = input.value.trim();
-        if (!text || !activeChatroomId) return;
-        input.value = '';
-
-        const token = localStorage.getItem('jwtToken');
-        await fetch(`${BASE_URL}/message/send`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `jwt ${token}` },
-            body: JSON.stringify({
-                chatroom_id:     activeChatroomId,
-                sender_id:       currentUserId,
-                message_content: text,
-                message_type:    'text'
-            })
-        });
-
-        const activeRoom = document.querySelector('.chat-user.active');
-        if (activeRoom) activeRoom.click();
-    };
-</script>
+<script type="module" src="js/profile.js"></script>
 
 </body>
 </html>
