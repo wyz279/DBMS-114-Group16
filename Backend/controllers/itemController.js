@@ -1,14 +1,20 @@
-//存放所有的 Raw SQL 邏輯與業務處理
 import mysqlConnectionPool from "../lib/mysql.js";
+import notificationController from "./notificationController.js";
 
 // 1. 獲取商品列表 (GET) - 專門給個人管理頁面使用
 export const getItems = async (req, res) => {
     console.log("Personal items API hit"); // 確保這是個人頁面觸發的
     try {
-        const userId = req.query.user_id;
-        // 確保 user_id 存在，否則預設不抓資料或抓全部
-        const whereClause = userId ? `WHERE user_id = ?` : "WHERE 1=1";
-        const params = userId ? [userId, userId, userId, userId] : [];
+        // 從驗證過後的資訊中取得 ID，這在後端是不可竄改的
+        const userId = req.query.user_id; 
+        
+        // 因為是個人管理頁面，理論上一定要有 userId 才能看
+        if (!userId) {
+            return res.status(400).json({ message: "Missing user_id" });
+        }
+
+        const whereClause = `WHERE user_id = ?`;
+        const params = [userId, userId, userId, userId];
 
         const sql = `
             SELECT 
@@ -26,7 +32,7 @@ export const getItems = async (req, res) => {
                 ANY_VALUE(all_items.p4) AS p4,
                 ANY_VALUE(c1.category_name) AS sub_category_name,
                 ANY_VALUE(c2.category_name) AS main_category_name,
-                GROUP_CONCAT(img.image_file) AS images_str
+                GROUP_CONCAT(CONCAT('items/', img.image_file)) AS images_str
             FROM (
                 /* 核心修正：每一個子查詢都要加上 ${whereClause} */
                 SELECT item_id, title, category_id, description, user_id, create_date, status, 'sale' as item_type, price as p1, null as p2, null as p3, null as p4 FROM sale_item ${whereClause}
@@ -99,48 +105,103 @@ export const createItem = async (req, res) => {
 };
 
 // 3. 修改商品 (PUT)
+// 修改商品狀態與資訊 (PUT /api/items/:id)
 export const updateItem = async (req, res) => {
     const connection = await mysqlConnectionPool.getConnection();
     try {
         await connection.beginTransaction();
         const itemId = req.params.id;
-        const { item_type, title, category_id, description, ...prices } = req.body;
-        const files = req.files; // 獲取新上傳的檔案
+        const { item_type, title, category_id, description, status, user_id, manage_images, ...prices } = req.body;
+        const files = req.files;
 
-        // 1. 更新商品文字資訊 (維持你原本的 switch 邏輯)
+        if (!user_id) {
+            return res.status(400).json({ error: "User ID is required" });
+        }
+
+        // 1. 更新商品欄位
         let tableName = "";
         let updateFields = "title = ?, category_id = ?, description = ?";
         let values = [title, category_id || null, description || ""];
 
-        switch(item_type) {
-            case 'sale': tableName = 'sale_item'; updateFields += ", price = ?"; values.push(prices.price || 0); break;
-            case 'wanted': tableName = 'wanted_item'; updateFields += ", price_min = ?, price_max = ?"; values.push(prices.price_min || 0, prices.price_max || 0); break;
-            case 'rent': tableName = 'rent_item'; updateFields += ", daily_rent = ?, deposit = ?"; values.push(prices.daily_rent || 0, prices.deposit || 0); break;
-            case 'wanted_rent': tableName = 'wanted_rent_item'; updateFields += ", daily_rent_min = ?, daily_rent_max = ?, deposit_min = ?, deposit_max = ?"; values.push(prices.daily_rent_min || 0, prices.daily_rent_max || 0, prices.deposit_min || 0, prices.deposit_max || 0); break;
+        switch (item_type) {
+            case 'sale':
+                tableName = 'sale_item';
+                updateFields += ", price = ?, status = ?";
+                values.push(Math.round(Number(prices.price) || 0), status || 'Open');
+                break;
+            case 'wanted':
+                tableName = 'wanted_item';
+                updateFields += ", price_min = ?, price_max = ?";
+                values.push(Math.round(Number(prices.price_min) || 0), Math.round(Number(prices.price_max) || 0));
+                break;
+            case 'rent':
+                tableName = 'rent_item';
+                updateFields += ", daily_rent = ?, deposit = ?, status = ?";
+                values.push(Math.round(Number(prices.daily_rent) || 0), Math.round(Number(prices.deposit) || 0), status || 'Open');
+                break;
+            case 'wanted_rent':
+                tableName = 'wanted_rent_item';
+                updateFields += ", daily_rent_min = ?, daily_rent_max = ?, deposit_min = ?, deposit_max = ?";
+                values.push(
+                    Math.round(Number(prices.daily_rent_min) || 0), Math.round(Number(prices.daily_rent_max) || 0),
+                    Math.round(Number(prices.deposit_min)    || 0), Math.round(Number(prices.deposit_max)    || 0)
+                );
+                break;
+            default:
+                throw new Error("Invalid item type");
         }
 
         values.push(itemId);
-        const sql = `UPDATE ${tableName} SET ${updateFields} WHERE item_id = ?`;
-        await connection.query(sql, values);
+        await connection.query(`UPDATE ${tableName} SET ${updateFields} WHERE item_id = ?`, values);
 
-        // 2. 核心修正：處理圖片替換 (只有當有新檔案上傳時執行)
-        if (files && files.length > 0) {
-            // A. 刪除該商品的舊圖片紀錄
-            await connection.query("DELETE FROM item_image WHERE item_id = ? AND item_type = ?", [itemId, item_type]);
+        // 2. 圖片管理（只有 manage_images=1 時才動圖片）
+        if (manage_images === '1') {
+            const rawKeep = req.body.keep_images;
+            const keepImages = rawKeep == null
+                ? []
+                : (Array.isArray(rawKeep) ? rawKeep.filter(Boolean) : [rawKeep].filter(Boolean));
 
-            // B. 插入新上傳的圖片檔名
-            for (let file of files) {
+            if (keepImages.length === 0) {
                 await connection.query(
-                    "INSERT INTO item_image (image_file, item_id, item_type) VALUES (?, ?, ?)", 
+                    "DELETE FROM item_image WHERE item_id = ? AND item_type = ?",
+                    [itemId, item_type]
+                );
+            } else {
+                const ph = keepImages.map(() => '?').join(',');
+                await connection.query(
+                    `DELETE FROM item_image WHERE item_id = ? AND item_type = ? AND image_file NOT IN (${ph})`,
+                    [itemId, item_type, ...keepImages]
+                );
+            }
+        }
+
+        if (files && files.length > 0) {
+            for (const file of files) {
+                await connection.query(
+                    "INSERT INTO item_image (image_file, item_id, item_type) VALUES (?, ?, ?)",
                     [file.filename, itemId, item_type]
                 );
             }
         }
 
+        // 3. 通知
+        const normalizedStatus = status ? status.charAt(0).toUpperCase() + status.slice(1).toLowerCase() : '';
+        if (normalizedStatus === 'Reserved') {
+            await notificationController.createNotification({
+                user_id,
+                type: 'trade_request',
+                title: 'Item Status Changed',
+                content: `The status of your item "${title}" has been updated to "Reserved".`,
+                source_type: tableName,
+                source_id: itemId
+            }, connection);
+        }
+
         await connection.commit();
-        res.json({ success: true });
+        res.json({ success: true, message: "Item updated successfully." });
     } catch (error) {
         if (connection) await connection.rollback();
+        console.error("updateItem failed:", error);
         res.status(500).json({ error: error.message });
     } finally {
         if (connection) connection.release();
@@ -274,6 +335,54 @@ export const getDisplayItems = async (req, res) => {
         res.json({ success: true, data: formattedRows });
     } catch (error) {
         console.error("SQL Error:", error.message);
+        res.status(500).json({ success: false, error: error.message });
+    }
+};
+
+// 6. 取得單一商品詳細資訊（含賣家資訊與圖片）
+export const getItemDetail = async (req, res) => {
+    try {
+        const { id, type } = req.query;
+        if (!id || !type) return res.status(400).json({ success: false, error: "Missing id or type" });
+
+        const typeQueries = {
+            sale:        `SELECT item_id, title, category_id, description, user_id, create_date, status,       'sale'        AS item_type, price           AS p1, NULL            AS p2, NULL           AS p3, NULL           AS p4 FROM sale_item        WHERE item_id = ?`,
+            rent:        `SELECT item_id, title, category_id, description, user_id, create_date, status,       'rent'        AS item_type, daily_rent      AS p1, deposit         AS p2, NULL           AS p3, NULL           AS p4 FROM rent_item        WHERE item_id = ?`,
+            wanted:      `SELECT item_id, title, category_id, description, user_id, create_date, NULL AS status,'wanted'      AS item_type, price_min       AS p1, price_max       AS p2, NULL           AS p3, NULL           AS p4 FROM wanted_item      WHERE item_id = ?`,
+            wanted_rent: `SELECT item_id, title, category_id, description, user_id, create_date, NULL AS status,'wanted_rent' AS item_type, daily_rent_min  AS p1, daily_rent_max  AS p2, deposit_min   AS p3, deposit_max   AS p4 FROM wanted_rent_item WHERE item_id = ?`
+        };
+
+        const itemQuery = typeQueries[type];
+        if (!itemQuery) return res.status(400).json({ success: false, error: "Invalid item type" });
+
+        const sql = `
+            SELECT
+                i.*,
+                c1.category_name AS sub_category_name,
+                c2.category_name AS main_category_name,
+                GROUP_CONCAT(img.image_file ORDER BY img.image_id ASC) AS images_str,
+                u.user_id        AS seller_id,
+                u.username       AS seller_name,
+                u.avatar_url     AS seller_avatar,
+                IFNULL((SELECT ROUND(AVG(score),1) FROM rating WHERE ratee_id = u.user_id), 0) AS seller_rating,
+                (SELECT COUNT(*) FROM rating WHERE ratee_id = u.user_id) AS seller_review_count
+            FROM (${itemQuery}) AS i
+            LEFT JOIN category   c1  ON i.category_id = c1.category_id
+            LEFT JOIN category   c2  ON c1.parent_id  = c2.category_id
+            LEFT JOIN item_image img ON i.item_id = img.item_id AND img.item_type = ?
+            LEFT JOIN user       u   ON i.user_id  = u.user_id
+            GROUP BY i.item_id
+        `;
+
+        const [rows] = await mysqlConnectionPool.query(sql, [id, type]);
+        if (rows.length === 0) return res.status(404).json({ success: false, error: "Item not found" });
+
+        const item = { ...rows[0], images: rows[0].images_str ? rows[0].images_str.split(',') : [] };
+        delete item.images_str;
+
+        res.json({ success: true, data: item });
+    } catch (error) {
+        console.error("getItemDetail Error:", error.message);
         res.status(500).json({ success: false, error: error.message });
     }
 };

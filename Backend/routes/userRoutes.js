@@ -1,11 +1,12 @@
 // routes/userRoutes.js
 import express from 'express';
 import pool from '../lib/mysql.js';
+import passport from "passport";
 
 const router = express.Router();
 
-// [GET] 取得個人資料 (進化版：自動計算平均評分！)
-router.get('/:id', async (req, res) => {
+// [GET] 取得個人資料 (自動計算平均評分與評分總數喵！)
+router.get('/:id', passport.authenticate("jwt", { session: false }), async (req, res) => {
   try {
     const userId = req.params.id;
     // 使用子查詢同時抓取使用者資料，並計算 rating 表中該使用者的平均分數 (AVG) 與評分總數 (COUNT)
@@ -25,6 +26,7 @@ router.get('/:id', async (req, res) => {
     }
 
     const userData = rows[0];
+    delete userData.password; // 移除密碼
     // 處理數值：如果沒人評分就給 0.0，並取小數點後一位
     userData.avg_rating = userData.avg_rating ? parseFloat(userData.avg_rating).toFixed(1) : "0.0";
 
@@ -35,7 +37,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // [PUT] 更新個人資料 (含簡介與頭像)
-router.put('/:id', async (req, res) => {
+router.put('/:id', passport.authenticate("jwt", { session: false }), async (req, res) => {
   try {
     const { username, nickname, phone, email, bio, avatar_url } = req.body;
     const [result] = await pool.execute(
@@ -50,7 +52,7 @@ router.put('/:id', async (req, res) => {
 });
 
 // [GET] 取得使用者收到的評價紀錄
-router.get('/:id/ratings', async (req, res) => {
+router.get('/:id/ratings', passport.authenticate("jwt", { session: false }), async (req, res) => {
   try {
     const userId = req.params.id;
     const sql = `
@@ -68,18 +70,39 @@ router.get('/:id/ratings', async (req, res) => {
 });
 
 // [GET] 取得個人的上架商品 (整合四張子表)
-router.get('/:id/items', async (req, res) => {
+router.get('/:id/items', passport.authenticate("jwt", { session: false }), async (req, res) => {
   try {
     const userId = req.params.id;
-    // 🌟 確保每一條 SELECT 都有拿 image_url
+    // 融合隊友的新架構，並將圖片欄位 alias 為 image_url 以配合前端
     const sql = `
-      SELECT item_id, title, price as display_price, 'sale' as item_type, status, create_date, image_url FROM sale_item WHERE user_id = ?
+      SELECT
+        si.item_id, si.title, si.price AS display_price,
+        NULL AS p_min, si.price AS p_max, NULL AS p3_min, NULL AS p3_max,
+        'sale' AS item_type, si.status, si.create_date,
+        (SELECT image_file FROM item_image WHERE item_id = si.item_id AND item_type = 'sale' ORDER BY image_id ASC LIMIT 1) AS image_url
+      FROM sale_item si WHERE si.user_id = ?
       UNION ALL
-      SELECT item_id, title, daily_rent as display_price, 'rent' as item_type, status, create_date, image_url FROM rent_item WHERE user_id = ?
+      SELECT
+        ri.item_id, ri.title, ri.daily_rent AS display_price,
+        NULL AS p_min, ri.daily_rent AS p_max, NULL AS p3_min, NULL AS p3_max,
+        'rent' AS item_type, ri.status, ri.create_date,
+        (SELECT image_file FROM item_image WHERE item_id = ri.item_id AND item_type = 'rent' ORDER BY image_id ASC LIMIT 1) AS image_url
+      FROM rent_item ri WHERE ri.user_id = ?
       UNION ALL
-      SELECT item_id, title, price_max as display_price, 'wanted' as item_type, 'Open' as status, create_date, image_url FROM wanted_item WHERE user_id = ?
+      SELECT
+        wi.item_id, wi.title, wi.price_max AS display_price,
+        wi.price_min AS p_min, wi.price_max AS p_max, NULL AS p3_min, NULL AS p3_max,
+        'wanted' AS item_type, 'Open' AS status, wi.create_date,
+        NULL AS image_url
+      FROM wanted_item wi WHERE wi.user_id = ?
       UNION ALL
-      SELECT item_id, title, daily_rent_max as display_price, 'wanted_rent' as item_type, 'Open' as status, create_date, image_url FROM wanted_rent_item WHERE user_id = ?
+      SELECT
+        wri.item_id, wri.title, wri.daily_rent_max AS display_price,
+        wri.daily_rent_min AS p_min, wri.daily_rent_max AS p_max,
+        wri.deposit_min AS p3_min, wri.deposit_max AS p3_max,
+        'wanted_rent' AS item_type, 'Open' AS status, wri.create_date,
+        NULL AS image_url
+      FROM wanted_rent_item wri WHERE wri.user_id = ?
       ORDER BY create_date DESC
     `;
     const [rows] = await pool.execute(sql, [userId, userId, userId, userId]);
@@ -90,7 +113,7 @@ router.get('/:id/items', async (req, res) => {
 });
 
 // [GET] 取得個人的交易紀錄 (聯集查詢商品名稱)
-router.get('/:id/transactions', async (req, res) => {
+router.get('/:id/transactions', passport.authenticate("jwt", { session: false }), async (req, res) => {
   try {
     const userId = req.params.id;
     const sql = `
@@ -112,7 +135,7 @@ router.get('/:id/transactions', async (req, res) => {
 });
 
 // [POST] 確認交易完成 (雙方確認機制)
-router.post('/transaction/:t_id/confirm', async (req, res) => {
+router.post('/transaction/:t_id/confirm', passport.authenticate("jwt", { session: false }), async (req, res) => {
     try {
         const { userId } = req.body; 
         const t_id = req.params.t_id;
@@ -158,12 +181,22 @@ router.post('/transaction/:t_id/confirm', async (req, res) => {
     }
 });
 
-// [POST] 新增評價
-router.post('/rating', async (req, res) => {
+// [POST] 新增評價 (自動發送全英文通知給對方！)
+router.post('/rating', passport.authenticate("jwt", { session: false }), async (req, res) => {
   try {
     const { transaction_id, rater_id, ratee_id, score, comment } = req.body;
+    
+    // 1. 寫入評價資料表
     const sql = `INSERT INTO rating (transaction_id, rater_id, ratee_id, score, comment) VALUES (?, ?, ?, ?, ?)`;
-    await pool.execute(sql, [transaction_id, rater_id, ratee_id, score, comment]);
+    const [result] = await pool.execute(sql, [transaction_id, rater_id, ratee_id, score, comment]);
+    const ratingId = result.insertId;
+    
+    // 2. 自動寄送通知給「收到評價的人」 (用英文標題與內文！)
+    const notifSql = `
+      INSERT INTO notification (user_id, type, title, content, is_read, source_type, source_id) 
+      VALUES (?, 'review_received', 'New Rating Received', 'Someone has left a new rating for your transaction.', FALSE, 'Rating', ?)
+    `;
+    await pool.execute(notifSql, [ratee_id, ratingId]);
     
     res.json({ success: true, message: 'Rating submitted successfully!' });
   } catch (error) {
@@ -171,12 +204,22 @@ router.post('/rating', async (req, res) => {
   }
 });
 
-// [POST] 提交檢舉案件 (預設狀態為 pending)
-router.post('/report', async (req, res) => {
+// [POST] 提交檢舉案件 (自動發送全英文受理通知給檢舉人！)
+router.post('/report', passport.authenticate("jwt", { session: false }), async (req, res) => {
   try {
     const { reporter_id, reported_user_id, transaction_id, reason, comment } = req.body;
+    
+    // 1. 寫入檢舉資料表
     const sql = `INSERT INTO report (reporter_id, reported_user_id, transaction_id, reason, comment, status) VALUES (?, ?, ?, ?, ?, 'pending')`;
-    await pool.execute(sql, [reporter_id, reported_user_id, transaction_id, reason, comment]);
+    const [result] = await pool.execute(sql, [reporter_id, reported_user_id, transaction_id, reason, comment]);
+    const reportId = result.insertId;
+    
+    // 2. 自動寄送通知給「提出檢舉的人」 (用英文標題與內文！)
+    const notifSql = `
+      INSERT INTO notification (user_id, type, title, content, is_read, source_type, source_id) 
+      VALUES (?, 'report_submitted', 'Report Submitted', 'Your report has been submitted successfully and is awaiting admin review.', FALSE, 'Report', ?)
+    `;
+    await pool.execute(notifSql, [reporter_id, reportId]);
     
     res.json({ success: true, message: 'Report submitted successfully. Waiting for review.' });
   } catch (error) {

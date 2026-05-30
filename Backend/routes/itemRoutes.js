@@ -1,28 +1,39 @@
-//這個檔案負責定義 API 的「門牌號碼」
 import express from "express";
 import multer from "multer";
 import path from "path";
 import * as itemController from "../controllers/itemController.js";
+import passport from "passport";
 
 const router = express.Router();
 
-// Multer 設定 (維持在 Route 層處理檔案接收)
 const storage = multer.diskStorage({
-    destination: (req, file, cb) => cb(null, 'uploads/'),
+    destination: (req, file, cb) => cb(null, "uploads/"),
     filename: (req, file, cb) => {
-        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+        const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
         cb(null, uniqueSuffix + path.extname(file.originalname));
     }
 });
-const upload = multer({ storage: storage, limits: { fileSize: 5 * 1024 * 1024 } });
+const upload = multer({ storage, limits: { fileSize: 5 * 1024 * 1024 } });
 
-// 定義路由與 Controller 的對應
-router.get("/", itemController.getItems);
-router.post("/", upload.array("images", 5), itemController.createItem);
-router.put("/:id", upload.array("images", 5), itemController.updateItem);
-router.delete("/:id", itemController.deleteItem);
-router.get("/categories", itemController.getCategories);
-router.get("/display", itemController.getDisplayItems);
+function uploadMiddleware(req, res, next) {
+    upload.array("images", 5)(req, res, (err) => {
+        if (err instanceof multer.MulterError) {
+            if (err.code === 'LIMIT_FILE_SIZE')  return res.status(400).json({ success: false, error: 'Each image must be under 5 MB.' });
+            if (err.code === 'LIMIT_FILE_COUNT') return res.status(400).json({ success: false, error: 'Maximum 5 images per upload.' });
+            return res.status(400).json({ success: false, error: `Upload error: ${err.message}` });
+        }
+        if (err) return res.status(500).json({ success: false, error: err.message });
+        next();
+    });
+}
+
+router.get("/detail",      itemController.getItemDetail);
+router.get("/categories",  itemController.getCategories);
+router.get("/display",     itemController.getDisplayItems);
+router.get("/",            passport.authenticate("jwt", { session: false }), itemController.getItems);
+router.post("/",           passport.authenticate("jwt", { session: false }), uploadMiddleware, itemController.createItem);
+router.put("/:id",         passport.authenticate("jwt", { session: false }), uploadMiddleware, itemController.updateItem);
+router.delete("/:id",      passport.authenticate("jwt", { session: false }), itemController.deleteItem);
 
 console.log("itemRoutes loaded");
 

@@ -4,7 +4,7 @@ import pool from "../lib/mysql.js";
 export const initPassport = (passport) => {
   const opts = {
     jwtFromRequest: ExtractJwt.fromAuthHeaderWithScheme("jwt"),
-    secretOrKey: 'my_super_secret_key_123',
+    secretOrKey: process.env.PASSPORT_SECRET,
   };
 
   passport.use(

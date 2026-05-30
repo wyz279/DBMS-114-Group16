@@ -6,7 +6,8 @@
     <title>Sell & Share - CampuShare</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="css/global.css">
-    <link rel="stylesheet" href="css/sell.css"> </head>
+    <link rel="stylesheet" href="css/sell.css">
+</head>
 <body>
 
     <header>
@@ -41,7 +42,7 @@
     <main class="main-container">
         <div id="loginRequired" style="display:none; text-align:center; padding:50px;">
             <h2 style="color:#666; margin-bottom:20px;">Please log in to upload items</h2>
-            <a href="login_signup.html" class="btn-sell">Log In / Sign Up</a>
+            <a href="auth.html" class="btn-sell">Log In / Sign Up</a>
         </div>
         <div class="sell-container" id="sellContainer">
             <h1 class="sell-title">Upload Your Item</h1>
@@ -49,28 +50,27 @@
             <form id="sellForm">
                 <div class="form-grid">
                     <div class="form-group full-width">
-                        <label>Product Image</label>
+                        <label>
+                            Product Images
+                            <span style="font-size:12px;color:#888;font-weight:400;"> — min 1, max 5 (optional for ISO listings)</span>
+                        </label>
+                        <div id="sellImagePreviewContainer"
+                            style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;min-height:0;"></div>
                         <div class="image-upload-box" id="uploadBox">
                             <i class="fas fa-cloud-upload-alt"></i>
-                            <span>Click to upload images</span>
-                            <input type="file" id="fileInput" hidden accept="image/*" multiple>
+                            <span id="uploadBoxHint">Click to add images</span>
                         </div>
                     </div>
 
                     <div class="form-group full-width">
                         <label>What are you listing?</label>
-                        <input type="text" placeholder="e.g. Calculus Textbook, Vintage Sweater" required>
+                        <input type="text" id="itemTitle" placeholder="e.g. Calculus Textbook, Vintage Sweater" required>
                     </div>
 
                     <div class="form-group">
                         <label>Category</label>
-                        <select required>
-                            <option value="">Select Category</option>
-                            <option value="clothing">Clothing</option>
-                            <option value="accessories">Accessories</option>
-                            <option value="cosmetics">Cosmetics</option>
-                            <option value="books">Books</option>
-                            <option value="electronics">Electronics</option>
+                        <select id="categorySelect" required>
+                            <option value="">Loading categories...</option>
                         </select>
                     </div>
 
@@ -95,9 +95,20 @@
                             <span>-</span>
                             <input type="number" id="isoMax" placeholder="Max" style="width: 45%;">
                         </div>
-                        <div id="depositGroup" style="display: none; margin-top: 10px;">
+                        <div id="depositGroup" style="display: none; margin-top: 14px;">
                             <label>Deposit (TWD)</label>
-                            <input type="number" id="depositVal" placeholder="Security Deposit Amount" min="0">
+                            <div style="display: flex; align-items: center; gap: 14px;">
+                                <input type="number" id="depositVal" placeholder="Security Deposit Amount" min="0">
+                            </div>
+                        </div>
+
+                        <div id="isoRentDepositGroup" style="display: none; margin-top: 14px;">
+                            <label style="font-weight: 700; font-size: 14px; display: block; margin-bottom: 8px;">Deposit Range (TWD)</label>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <input type="number" id="isoDepositMin" placeholder="Min" style="width: 45%; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 14px; background-color: var(--light-gray);" min="0">
+                                <span>-</span>
+                                <input type="number" id="isoDepositMax" placeholder="Max" style="width: 45%; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 14px; background-color: var(--light-gray);" min="0">
+                            </div>
                         </div>
                     </div>
 
@@ -118,10 +129,6 @@
         <p style="margin-top:10px; font-size:12px; opacity:0.6;">&copy; 2026 CampuShare. All rights reserved.</p>
     </footer>
 
-<<<<<<< Updated upstream
-    <script src="js/main.js"></script>
-    <script src="js/sell.js"></script>
-=======
     <script type="module" src="js/sell.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
@@ -160,6 +167,5 @@
             }
         });
     </script>
->>>>>>> Stashed changes
 </body>
 </html>

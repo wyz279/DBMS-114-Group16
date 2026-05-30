@@ -1,6 +1,4 @@
-/* ========================================
-   全局 CSS 變量和基礎樣式
-   ======================================== */
+/* 全局 CSS 變量和基礎樣式 */
 :root {
     --deep-purple: #6F42C1;
     --primary-purple: #8367C7;
@@ -16,9 +14,7 @@
     --shadow-lg: 0 8px 25px rgba(0,0,0,0.15);
 }
 
-/* ========================================
-   基礎重置
-   ======================================== */
+/* 基礎重置 */
 * {
     margin: 0;
     padding: 0;
@@ -37,9 +33,7 @@ body {
     min-width: 1200px;
 }
 
-/* ========================================
-   通用 Header 樣式
-   ======================================== */
+/* 通用 Header 樣式 */
 header {
     display: flex;
     align-items: center;
@@ -88,9 +82,7 @@ header {
     color: var(--text-muted);
 }
 
-/* ========================================
-   Header 動作區 (頭像、訊息、登入)
-   ======================================== */
+/* Header 動作區 (頭像、訊息、登入)*/
 .header-actions {
     display: flex;
     align-items: center;
@@ -113,7 +105,7 @@ header {
 .avatar-circle img {
     width: 100%;
     height: 100%;
-    object-fit: cover; /* 關鍵：保持比例並填滿 */
+    object-fit: cover; 
 }
 
 .avatar-circle:hover { transform: scale(1.1); }
@@ -158,9 +150,7 @@ header {
     padding: 10px 25px;
 }
 
-/* ========================================
-   全站通用導覽列 (橫向平分且變高)
-   ======================================== */
+/* 全站通用導覽列 */
 nav {
     display: flex;
     align-items: center;
@@ -193,9 +183,7 @@ nav a.active {
     color: var(--primary-purple);
 }
 
-/* ========================================
-   全站通用 Filter Bar (膠囊導覽列)
-   ======================================== */
+/* 全站通用 Filter Bar (膠囊導覽列) */
 .filter-bar {
     padding: 15px 5%;
     background-color: #fff;
@@ -232,6 +220,29 @@ nav a.active {
     background-color: #e5e5e5;
 }
 
+/* 子分類膠囊列 */
+.subcategory-bar {
+    padding: 8px 5%;
+    background-color: #fafafa;
+    border-bottom: 1px solid #f0f0f0;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    overflow-x: auto;
+    white-space: nowrap;
+}
+
+.subcategory-bar.visible {
+    display: flex;
+}
+
+.subcategory-bar::-webkit-scrollbar { display: none; }
+
+.chip.category-parent.expanded::after {
+    content: ' ▾';
+    font-size: 10px;
+}
+
 /* 激活狀態 (紫色背景 + 白色文字) */
 .chip.active {
     background-color: var(--primary-purple);
@@ -263,9 +274,7 @@ nav a.active {
     color: white !important;
 }
 
-/* ========================================
-   訊息下拉選單與聊天小方框
-   ======================================== */
+/* 訊息下拉選單與聊天小方框 */
 .msg-dropdown {
     display: none;
     position: absolute;
@@ -277,6 +286,7 @@ nav a.active {
     padding: 15px;
 }
 .msg-dropdown.active { display: block; }
+
 .notification-badge {
     position: absolute; top: -5px; right: -5px;
     background: #E91E63; color: white;
@@ -300,9 +310,7 @@ nav a.active {
 
 .chat-input input { flex: 1; border: none; background: #eee; padding: 8px; border-radius: 20px; outline: none; }
 
-/* ========================================
-   Footer 樣式
-   ======================================== */
+/* Footer 樣式 */
 footer {
     background-color: var(--primary-purple);
     color: var(--white);
@@ -321,32 +329,28 @@ footer {
     text-decoration: none;
     transition: all 0.2s;
 }
-
 .btn-logout:hover {
     background-color: var(--primary-purple);
     color: white;
 }
 
-/* --- 訊息圖示與通知點 --- */
-.msg-dropdown-container {
-    position: relative;
-    display: flex;
-    align-items: center;
+/* --- 訊息圖示與通知點 (融合版) --- */
+.icon-btn-group { display: flex; gap: 15px; }
+.icon-container { 
+    position: relative; 
+    cursor: pointer; 
+    color: var(--primary-purple); 
+    font-size: 22px; 
+    padding: 5px; 
+    transition: 0.2s;
 }
-
-.icon-btn {
-    font-size: 22px;
-    color: var(--primary-purple);
-    cursor: pointer;
-    position: relative;
-    padding: 5px;
-}
+.icon-container:hover { color: var(--deep-purple); }
 
 .notification-badge {
     position: absolute;
-    top: 0;
-    right: -2px;
-    background: #FF4D4D;
+    top: -5px;
+    right: -8px;
+    background: #FF4757;
     color: white;
     font-size: 10px;
     padding: 2px 5px;
@@ -355,99 +359,60 @@ footer {
     border: 2px solid white;
 }
 
-/* --- 下拉選單樣式 --- */
-.msg-dropdown {
-    display: none;
-    position: absolute;
-    top: 50px;
-    right: 0;
-    width: 280px;
-    background: white;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.1);
-    border-radius: 15px;
-    overflow: hidden;
-    z-index: 1000;
-    border: 1px solid #f0f0f0;
+/* 通知下拉選單 (Hover顯示) */
+.dropdown-menu { 
+    display: none; 
+    position: absolute; 
+    right: 0; 
+    top: 40px; 
+    width: 300px; 
+    background: white; 
+    border-radius: 12px; 
+    box-shadow: 0 5px 20px rgba(0,0,0,0.15); 
+    border: 1px solid #eee; 
+    z-index: 1000; 
+    overflow: hidden; 
 }
-
-.msg-dropdown.show { display: block; }
-
-.dropdown-header {
-    padding: 15px;
-    font-weight: 900;
-    border-bottom: 1px solid #f5f5f5;
-    color: #333;
+.icon-container:hover .dropdown-menu { display: block; }
+.dropdown-header { 
+    padding: 12px 15px; 
+    background: #f8f9fa; 
+    border-bottom: 1px solid #eee; 
+    font-weight: 900; 
+    font-size: 14px; 
+    color: #333; 
 }
-
-.msg-item {
-    display: flex;
-    padding: 12px 15px;
-    gap: 12px;
-    cursor: pointer;
-    transition: background 0.2s;
+.dropdown-item { 
+    padding: 12px 15px; 
+    border-bottom: 1px solid #f5f5f5; 
+    font-size: 13px; 
+    line-height: 1.4; 
+    transition: 0.2s; 
 }
+.dropdown-item:hover { background: #f0edfa; cursor: pointer; }
 
-.msg-item:hover { background: #f9f7ff; }
+/* 商品預覽卡片 Badge */
+.type-badge { 
+    position: absolute; top: 15px; left: 15px; padding: 4px 10px; 
+    border-radius: 6px; font-size: 11px; font-weight: 900; color: white; 
+    text-transform: uppercase; box-shadow: 0 2px 5px rgba(0,0,0,0.2); z-index: 10;
+}
+.type-badge.sale { background: #8367C7; }
+.type-badge.rent { background: #2A9D95; }
+.type-badge.wanted { background: #FF9800; }
+
+.type-tag { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 10px; font-weight: 900; color: white; }
+.type-tag.buy { background: #8367C7; }
+.type-tag.giveaway { background: #3B86C4; }
+.type-tag.rent { background: #2A9D95; }
+.type-tag.buy-request { background: #5B6BCB; }
+.type-tag.rent-request { background: #f78596; }
 
 /* --- 右下角聊天視窗 (Mini Chat) --- */
 .mini-chat-box {
-    display: none;
-    position: fixed;
-    bottom: 20px;
-    right: 20px;
-    width: 300px;
-    height: 400px;
-    background: white;
-    box-shadow: 0 5px 30px rgba(0,0,0,0.15);
-    border-radius: 15px 15px 0 0;
-    flex-direction: column;
-    z-index: 2000;
-    border: 1px solid #eee;
+    display: none; position: fixed; bottom: 0; right: 80px; width: 300px; height: 400px;
+    background: white; border-radius: 12px 12px 0 0; box-shadow: 0 5px 25px rgba(0,0,0,0.2); z-index: 2000; flex-direction: column;
 }
-
-.chat-header {
-    background: var(--primary-purple);
-    color: white;
-    padding: 12px 15px;
-    border-radius: 15px 15px 0 0;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-weight: 700;
-}
-
-.chat-body {
-    flex: 1;
-    padding: 15px;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    background: #fdfdfd;
-}
-
-.msg-received, .msg-sent {
-    max-width: 80%;
-    padding: 8px 12px;
-    border-radius: 12px;
-    font-size: 13px;
-    line-height: 1.4;
-}
-
-.msg-received { background: #eee; align-self: flex-start; }
-.msg-sent { background: var(--primary-purple-light); color: white; align-self: flex-end; }
-
-.chat-input-area {
-    padding: 10px;
-    border-top: 1px solid #eee;
-    display: flex;
-    gap: 8px;
-}
-
-.chat-input-area input {
-    flex: 1;
-    border: 1px solid #ddd;
-    padding: 8px;
-    border-radius: 20px;
-    outline: none;
-}
+.chat-header { background: var(--primary-purple); color: white; padding: 12px; border-radius: 12px 12px 0 0; display: flex; justify-content: space-between; align-items: center; }
+.chat-body { flex: 1; padding: 15px; overflow-y: auto; background: #f9f9f9; display: flex; flex-direction: column; gap: 10px; }
+.chat-input { display: flex; padding: 10px; border-top: 1px solid #eee; background: white; }

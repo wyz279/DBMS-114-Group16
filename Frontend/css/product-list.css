@@ -30,6 +30,7 @@
     background-color: #E5E5E5;
     border-radius: 8px;
     margin-bottom: 12px;
+    position: relative;
 }
 
 .product-name {
@@ -42,4 +43,16 @@
     font-size: 16px;
     font-weight: 700;
     color: var(--primary-purple);
+}
+
+.type-tag {
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 900;
+    color: white;
+    text-transform: uppercase;
 }

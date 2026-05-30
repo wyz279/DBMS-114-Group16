@@ -13,7 +13,7 @@
     <header>
         <a href="index.html" class="logo">CampuShare</a>
         <div class="search-container">
-            <input type="text" placeholder="Search for items...">
+            <input type="text" id="searchInput" placeholder="Search for items...">
             <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
@@ -34,42 +34,19 @@
     </nav>
 
     <div class="filter-bar">
-        <button class="chip active">All</button>
-        <button class="chip"> Latest</button>
+        <button class="chip active" data-action="all">All</button>
+        <button class="chip" data-action="latest">Latest</button>
         <button class="chip price-sort" id="priceSort" data-order="none">
-            Price <i class="fas fa-sort" style="margin-left: 8px; font-size: 12px; color: #ccc;"></i>
+            Price <i class="fas fa-sort sort-icon" style="margin-left:8px; font-size:12px; color:#ccc;"></i>
         </button>
-        
         <div class="filter-divider"></div>
-
-        <button class="chip">Clothing</button>
-        <button class="chip">Accessories</button>
-        <button class="chip">Cosmetics</button>
-        <button class="chip">Books</button>
-        <button class="chip">Electronics</button>
+        <div id="parentChips" style="display:contents;"></div>
     </div>
+    <div class="subcategory-bar" id="subcategoryBar"></div>
 
     <main class="main-container full-width">
-        <section class="product-grid">
-            <div class="product-card"><div class="product-image"></div><div class="product-name">Product Name</div><div class="product-price">$100</div></div>
-            <div class="product-card"><div class="product-image"></div><div class="product-name">Product Name</div><div class="product-price">$100</div></div>
-            <div class="product-card"><div class="product-image"></div><div class="product-name">Product Name</div><div class="product-price">$100</div></div>
-            <div class="product-card"><div class="product-image"></div><div class="product-name">Product Name</div><div class="product-price">$100</div></div>
-            
-            <div class="product-card"><div class="product-image"></div><div class="product-name">Product Name</div><div class="product-price">$100</div></div>
-            <div class="product-card"><div class="product-image"></div><div class="product-name">Product Name</div><div class="product-price">$100</div></div>
-            <div class="product-card"><div class="product-image"></div><div class="product-name">Product Name</div><div class="product-price">$100</div></div>
-            <div class="product-card"><div class="product-image"></div><div class="product-name">Product Name</div><div class="product-price">$100</div></div>
-
-            <div class="product-card"><div class="product-image"></div><div class="product-name">Product Name</div><div class="product-price">$100</div></div>
-            <div class="product-card"><div class="product-image"></div><div class="product-name">Product Name</div><div class="product-price">$100</div></div>
-            <div class="product-card"><div class="product-image"></div><div class="product-name">Product Name</div><div class="product-price">$100</div></div>
-            <div class="product-card"><div class="product-image"></div><div class="product-name">Product Name</div><div class="product-price">$100</div></div>
-        
-            <div class="product-card"><div class="product-image"></div><div class="product-name">Product Name</div><div class="product-price">$100</div></div>
-            <div class="product-card"><div class="product-image"></div><div class="product-name">Product Name</div><div class="product-price">$100</div></div>
-            <div class="product-card"><div class="product-image"></div><div class="product-name">Product Name</div><div class="product-price">$100</div></div>
-            <div class="product-card"><div class="product-image"></div><div class="product-name">Product Name</div><div class="product-price">$100</div></div>
+        <section class="product-grid" id="productGrid">
+            <!-- Dynamically loaded by rent-page.js -->
         </section>
     </main>
 
@@ -79,6 +56,6 @@
         <p style="margin-top:10px; font-size:12px; opacity:0.6;">&copy; 2026 CampuShare. All rights reserved.</p>
     </footer>
 
-    <script src="js/main.js"></script>
+    <script type="module" src="js/rent-page.js"></script>
 </body>
 </html>

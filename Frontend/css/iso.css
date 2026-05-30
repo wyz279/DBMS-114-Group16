@@ -48,6 +48,9 @@
 }
 
 .iso-post-card {
+    display: block; 
+    text-decoration: none; 
+    color: inherit; 
     background-color: white;
     border-radius: 12px;
     padding: 25px;
@@ -55,6 +58,7 @@
     position: relative;
     transition: transform 0.3s, box-shadow 0.3s;
     border-top: 1px solid #eee;
+    cursor: pointer;
 }
 
 .iso-post-card:hover {
@@ -81,10 +85,10 @@
 }
 
 .iso-post-card.rent {
-    border-left: 6px solid #eebbc3;
+    border-left: 6px solid #f78596;
 }
 .iso-post-card.rent .card-tag {
-    background-color: rgba(233, 60, 118, 0.09);
+    background-color: rgba(244, 116, 158, 0.126);
     color: #6d4c51;
 }
 
@@ -93,10 +97,15 @@
     font-weight: 800;
     margin-bottom: 15px;
     line-height: 1.3;
+    height: 2.6em; 
+    display: -webkit-box;
+    -webkit-line-clamp: 2; 
+    -webkit-box-orient: vertical;
+    overflow: hidden; 
+    text-overflow: ellipsis; 
 }
 
 .budget-info {
-    margin-bottom: 20px;
     padding: 10px;
     background-color: var(--light-gray);
     border-radius: 8px;
@@ -113,41 +122,6 @@
     font-size: 18px;
     font-weight: 900;
     color: var(--text-dark);
-}
-
-.user-meta {
-    display: flex;
-    justify-content: space-between;
-    font-size: 12px;
-    color: var(--text-muted);
-    margin-bottom: 20px;
-}
-
-.btn-contact {
-    width: 100%;
-    padding: 10px;
-    background: none;
-    border: 2px solid var(--primary-purple);
-    color: var(--primary-purple);
-    border-radius: 8px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: 0.2s;
-}
-
-.iso-post-card.buy .btn-contact:hover {
-    background-color: var(--primary-purple);
-    color: white;
-}
-
-.iso-post-card.rent .btn-contact {
-    border-color: #eebbc3;
-    color: #eebbc3;
-}
-
-.iso-post-card.rent .btn-contact:hover {
-    background-color: #eebbc3;
-    color: white;
 }
 
 .iso-layout .filter-bar {

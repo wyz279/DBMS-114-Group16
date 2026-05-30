@@ -6,52 +6,13 @@
     <title>CampuShare</title>
     <link rel="stylesheet" href="css/global.css">
     <link rel="stylesheet" href="css/homepage.css">
-    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
 <body>
 
     <header>
         <a href="index.html" class="logo">CampuShare</a>
-<<<<<<< Updated upstream
 
-        <div class="header-actions">
-            <div class="search-container">
-                <input type="text" placeholder="Search for items...">
-                <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-            </div>
-
-            <div class="msg-dropdown-container">
-                <div class="icon-btn" id="msgIcon" onclick="toggleMsgDropdown(event)">
-                    <i class="fas fa-comment-dots"></i>
-                    <span class="notification-badge">3</span>
-                </div>
-                
-                <div class="msg-dropdown" id="msgDropdown">
-                    <div class="dropdown-header">Recent Messages</div>
-                    <div class="msg-item" onclick="openMiniChat('小明')">
-                        <div class="user-avatar-s"></div>
-                        <div class="msg-info">
-                            <strong>小明</strong>
-                            <p>這本微積分還在嗎？</p>
-                        </div>
-                    </div>
-                    <div class="msg-item" onclick="openMiniChat('小華')">
-                        <div class="user-avatar-s"></div>
-                        <div class="msg-info">
-                            <strong>小華</strong>
-                            <p>謝謝，明天面交！</p>
-                        </div>
-                    </div>
-                    <a href="profile.html?tab=chat" class="view-all-msg">View all in Profile</a>
-                </div>
-            </div>
-
-            <a href="profile.html" class="user-profile-btn">
-                <div class="avatar-circle">
-                    <img src="https://via.placeholder.com/40" alt="Profile">
-=======
         <div class="search-container">
             <input type="text" id="homeSearchInput" placeholder="Search for items...">
             <i class="fas fa-search search-icon" style="position: absolute; right: 15px; top: 50%; transform: translateY(-50%); color: #aaa;"></i>
@@ -65,55 +26,55 @@
         <div id="logged-in-actions" class="header-actions" style="display: none; align-items: center; gap: 20px;">
             <div class="icon-btn-group" style="display: flex; gap: 15px;">
                 
-                <div class="icon-container" style="position: relative; cursor: pointer; color: #8367C7; font-size: 22px;" onclick="openMiniChat('最新訊息')">
+                <div class="icon-container" style="position: relative; cursor: pointer; color: #8367C7; font-size: 22px;">
                     <i class="fas fa-comment-dots"></i>
                     <span class="notification-badge" style="position: absolute; top: -5px; right: -8px; background: #FF4757; color: white; font-size: 10px; padding: 2px 5px; border-radius: 10px;">3</span>
+                    <div class="dropdown-menu">
+                        <div class="dropdown-header">Recent Messages</div>
+                        <div class="dropdown-item" onclick="openMiniChat('小明')">
+                            <strong>小明</strong><br><span style="color:#666">這本微積分還在嗎？</span>
+                        </div>
+                        <div class="dropdown-item" onclick="openMiniChat('小華')">
+                            <strong>小華</strong><br><span style="color:#666">謝謝，明天面交！</span>
+                        </div>
+                        <div class="dropdown-item" onclick="window.location.href='profile.html#chat'" style="text-align:center; color:var(--primary-purple); font-weight:bold;">
+                            View all in Profile
+                        </div>
+                    </div>
                 </div>
 
                 <div class="icon-container" style="position: relative; cursor: pointer; color: #8367C7; font-size: 22px;">
                     <i class="fas fa-bell"></i>
                     <span class="notification-badge" style="position: absolute; top: -5px; right: -8px; background: #FF4757; color: white; font-size: 10px; padding: 2px 5px; border-radius: 10px;">5</span>
+                    <div class="dropdown-menu">
+                        <div class="dropdown-header">Notifications</div>
+                        <div class="dropdown-item"><strong>[交易申請]</strong> 小明想購買你的 Calculus Textbook</div>
+                        <div class="dropdown-item"><strong>[評價提醒]</strong> 你有一筆與 小華 的交易已完成，請給予評價！</div>
+                    </div>
                 </div>
             </div>
 
             <a href="profile.html" class="user-profile-btn" style="text-decoration:none;">
                 <div class="avatar-circle" style="width: 40px; height: 40px; border-radius: 50%; overflow: hidden; border: 2px solid #8367C7;">
                     <img src="https://via.placeholder.com/40" id="headerAvatar" alt="Profile" style="width: 100%; height: 100%; object-fit: cover;">
->>>>>>> Stashed changes
                 </div>
             </a>
-
             <a href="sell.html" class="btn-sell">Sell & Share</a>
-            <a href="#" class="btn-logout" onclick="logoutUser()">Log out</a>
+            <a href="#" class="btn-logout" onclick="logout(event)">Log out</a>
         </div>
 
-<<<<<<< Updated upstream
-        <div class="mini-chat-box" id="miniChat">
-            <div class="chat-header">
-                <span id="chatTargetName">Chat with...</span>
-                <button class="close-chat" onclick="closeMiniChat()">&times;</button>
-            </div>
-            <div class="chat-body" id="chatBody">
-                <div class="msg-received">你好！這件商品還在嗎？</div>
-                <div class="msg-sent">還在喔，請問想怎麼面交？</div>
-            </div>
-            <div class="chat-input-area">
-                <input type="text" id="chatInput" placeholder="Type a message...">
-                <button onclick="sendMessage()"><i class="fas fa-paper-plane"></i></button>
-=======
         <div class="mini-chat-box" id="miniChat" style="display:none; position:fixed; bottom:0; right:80px; width:300px; height:400px; background:white; border-radius:12px 12px 0 0; box-shadow: 0 5px 25px rgba(0,0,0,0.2); z-index:2000; flex-direction:column;">
-            <div class="chat-header" style="background:#8367C7; color:white; padding:12px; border-radius:12px 12px 0 0; display:flex; justify-content:space-between; align-items:center;">
+            <div class="chat-header" style="background:var(--primary-purple); color:white; padding:12px; border-radius:12px 12px 0 0; display:flex; justify-content:space-between; align-items:center;">
                 <span id="chatTargetName" style="font-weight:bold;">Chat with...</span>
                 <button onclick="closeMiniChat()" style="background:none; border:none; color:white; font-size:24px; cursor:pointer; line-height:1;">&times;</button>
             </div>
             <div class="chat-body" id="chatBody" style="flex:1; padding:15px; overflow-y:auto; background:#f9f9f9; display:flex; flex-direction:column; gap:10px;">
                 <div style="background:#e9ecef; padding:10px 15px; border-radius:15px 15px 15px 0; width:fit-content; max-width:80%;">這本微積分還在嗎？</div>
-                <div style="background:#8367C7; color:white; padding:10px 15px; border-radius:15px 15px 0 15px; width:fit-content; max-width:80%; align-self:flex-end;">還在喔！明天可以面交。</div>
+                <div style="background:var(--primary-purple); color:white; padding:10px 15px; border-radius:15px 15px 0 15px; width:fit-content; max-width:80%; align-self:flex-end;">還在喔！明天可以面交。</div>
             </div>
             <div class="chat-input" style="display:flex; padding:10px; border-top:1px solid #eee; background:white;">
                 <input type="text" placeholder="Type a message..." style="flex:1; border:none; background:#f5f5f7; padding:10px 15px; border-radius:20px; outline:none;">
-                <button style="border:none; background:none; color:#8367C7; font-size:20px; margin-left:10px; cursor:pointer;"><i class="fas fa-paper-plane"></i></button>
->>>>>>> Stashed changes
+                <button style="border:none; background:none; color:var(--primary-purple); font-size:20px; margin-left:10px; cursor:pointer;"><i class="fas fa-paper-plane"></i></button>
             </div>
         </div>
     </header>
@@ -123,95 +84,42 @@
         <a href="giveaway.html">Giveaway</a>
         <a href="rent.html">Rent</a>
         <a href="iso.html">ISO</a>
-            <span></span><span></span><span></span>
-        </button>
     </nav>
 
     <section class="hero-section">
         <div class="promo-card">
             <div style="font-size: 26px; font-weight: 900; line-height: 1.2;">Your Campus<br>Marketplace</div>
-            <a href="#" class="btn-share">Share now</a>
+            <a href="auth.html" class="btn-share" id="heroShareBtn">Share now</a>
         </div>
     </section>
 
     <div class="main-container">
-        
         <div class="content-area">
-            
-            <section class="category-block">
+            <section class="category-block" id="newArrivalsSection">
                 <h2 class="category-title">New Arrivals</h2>
-                <div class="product-grid">
-                    <a href="item_detail.html" class="product-card">
-                        <div class="product-image">
-                            <span class="type-tag buy">BUY</span>
-                        </div>
-                        <div class="product-name">Calculus Textbook</div>
-                        <div class="product-price">$350</div>
-                    </a>
-                    <div class="product-card"><div class="product-image"></div><div class="product-name">Product Item</div><div class="product-price">$100</div></div>
-                    <div class="product-card"><div class="product-image"></div><div class="product-name">Product Item</div><div class="product-price">$100</div></div>
-                    <div class="product-card"><div class="product-image"></div><div class="product-name">Product Item</div><div class="product-price">$100</div></div>
-                    <div class="product-card"><div class="product-image"></div><div class="product-name">Product Item</div><div class="product-price">$100</div></div>
-                    <div class="product-card"><div class="product-image"></div><div class="product-name">Product Item</div><div class="product-price">$100</div></div>
-                </div>
+                <div class="product-grid" id="newArrivalsGrid"></div>
+            </section>
+            <section class="category-block" id="campusSurvivalSection">
+                <h2 class="category-title">Campus Survival</h2>
+                <div class="product-grid" id="campusSurvivalGrid"></div>
+            </section>
+            <section class="category-block" id="cozyDormSection">
+                <h2 class="category-title">Cozy Dorm</h2>
+                <div class="product-grid" id="cozyDormGrid"></div>
             </section>
 
-            <section class="category-block">
-                <h2 class="category-title">Dorm Life</h2>
-                <div class="product-grid">
-                    <div class="product-card"><div class="product-image"></div><div class="product-name">Product Item</div><div class="product-price">$100</div></div>
-                    <div class="product-card"><div class="product-image"></div><div class="product-name">Product Item</div><div class="product-price">$100</div></div>
-                    <div class="product-card"><div class="product-image"></div><div class="product-name">Product Item</div><div class="product-price">$100</div></div>
-                    <div class="product-card"><div class="product-image"></div><div class="product-name">Product Item</div><div class="product-price">$100</div></div>
-                    <div class="product-card"><div class="product-image"></div><div class="product-name">Product Item</div><div class="product-price">$100</div></div>
-                    <div class="product-card"><div class="product-image"></div><div class="product-name">Product Item</div><div class="product-price">$100</div></div>
-                </div>
+            <section class="category-block" id="searchResultsSection" style="display:none;">
+                <h2 class="category-title" id="searchResultsTitle">Search Results</h2>
+                <div class="product-grid" id="searchResultsGrid"></div>
             </section>
-
-            <section class="category-block">
-                <h2 class="category-title">Campus Essentials</h2>
-                <div class="product-grid">
-                    <div class="product-card"><div class="product-image"></div><div class="product-name">Product Item</div><div class="product-price">$100</div></div>
-                    <div class="product-card"><div class="product-image"></div><div class="product-name">Product Item</div><div class="product-price">$100</div></div>
-                    <div class="product-card"><div class="product-image"></div><div class="product-name">Product Item</div><div class="product-price">$100</div></div>
-                    <div class="product-card"><div class="product-image"></div><div class="product-name">Product Item</div><div class="product-price">$100</div></div>
-                    <div class="product-card"><div class="product-image"></div><div class="product-name">Product Item</div><div class="product-price">$100</div></div>
-                    <div class="product-card"><div class="product-image"></div><div class="product-name">Product Item</div><div class="product-price">$100</div></div>
-                </div>
-            </section>
-
         </div>
 
         <aside class="sidebar">
             <h3 class="sidebar-title">Latest ISO</h3>
-            <div class="iso-card">
-                <span style="font-size:11px; color:#8367C7; font-weight:900;">Buy Request</span>
-                <p style="font-weight:700; margin:5px 0;">Calculus Textbook</p>
-                <p style="font-size:12px; color:#E91E63; font-weight: 700;">Budget: $300</p>
-            </div>
-            <div class="iso-card">
-                <span style="font-size:11px; color:#8367C7; font-weight:900;">Buy Request</span>
-                <p style="font-weight:700; margin:5px 0;">Calculus Textbook</p>
-                <p style="font-size:12px; color:#E91E63; font-weight: 700;">Budget: $300</p>
-            </div>
-            <div class="iso-card">
-                <span style="font-size:11px; color:#8367C7; font-weight:900;">Buy Request</span>
-                <p style="font-weight:700; margin:5px 0;">Calculus Textbook</p>
-                <p style="font-size:12px; color:#E91E63; font-weight: 700;">Budget: $300</p>
-            </div>
-            <div class="iso-card">
-                <span style="font-size:11px; color:#8367C7; font-weight:900;">Rent Request</span>
-                <p style="font-weight:700; margin:5px 0;">Calculus Textbook</p>
-                <p style="font-size:12px; color:#E91E63; font-weight: 700;">Budget: $300</p>
-            </div>
-            <div class="iso-card">
-                <span style="font-size:11px; color:#8367C7; font-weight:900;">Rent Request</span>
-                <p style="font-weight:700; margin:5px 0;">Calculus Textbook</p>
-                <p style="font-size:12px; color:#E91E63; font-weight: 700;">Budget: $300</p>
-            </div>
-            <a href="#" style="font-size:14px; color:#8367C7; text-decoration:none; font-weight: 700;">View more requests →</a>
+            <div id="isoSidebarList">
+                </div>
+            <a href="iso.html" style="font-size:14px; color:#8367C7; text-decoration:none; font-weight:700;">View more requests →</a>
         </aside>
-
     </div>
 
     <footer>
@@ -220,37 +128,41 @@
         <p style="margin-top:10px; font-size:12px; opacity:0.6;">&copy; 2026 CampuShare. All rights reserved.</p>
     </footer>
 
-<<<<<<< Updated upstream
-    <script src="js/main.js"></script>
-=======
     <script type="module" src="js/main.js"></script>
+    
     <script>
         document.addEventListener('DOMContentLoaded', () => {
-            // 1. 檢查是否有登入的 Token
             const token = localStorage.getItem("jwtToken");
+            const isLoggedIn = token && token !== "undefined" && token !== "null" && token.trim() !== "";
             
             const loggedOutDiv = document.getElementById("logged-out-actions");
             const loggedInDiv = document.getElementById("logged-in-actions");
->>>>>>> Stashed changes
 
-            if (token) {
-                // ✅ 如果有登入，顯示頭貼區，隱藏登入按鈕
+            if (isLoggedIn) {
+                // ✅ 顯示頭貼區
                 loggedOutDiv.style.display = "none";
                 loggedInDiv.style.display = "flex";
 
-                // 順便把大頭貼換成使用者的 (如果有存的話)
                 const currentUser = JSON.parse(localStorage.getItem('currentUser')) || {};
-                if (currentUser.avatar_url || currentUser.avatar) {
-                    document.getElementById("headerAvatar").src = currentUser.avatar_url || currentUser.avatar;
+                if (currentUser.avatar_url && document.getElementById("headerAvatar")) {
+                    document.getElementById("headerAvatar").src = currentUser.avatar_url;
                 }
             } else {
-                // ❌ 如果沒登入，顯示登入按鈕，隱藏頭貼區
+                // ❌ 顯示登入按鈕
                 loggedOutDiv.style.display = "flex";
                 loggedInDiv.style.display = "none";
             }
         });
 
-        // 2. 控制右下角聊天小視窗的函數
+        // 登出功能
+        window.logout = function(event) {
+            if (event) event.preventDefault();
+            localStorage.clear();
+            alert("Logged out successfully!");
+            window.location.href = "index.html"; 
+        };
+
+        // 聊天視窗控制
         window.openMiniChat = function(name) {
             document.getElementById('chatTargetName').innerText = name;
             document.getElementById('miniChat').style.display = 'flex';
