@@ -108,7 +108,7 @@ window.switchTab = function(evt, tabName) {
 // —————  Profile — 載入個人資料 —————
 async function loadUserProfile() {
     try {
-        const token = localStorage.getItem('jwtToken'); // 🌟 確保抓到 Token
+        const token = localStorage.getItem('jwtToken');
         const res   = await fetch(`${BASE_USER_URL}/${currentUserId}`, {
             headers: { 'Authorization': `jwt ${token}` }
         });
@@ -147,7 +147,7 @@ async function loadMyListings() {
     activeGrid.innerHTML = rentingGrid.innerHTML = reservedGrid.innerHTML = isoGrid.innerHTML = '<p>Loading...</p>';
 
     try {
-        const token = localStorage.getItem('jwtToken'); // 🌟 確保抓到 Token
+        const token = localStorage.getItem('jwtToken');
         const res   = await fetch(`${BASE_USER_URL}/${currentUserId}/items`, {
             headers: { 'Authorization': `jwt ${token}` }
         });
@@ -192,7 +192,7 @@ async function loadMyListings() {
                             <span class="type-badge ${badge}">${item.item_type}</span>
                             <div style="height:150px;background:#f5f5f7;border-radius:10px;margin-bottom:12px;overflow:hidden;">
                                 <img src="${imgSrc}" style="width:100%;height:100%;object-fit:cover;"
-                                     onerror="this.src='https://via.placeholder.com/300x300?text=No+Image'">
+                                     onerror="this.onerror=null; this.src='https://via.placeholder.com/300x300?text=No+Image';">
                             </div>
                             <strong style="display:block;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                                 ${item.title}
@@ -272,7 +272,7 @@ async function loadHistoryAndRatings() {
     if (!list) return;
     list.innerHTML = '<p>Loading history...</p>';
     try {
-        const token   = localStorage.getItem('jwtToken'); // 🌟 確保抓到 Token
+        const token   = localStorage.getItem('jwtToken');
         const res     = await fetch(`${BASE_USER_URL}/${currentUserId}/ratings`, {
             headers: { 'Authorization': `jwt ${token}` }
         });
@@ -330,7 +330,7 @@ window.saveSettings = async function() {
     const avatar_url = avatarPreview ? avatarPreview.src : '';
 
     try {
-        const token = localStorage.getItem("jwtToken"); // 🌟 確保抓到 Token
+        const token = localStorage.getItem("jwtToken");
         if (!token) {
             alert("Please log in to update your profile.");
             return;
@@ -523,7 +523,7 @@ function openImageLightbox(src) {
 // ═══════════════════════════════════════════════════════════
 
 async function loadChatrooms() {
-    const token = localStorage.getItem('jwtToken'); // 🌟 確保抓到 Token
+    const token = localStorage.getItem('jwtToken');
     const res   = await fetch(`${BASE_URL}/chatroom/list/${currentUserId}`, {
         headers: { 'Authorization': `jwt ${token}` }
     });
