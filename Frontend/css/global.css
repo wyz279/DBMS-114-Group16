@@ -318,11 +318,24 @@ footer {
     text-align: center;
 }
 
-/* 新增：通知下拉選單與商品標籤 (補充樣式) */
-.icon-btn-group { 
-    display: flex; 
-    gap: 15px; 
+/* --- Logout 紫框按鈕 --- */
+.btn-logout {
+    color: var(--primary-purple);
+    border: 2px solid var(--primary-purple);
+    padding: 8px 18px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: all 0.2s;
 }
+.btn-logout:hover {
+    background-color: var(--primary-purple);
+    color: white;
+}
+
+/* --- 訊息圖示與通知點 (融合版) --- */
+.icon-btn-group { display: flex; gap: 15px; }
 .icon-container { 
     position: relative; 
     cursor: pointer; 
@@ -331,11 +344,22 @@ footer {
     padding: 5px; 
     transition: 0.2s;
 }
-.icon-container:hover { 
-    color: var(--deep-purple); 
+.icon-container:hover { color: var(--deep-purple); }
+
+.notification-badge {
+    position: absolute;
+    top: -5px;
+    right: -8px;
+    background: #FF4757;
+    color: white;
+    font-size: 10px;
+    padding: 2px 5px;
+    border-radius: 10px;
+    font-weight: 900;
+    border: 2px solid white;
 }
 
-/* 通知下拉選單 (預設隱藏，hover時顯示) */
+/* 通知下拉選單 (Hover顯示) */
 .dropdown-menu { 
     display: none; 
     position: absolute; 
@@ -349,9 +373,7 @@ footer {
     z-index: 1000; 
     overflow: hidden; 
 }
-.icon-container:hover .dropdown-menu { 
-    display: block; 
-}
+.icon-container:hover .dropdown-menu { display: block; }
 .dropdown-header { 
     padding: 12px 15px; 
     background: #f8f9fa; 
@@ -367,44 +389,30 @@ footer {
     line-height: 1.4; 
     transition: 0.2s; 
 }
-.dropdown-item:hover { 
-    background: #f0edfa; 
-    cursor: pointer; 
-}
-.dropdown-item strong { 
-    color: var(--primary-purple); 
-}
+.dropdown-item:hover { background: #f0edfa; cursor: pointer; }
 
-/* 商品預覽卡片左上角的小 Badge */
+/* 商品預覽卡片 Badge */
 .type-badge { 
-    position: absolute; 
-    top: 15px; 
-    left: 15px; 
-    padding: 4px 10px; 
-    border-radius: 6px; 
-    font-size: 11px; 
-    font-weight: 900; 
-    color: white; 
-    text-transform: uppercase; 
-    box-shadow: 0 2px 5px rgba(0,0,0,0.2); 
-    z-index: 10;
+    position: absolute; top: 15px; left: 15px; padding: 4px 10px; 
+    border-radius: 6px; font-size: 11px; font-weight: 900; color: white; 
+    text-transform: uppercase; box-shadow: 0 2px 5px rgba(0,0,0,0.2); z-index: 10;
 }
 .type-badge.sale { background: #8367C7; }
 .type-badge.rent { background: #2A9D95; }
 .type-badge.wanted { background: #FF9800; }
-/* 商品類型標籤 (Type Tags) */
-.type-tag {
-    display: inline-block;
-    padding: 3px 8px;
-    border-radius: 4px;
-    font-size: 10px;
-    font-weight: 900;
-    color: white;
-}
 
-.type-tag.buy          { background: #8367C7; }
-.type-tag.giveaway     { background: #3B86C4; }
-.type-tag.rent         { background: #2A9D95; }
-.type-tag.buy-request  { background: #5B6BCB; }
+.type-tag { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 10px; font-weight: 900; color: white; }
+.type-tag.buy { background: #8367C7; }
+.type-tag.giveaway { background: #3B86C4; }
+.type-tag.rent { background: #2A9D95; }
+.type-tag.buy-request { background: #5B6BCB; }
 .type-tag.rent-request { background: #f78596; }
 
+/* --- 右下角聊天視窗 (Mini Chat) --- */
+.mini-chat-box {
+    display: none; position: fixed; bottom: 0; right: 80px; width: 300px; height: 400px;
+    background: white; border-radius: 12px 12px 0 0; box-shadow: 0 5px 25px rgba(0,0,0,0.2); z-index: 2000; flex-direction: column;
+}
+.chat-header { background: var(--primary-purple); color: white; padding: 12px; border-radius: 12px 12px 0 0; display: flex; justify-content: space-between; align-items: center; }
+.chat-body { flex: 1; padding: 15px; overflow-y: auto; background: #f9f9f9; display: flex; flex-direction: column; gap: 10px; }
+.chat-input { display: flex; padding: 10px; border-top: 1px solid #eee; background: white; }

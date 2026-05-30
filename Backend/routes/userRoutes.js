@@ -39,10 +39,10 @@ router.get('/:id', passport.authenticate("jwt", { session: false }), async (req,
 // [PUT] 更新個人資料 (含簡介與頭像)
 router.put('/:id', passport.authenticate("jwt", { session: false }), async (req, res) => {
   try {
-    const { username, phone, email, bio, avatar_url } = req.body;
+    const { username, nickname, phone, email, bio, avatar_url } = req.body;
     const [result] = await pool.execute(
-      'UPDATE user SET username = ?, phone = ?, email = ?, bio = ?, avatar_url = ? WHERE user_id = ?',
-      [username, phone, email, bio, avatar_url, req.params.id]
+      'UPDATE user SET username = ?, nickname = ?, phone = ?, email = ?, bio = ?, avatar_url = ? WHERE user_id = ?',
+      [username, nickname, phone, email, bio, avatar_url, req.params.id]
     );
     if (result.affectedRows === 0) return res.status(404).json({ success: false, message: 'Update failed, user not found' });
     res.json({ success: true, message: 'Profile updated successfully!' });
@@ -73,26 +73,27 @@ router.get('/:id/ratings', passport.authenticate("jwt", { session: false }), asy
 router.get('/:id/items', passport.authenticate("jwt", { session: false }), async (req, res) => {
   try {
     const userId = req.params.id;
+    // 融合隊友的新架構，並將圖片欄位 alias 為 image_url 以配合前端
     const sql = `
       SELECT
         si.item_id, si.title, si.price AS display_price,
         NULL AS p_min, si.price AS p_max, NULL AS p3_min, NULL AS p3_max,
         'sale' AS item_type, si.status, si.create_date,
-        (SELECT image_file FROM item_image WHERE item_id = si.item_id AND item_type = 'sale' ORDER BY image_id ASC LIMIT 1) AS first_image
+        (SELECT image_file FROM item_image WHERE item_id = si.item_id AND item_type = 'sale' ORDER BY image_id ASC LIMIT 1) AS image_url
       FROM sale_item si WHERE si.user_id = ?
       UNION ALL
       SELECT
         ri.item_id, ri.title, ri.daily_rent AS display_price,
         NULL AS p_min, ri.daily_rent AS p_max, NULL AS p3_min, NULL AS p3_max,
         'rent' AS item_type, ri.status, ri.create_date,
-        (SELECT image_file FROM item_image WHERE item_id = ri.item_id AND item_type = 'rent' ORDER BY image_id ASC LIMIT 1) AS first_image
+        (SELECT image_file FROM item_image WHERE item_id = ri.item_id AND item_type = 'rent' ORDER BY image_id ASC LIMIT 1) AS image_url
       FROM rent_item ri WHERE ri.user_id = ?
       UNION ALL
       SELECT
         wi.item_id, wi.title, wi.price_max AS display_price,
         wi.price_min AS p_min, wi.price_max AS p_max, NULL AS p3_min, NULL AS p3_max,
         'wanted' AS item_type, 'Open' AS status, wi.create_date,
-        NULL AS first_image
+        NULL AS image_url
       FROM wanted_item wi WHERE wi.user_id = ?
       UNION ALL
       SELECT
@@ -100,7 +101,7 @@ router.get('/:id/items', passport.authenticate("jwt", { session: false }), async
         wri.daily_rent_min AS p_min, wri.daily_rent_max AS p_max,
         wri.deposit_min AS p3_min, wri.deposit_max AS p3_max,
         'wanted_rent' AS item_type, 'Open' AS status, wri.create_date,
-        NULL AS first_image
+        NULL AS image_url
       FROM wanted_rent_item wri WHERE wri.user_id = ?
       ORDER BY create_date DESC
     `;

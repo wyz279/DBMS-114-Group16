@@ -153,41 +153,9 @@ function checkAuthAndRenderHeader() {
     const user = JSON.parse(localStorage.getItem('currentUser'));
 
     if (user) {
-        // 為了相容不同的命名習慣，確保能抓到使用者的 ID 
-        const userId = user.user_id || user.id;
+        const userId = user.user_id || user.id || user._id; // 強化 ID 抓取防呆
 
-        authArea.innerHTML = `
-            <div class="header-user-actions" style="display:flex; align-items:center; gap:15px; position:relative;">
-                
-                <div class="notif-icon" onclick="toggleNotifMenu()" style="cursor:pointer; color:var(--primary-purple); font-size:20px; position:relative; margin-right:10px;">
-                    <i class="fas fa-bell"></i>
-                    <span id="notif-badge" style="display:none; position:absolute; top:-5px; right:-8px; background:#E91E63; color:white; font-size:10px; font-weight:900; padding:2px 6px; border-radius:10px;">0</span>
-                </div>
-
-                <div id="notif-menu" style="display:none; position:absolute; top:45px; right:120px; width:300px; background:white; border-radius:15px; box-shadow:0 5px 20px rgba(0,0,0,0.15); border:1px solid #E0E0E0; z-index:9999; overflow:hidden;">
-                    <div style="padding:12px 15px; border-bottom:1px solid #eee; display:flex; justify-content:space-between; align-items:center; background:var(--light-gray);">
-                        <span style="font-weight:900; font-size:14px; color:var(--deep-purple);">Notifications</span>
-                        <span onclick="markAllAsRead()" style="font-size:12px; color:var(--primary-purple); cursor:pointer; font-weight:700;">Mark all read</span>
-                    </div>
-                    <div id="notif-list" style="max-height:300px; overflow-y:auto; padding:5px;">
-                        <div style="text-align:center; color:#888; font-size:12px; padding:20px;">Loading...</div>
-                    </div>
-                </div>
-
-                <div class="msg-icon" onclick="location.href='profile.html#chatroom'" style="cursor:pointer; color:var(--primary-purple); font-size:20px;">
-                    <i class="fas fa-comment-dots"></i>
-                </div>
-                <a href="profile.html" style="text-decoration:none;">
-                    <div class="user-avatar" style="width:35px; height:35px; border-radius:50%; overflow:hidden; border:2px solid var(--primary-purple);">
-                        <img src="${user.avatar || 'https://via.placeholder.com/35'}" style="width:100%; height:100%; object-fit:cover;">
-                    </div>
-                </a>
-                <a href="sell.html" class="btn-sell">Sell & Share</a>
-                <button onclick="logoutUser()" style="background:none; border:none; color:#999; cursor:pointer; font-size:12px;">Logout</button>
-            </div>
-        `;
-
-        // 登入後立刻去後端抓通知！
+        // 登入後立刻去後端抓通知
         if (userId) {
             fetchNotifications(userId);
         }
@@ -195,19 +163,81 @@ function checkAuthAndRenderHeader() {
 }
 
 /* =========================================
-   通知系統
+   聊天室相關功能 (Chat UI)
    ========================================= */
 
-// 展開 / 收起下拉選單
+// 開啟右下角小聊天窗
+window.openMiniChat = function(name) {
+    const chatBox = document.getElementById('miniChat');
+    const targetName = document.getElementById('chatTargetName');
+    if (chatBox && targetName) {
+        targetName.innerText = `Chat with ${name}`;
+        chatBox.style.display = 'flex';
+    }
+    
+    // 關閉下拉選單
+    const msgDropdown = document.getElementById('msgDropdown');
+    if (msgDropdown) msgDropdown.classList.remove('show');
+};
+
+// 關閉右下角小聊天窗
+window.closeMiniChat = function() {
+    const chatBox = document.getElementById('miniChat');
+    if (chatBox) chatBox.style.display = 'none';
+};
+
+// 點擊訊息：關閉下拉選單 + 打開小聊天框
+window.openDirectChat = function(name, lastMsg) {
+    const msgDropdown = document.getElementById('msgDropdown');
+    if (msgDropdown) msgDropdown.classList.remove('show');
+    openMiniChat(name);
+};
+
+// 簡單的傳送訊息功能 (前端模擬)
+window.sendMessage = function() {
+    const input = document.getElementById('chatInput');
+    const body = document.getElementById('chatBody');
+    
+    if (input && body && input.value.trim() !== "") {
+        const newMsg = document.createElement('div');
+        newMsg.className = 'msg-sent';
+        newMsg.innerText = input.value;
+        body.appendChild(newMsg);
+        
+        input.value = "";
+        body.scrollTop = body.scrollHeight; // 滾動到底部
+    }
+};
+
+/* =========================================
+   通知系統 (Notifications)
+   ========================================= */
+
+// 展開 / 收起通知下拉選單
 window.toggleNotifMenu = function() {
     const menu = document.getElementById('notif-menu');
-    menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+    if (menu) menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+};
+
+// 切換訊息下拉選單
+window.toggleMsgDropdown = function(event) {
+    event.stopPropagation();
+    const dropdown = document.getElementById('msgDropdown');
+    if (dropdown) dropdown.classList.toggle('show');
+};
+
+// 點擊頁面其他地方關閉下拉選單
+window.onclick = function(event) {
+    const msgDropdown = document.getElementById('msgDropdown');
+    if (msgDropdown && !event.target.closest('.msg-dropdown-container')) {
+        msgDropdown.classList.remove('show');
+    }
 };
 
 // 去後端抓通知清單
 window.fetchNotifications = async function(userId) {
     try {
-        const token = localStorage.getItem('jwtToken'); // 通行證
+        const token = localStorage.getItem('jwtToken'); 
         const res = await fetch(`http://127.0.0.1:3000/api/notifications/${userId}`, {
             headers: { 'Authorization': `jwt ${token}` } 
         });
@@ -220,6 +250,8 @@ window.fetchNotifications = async function(userId) {
 window.renderNotifications = function(notifs) {
     const list = document.getElementById('notif-list');
     const badge = document.getElementById('notif-badge');
+    
+    if (!list || !badge) return;
     
     const unreadCount = notifs.filter(n => !n.is_read).length;
     if (unreadCount > 0) {
@@ -254,7 +286,7 @@ window.markAsRead = async function(notifId) {
             headers: { 'Authorization': `jwt ${token}` }
         });
         const user = JSON.parse(localStorage.getItem('currentUser'));
-        if(user) fetchNotifications(user.user_id || user.id);
+        if(user) fetchNotifications(user.user_id || user.id || user._id);
     } catch(e) { console.error(e); }
 };
 
@@ -262,7 +294,7 @@ window.markAsRead = async function(notifId) {
 window.markAllAsRead = async function() {
     const user = JSON.parse(localStorage.getItem('currentUser'));
     if(!user) return;
-    const userId = user.user_id || user.id;
+    const userId = user.user_id || user.id || user._id;
     try {
         const token = localStorage.getItem('jwtToken');
         await fetch(`http://127.0.0.1:3000/api/notifications/user/${userId}/read-all`, { 
@@ -274,34 +306,13 @@ window.markAllAsRead = async function() {
 };
 
 /* =========================================
-   其他函數 (Logout & MiniChat)
+   登出功能 (Logout)
    ========================================= */
-
-window.logoutUser = function() {
-    localStorage.removeItem('currentUser');
-    window.location.reload();
+window.logoutUser = function(event) {
+    if (event) event.preventDefault();
+    if (confirm("Are you sure you want to log out?")) {
+        localStorage.removeItem('currentUser');
+        localStorage.removeItem('jwtToken');
+        window.location.href = "auth.html"; // 確保導向正確的登入頁面
+    }
 };
-
-window.openMiniChat = function(name) {
-    document.getElementById('chatTargetName').innerText = name;
-    document.getElementById('miniChat').style.display = 'flex';
-}
-
-window.closeMiniChat = function() {
-    document.getElementById('miniChat').style.display = 'none';
-}
-
-window.logoutUser = function() {
-    localStorage.removeItem('currentUser');
-    window.location.reload();
-};
-
-// 打開右下角聊天視窗
-window.openMiniChat = function(name) {
-    document.getElementById('chatTargetName').innerText = name;
-    document.getElementById('miniChat').style.display = 'flex';
-}
-// 關閉右下角聊天視窗
-window.closeMiniChat = function() {
-    document.getElementById('miniChat').style.display = 'none';
-}

@@ -60,8 +60,7 @@ function showBanner(message, type = 'error') {
 // ── 登入 ──────────────────────────────────────────────────────
 async function handleLogin(event) {
     event.preventDefault();
-
-    const email    = this.querySelector('input[type="email"]').value;
+    const email = this.querySelector('input[type="email"]').value;
     const password = this.querySelector('input[type="password"]').value;
 
     try {
@@ -70,13 +69,19 @@ async function handleLogin(event) {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ email, password })
         });
-
         const data = await response.json();
 
         if (data.success) {
-            localStorage.setItem("currentUser", JSON.stringify(data.user));
+            // 🌟 1. 確保拿到真實 ID (涵蓋 id, user_id, _id)
+            const realUser = data.user;
+            realUser.user_id = realUser.user_id || realUser.id || realUser._id;
+            
+            console.log("登入成功！準備存入的使用者資料：", realUser);
+            
+            localStorage.setItem("currentUser", JSON.stringify(realUser));
             localStorage.setItem("jwtToken", data.token);
-            showBanner(`Welcome back, ${data.user.nickname}!`, 'welcome');
+            
+            showBanner(`Welcome back, ${realUser.nickname || realUser.username}!`, 'welcome');
             setTimeout(() => { window.location.href = "index.html"; }, 2000);
         } else {
             showBanner("登入失敗：" + data.message, 'error');
