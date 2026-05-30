@@ -264,7 +264,7 @@ window.onclick = function(event) {
 window.fetchChatPreviews = async function(userId) {
     try {
         const token = localStorage.getItem('jwtToken');
-        const res = await fetch(`http://127.0.0.1:3000/api/chatroom/list/${userId}`, {
+        const res = await fetch(`http://127.0.0.1:3000/chatroom/list/${userId}`, {
             headers: { 'Authorization': `jwt ${token}` }
         });
         const data = await res.json();

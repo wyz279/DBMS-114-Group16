@@ -1,5 +1,5 @@
 const BASE_USER_URL = 'http://127.0.0.1:3000/api/user';
-const BASE_URL      = 'http://127.0.0.1:3000/api'; 
+const BASE_URL      = 'http://127.0.0.1:3000';
 
 const currentUser   = JSON.parse(localStorage.getItem('currentUser')) || {};
 const currentUserId = currentUser.id || currentUser.user_id || currentUser._id;
@@ -618,8 +618,22 @@ function renderMessages(msgs, room) {
 
         if (msg.message_type === 'image') {
             const img = document.createElement('img');
-            img.src = msg.message_content;
-            img.alt = 'image';
+            
+            // 🌟 魔法導航：確保圖片路徑精準指向後端的 uploads 資料夾！
+            let imgSrc = msg.message_content;
+            if (imgSrc && !imgSrc.startsWith('http')) {
+                imgSrc = `http://127.0.0.1:3000/uploads/${imgSrc.replace(/^\/?(uploads\/)?/, '')}`;
+            }
+            img.src = imgSrc;
+            img.alt = 'Shared Image';
+            
+            // 🌟 加一點 CSS，讓圖片在對話框裡漂漂亮亮，不會超級大破版
+            img.style.maxWidth = '100%';
+            img.style.maxHeight = '200px';
+            img.style.borderRadius = '8px';
+            img.style.cursor = 'zoom-in';
+            img.style.marginTop = '5px';
+            
             img.addEventListener('click', () => openImageLightbox(img.src));
             bubble.appendChild(img);
         } else {
