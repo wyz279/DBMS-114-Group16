@@ -18,51 +18,10 @@
             <i class="fas fa-search search-icon" style="position: absolute; right: 15px; top: 50%; transform: translateY(-50%); color: #aaa;"></i>
         </div>
 
-        <div id="logged-out-actions" class="auth-buttons" style="display: flex; gap: 15px; align-items: center;">
-            <a href="auth.html" class="auth-links">Sign up | Log in</a>
-            <a href="auth.html" class="btn-sell">Sell & Share</a> 
-        </div>
+        <!-- 🔔 這裡交給 main.js 自動渲染，重複的寫死按鈕通通清除囉！ -->
+        <div id="header-auth-area"></div>
 
-        <div id="logged-in-actions" class="header-actions" style="display: none; align-items: center; gap: 20px;">
-            <div class="icon-btn-group" style="display: flex; gap: 15px;">
-                
-                <div class="icon-container" style="position: relative; cursor: pointer; color: #8367C7; font-size: 22px;">
-                    <i class="fas fa-comment-dots"></i>
-                    <span class="notification-badge" style="position: absolute; top: -5px; right: -8px; background: #FF4757; color: white; font-size: 10px; padding: 2px 5px; border-radius: 10px;">3</span>
-                    <div class="dropdown-menu">
-                        <div class="dropdown-header">Recent Messages</div>
-                        <div class="dropdown-item" onclick="openMiniChat('小明')">
-                            <strong>小明</strong><br><span style="color:#666">這本微積分還在嗎？</span>
-                        </div>
-                        <div class="dropdown-item" onclick="openMiniChat('小華')">
-                            <strong>小華</strong><br><span style="color:#666">謝謝，明天面交！</span>
-                        </div>
-                        <div class="dropdown-item" onclick="window.location.href='profile.html#chat'" style="text-align:center; color:var(--primary-purple); font-weight:bold;">
-                            View all in Profile
-                        </div>
-                    </div>
-                </div>
-
-                <div class="icon-container" style="position: relative; cursor: pointer; color: #8367C7; font-size: 22px;">
-                    <i class="fas fa-bell"></i>
-                    <span class="notification-badge" style="position: absolute; top: -5px; right: -8px; background: #FF4757; color: white; font-size: 10px; padding: 2px 5px; border-radius: 10px;">5</span>
-                    <div class="dropdown-menu">
-                        <div class="dropdown-header">Notifications</div>
-                        <div class="dropdown-item"><strong>[交易申請]</strong> 小明想購買你的 Calculus Textbook</div>
-                        <div class="dropdown-item"><strong>[評價提醒]</strong> 你有一筆與 小華 的交易已完成，請給予評價！</div>
-                    </div>
-                </div>
-            </div>
-
-            <a href="profile.html" class="user-profile-btn" style="text-decoration:none;">
-                <div class="avatar-circle" style="width: 40px; height: 40px; border-radius: 50%; overflow: hidden; border: 2px solid #8367C7;">
-                    <img src="https://via.placeholder.com/40" id="headerAvatar" alt="Profile" style="width: 100%; height: 100%; object-fit: cover;">
-                </div>
-            </a>
-            <a href="sell.html" class="btn-sell">Sell & Share</a>
-            <a href="#" class="btn-logout" onclick="logout(event)">Log out</a>
-        </div>
-
+        <!-- 右下角小聊天視窗 (保留給網頁互動使用，控制權已同步到 main.js) -->
         <div class="mini-chat-box" id="miniChat" style="display:none; position:fixed; bottom:0; right:80px; width:300px; height:400px; background:white; border-radius:12px 12px 0 0; box-shadow: 0 5px 25px rgba(0,0,0,0.2); z-index:2000; flex-direction:column;">
             <div class="chat-header" style="background:var(--primary-purple); color:white; padding:12px; border-radius:12px 12px 0 0; display:flex; justify-content:space-between; align-items:center;">
                 <span id="chatTargetName" style="font-weight:bold;">Chat with...</span>
@@ -116,8 +75,7 @@
 
         <aside class="sidebar">
             <h3 class="sidebar-title">Latest ISO</h3>
-            <div id="isoSidebarList">
-                </div>
+            <div id="isoSidebarList"></div>
             <a href="iso.html" style="font-size:14px; color:#8367C7; text-decoration:none; font-weight:700;">View more requests →</a>
         </aside>
     </div>
@@ -128,49 +86,7 @@
         <p style="margin-top:10px; font-size:12px; opacity:0.6;">&copy; 2026 CampuShare. All rights reserved.</p>
     </footer>
 
+    <!-- 🌟 只引入主控模組，重複且會打架的內聯登入判斷邏輯全部移除了！ -->
     <script type="module" src="js/main.js"></script>
-    
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const token = localStorage.getItem("jwtToken");
-            const isLoggedIn = token && token !== "undefined" && token !== "null" && token.trim() !== "";
-            
-            const loggedOutDiv = document.getElementById("logged-out-actions");
-            const loggedInDiv = document.getElementById("logged-in-actions");
-
-            if (isLoggedIn) {
-                // ✅ 顯示頭貼區
-                loggedOutDiv.style.display = "none";
-                loggedInDiv.style.display = "flex";
-
-                const currentUser = JSON.parse(localStorage.getItem('currentUser')) || {};
-                if (currentUser.avatar_url && document.getElementById("headerAvatar")) {
-                    document.getElementById("headerAvatar").src = currentUser.avatar_url;
-                }
-            } else {
-                // ❌ 顯示登入按鈕
-                loggedOutDiv.style.display = "flex";
-                loggedInDiv.style.display = "none";
-            }
-        });
-
-        // 登出功能
-        window.logout = function(event) {
-            if (event) event.preventDefault();
-            localStorage.clear();
-            alert("Logged out successfully!");
-            window.location.href = "index.html"; 
-        };
-
-        // 聊天視窗控制
-        window.openMiniChat = function(name) {
-            document.getElementById('chatTargetName').innerText = name;
-            document.getElementById('miniChat').style.display = 'flex';
-        };
-
-        window.closeMiniChat = function() {
-            document.getElementById('miniChat').style.display = 'none';
-        };
-    </script>
 </body>
 </html>
