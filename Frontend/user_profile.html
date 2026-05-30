@@ -6,7 +6,6 @@
     <title>User Profile - CampuShare</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <style>
-        /* 沿用 profile.html 的核心變數 */
         :root {
             --deep-purple: #6F42C1;
             --primary-purple: #8367C7;
@@ -19,11 +18,9 @@
             --shadow-md: 0 4px 15px rgba(0,0,0,0.1);
         }
 
-        /* 套用 profile.html 的字體設定 */
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: "Segoe UI", "Segoe UI Black", sans-serif; }
         body { background-color: #fcfcfc; color: var(--text-dark); }
 
-        /* --- Header (同步 profile.html 的設計) --- */
         header {
             display: flex;
             align-items: center;
@@ -46,7 +43,6 @@
             letter-spacing: -0.5px;
         }
 
-        /* 新增：搜尋欄樣式 */
         .search-container {
             flex-grow: 1;
             margin: 0 30px;
@@ -64,14 +60,6 @@
             font-size: 14px;
         }
 
-        #headerActions { 
-            display: flex; 
-            align-items: center; 
-            gap: 15px;
-            flex-shrink: 0;
-        }
-
-        /* --- Profile Layout --- */
         .profile-container {
             max-width: 1200px;
             margin: 30px auto;
@@ -116,7 +104,6 @@
         }
         .btn-message:hover { background: var(--primary-purple-hover); transform: translateY(-2px); }
 
-        /* --- 主內容區與分頁設計 --- */
         .profile-main {
             background: var(--white);
             border-radius: 20px;
@@ -139,13 +126,19 @@
         .tab-content { padding: 35px; display: none; }
         .tab-content.active { display: block; }
 
-        /* 商品網格 */
-        .item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px; }
-        .item-card { border: 1px solid var(--border-color); border-radius: 15px; overflow: hidden; transition: 0.3s; }
+        .item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
+        .item-card { border: 1px solid var(--border-color); border-radius: 15px; overflow: hidden; transition: 0.3s; background: white; display: flex; flex-direction: column; position: relative; }
         .item-card:hover { transform: translateY(-5px); box-shadow: var(--shadow-md); }
-        .item-info { padding: 15px; }
+        .item-info { padding: 15px; display: flex; flex-direction: column; flex-grow: 1; }
+        
+        .type-badge {
+            position: absolute; top: 10px; left: 10px; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 900; text-transform: uppercase; color: white;
+        }
+        .type-badge.sale { background: #8367C7; }
+        .type-badge.rent { background: #FF9800; }
+        .type-badge.giveaway { background: #27AE60; }
+        .type-badge.iso { background: #E91E63; }
 
-        /* Reviews 子分頁 */
         .sub-tabs { display: flex; gap: 10px; margin-bottom: 25px; background: var(--light-gray); padding: 8px; border-radius: 12px; width: fit-content; }
         .sub-tab-btn { padding: 10px 20px; border: none; background: none; cursor: pointer; font-weight: 700; font-size: 14px; color: var(--text-muted); border-radius: 8px; transition: 0.3s; }
         .sub-tab-btn.active { background: var(--white); color: var(--primary-purple); box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
@@ -167,88 +160,234 @@
         <input type="text" placeholder="Search for items, users, or chats...">
         <i class="fas fa-search" style="position:absolute; right:15px; top:50%; transform:translateY(-50%); color:#AAA"></i>
     </div>
-    <div id="headerActions"></div>
+    <!-- 🔔 鋪好導覽列與鈴鐺地毯 -->
+    <div id="header-auth-area"></div>
 </header>
 
 <div class="profile-container">
     <aside class="profile-sidebar">
         <img id="userAvatar" src="https://via.placeholder.com/140" class="profile-avatar">
-        <h2 class="user-name" id="userName">Justin Liu</h2>
-        <p class="user-bio" id="userBio">Senior in NCCU. Love trading textbooks!</p>
+        <h2 class="user-name" id="userName">Loading...</h2>
+        <p class="user-bio" id="userBio">...</p>
         
         <div class="stats-box">
             <div class="stat-group-title">Trading Performance</div>
-            <div class="stat-item"><span>As a Seller</span><span class="stat-value" id="sellerRating">⭐ 4.9 (10)</span></div>
-            <div class="stat-item"><span>As a Buyer</span><span class="stat-value" id="buyerRating">⭐ 5.0 (2)</span></div>
+            <div class="stat-item"><span>Trading Rating</span><span class="stat-value" id="userRating">⭐ 0.0</span></div>
             <hr style="border: none; border-top: 1px solid #E0E0E0; margin: 15px 0;">
             <div class="stat-group-title">Account Trust</div>
-            <div class="stat-item"><span>Credit Score</span><span class="stat-value" style="color: #28A745;">98/100</span></div>
+            <div class="stat-item"><span>Credit Score</span><span class="stat-value" id="userCredit" style="color: #28A745;">100/100</span></div>
         </div>
 
-        <button class="btn-message" onclick="alert('Redirecting to Chat...')">
+        <button class="btn-message" id="btnMessageUser">
             <i class="fas fa-comment-dots"></i> Message User
         </button>
-        <div class="report-user">Report this user</div>
+        <div class="report-user" id="btnReportUser">Report this user</div>
     </aside>
 
     <main class="profile-main">
         <div class="tabs">
             <div class="tab-btn active" onclick="switchTab(event, 'listings')">Active Listings</div>
+            <div class="tab-btn" onclick="switchTab(event, 'iso-requests')">ISO Requests</div>
             <div class="tab-btn" onclick="switchTab(event, 'reviews')">Reviews</div>
         </div>
 
+        <!-- 💰 出售與租借中 (僅過濾出上架中的商品) -->
         <div id="listings" class="tab-content active">
-            <h3 style="margin-bottom:20px; font-weight:900;">Items for Sale</h3>
-            <div class="item-grid" id="userItems">
-                <div class="item-card">
-                    <div style="width:100%; aspect-ratio:1/1; background:#f5f5f7;"></div>
-                    <div class="item-info">
-                        <p style="font-weight:900; margin-bottom:5px;">Calculus Textbook</p>
-                        <p style="color:var(--primary-purple); font-weight:900;">$ 350</p>
-                    </div>
-                </div>
-            </div>
+            <h3 style="margin-bottom:20px; font-weight:900;">Items for Sale & Rent</h3>
+            <div class="item-grid" id="userItems"></div>
         </div>
 
+        <!-- 🔍 願望清單 (ISO 區) -->
+        <div id="iso-requests" class="tab-content">
+            <h3 style="margin-bottom:20px; font-weight:900;">Wanted Requests (ISO)</h3>
+            <div class="item-grid" id="userISOs"></div>
+        </div>
+
+        <!-- 📜 歷史評價區 -->
         <div id="reviews" class="tab-content">
             <h3 style="margin-bottom:20px; font-weight:900;">User Reviews</h3>
-            <div class="sub-tabs">
-                <button class="sub-tab-btn active" onclick="switchSubTab(event, 'seller-reviews')">As a Seller</button>
-                <button class="sub-tab-btn" onclick="switchSubTab(event, 'buyer-reviews')">As a Buyer</button>
-            </div>
-
-            <div id="seller-reviews" class="sub-content active">
-                <div class="review-item">
-                    <div class="rev-user">User_B (Buyer)</div>
-                    <div class="rev-stars">⭐⭐⭐⭐⭐</div>
-                    <p>Great seller! The textbook is in perfect condition.</p>
-                </div>
-            </div>
-
-            <div id="buyer-reviews" class="sub-content">
-                <div class="review-item">
-                    <div class="rev-user">Seller_Z</div>
-                    <div class="rev-stars">⭐⭐⭐⭐⭐</div>
-                    <p>Very punctual buyer. Highly recommend!</p>
-                </div>
-            </div>
+            <div id="reviewsList"></div>
         </div>
     </main>
 </div>
 
-<script src="js/main.js"></script>
+<script type="module" src="js/main.js"></script>
+
+<script type="module">
+    const urlParams = new URLSearchParams(window.location.search);
+    // 支援各種常見的網址參數 ID 命名習慣！
+    const targetUserId = urlParams.get('user') || urlParams.get('id') || urlParams.get('user_id') || '1';
+
+    window.targetUserId = targetUserId;
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        await loadTargetUserProfile();
+        await loadTargetUserItems();
+        await loadTargetUserReviews();
+        
+        // 綁定私訊按鈕邏輯
+        document.getElementById('btnMessageUser').addEventListener('click', () => {
+            const userName = document.getElementById('userName').innerText;
+            // 建立虛擬聊天情境上下文，讓 profile.js 自動開啟對話！
+            const context = {
+                seller_id: targetUserId,
+                seller_name: userName,
+                item_id: 0,
+                item_type: 'chat_direct',
+                item_title: `Direct Chat with ${userName}`,
+                item_price: ''
+            };
+            sessionStorage.setItem('chatItemContext', JSON.stringify(context));
+            window.location.href = 'profile.html#chat';
+        });
+    });
+
+    // 1. 串接動態載入該使用者的個人資料
+    async function loadTargetUserProfile() {
+        try {
+            const token = localStorage.getItem('jwtToken');
+            const res = await fetch(`http://127.0.0.1:3000/api/user/${targetUserId}`, {
+                headers: { 'Authorization': `jwt ${token}` }
+            });
+            if (!res.ok) throw new Error("User not found");
+            const u = await res.json();
+
+            document.getElementById('userName').innerText = u.nickname || u.username || 'User';
+            document.getElementById('userBio').innerText = u.bio || 'This user has no bio yet.';
+            document.getElementById('userAvatar').src = u.avatar_url || 'https://via.placeholder.com/140';
+            document.getElementById('userRating').innerText = `⭐ ${parseFloat(u.avg_rating || 0).toFixed(1)} (${u.rating_count || 0})`;
+            
+            const creditEl = document.getElementById('userCredit');
+            const score = u.credit_score !== undefined ? u.credit_score : 100;
+            creditEl.innerText = `${score}/100`;
+            creditEl.style.color = score >= 90 ? '#28A745' : (score >= 70 ? '#FF9800' : '#E74C3C');
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    // 2. 串接載入該使用者的商品，並套用「只顯示可用上架物品」與「ISO獨立區」的商業規則！
+    async function loadTargetUserItems() {
+        const itemsGrid = document.getElementById('userItems');
+        const isosGrid = document.getElementById('userISOs');
+        itemsGrid.innerHTML = isosGrid.innerHTML = '<p style="color:#888;">Loading...</p>';
+
+        try {
+            const token = localStorage.getItem('jwtToken');
+            const res = await fetch(`http://127.0.0.1:3000/api/user/${targetUserId}/items`, {
+                headers: { 'Authorization': `jwt ${token}` }
+            });
+            const result = await res.json();
+            const items = result.data || [];
+
+            itemsGrid.innerHTML = isosGrid.innerHTML = '';
+
+            let hasActive = false;
+            let hasISO = false;
+
+            items.forEach(item => {
+                const type = (item.item_type || '').toLowerCase();
+                const status = (item.status || '').toLowerCase();
+
+                // 圖片路徑處理
+                let imgSrc = 'https://via.placeholder.com/300x300?text=No+Image';
+                const targetImage = item.image_url || item.first_image;
+                if (targetImage) {
+                    imgSrc = targetImage.startsWith('http') ? targetImage : `http://127.0.0.1:3000/uploads/${targetImage.replace(/^\//, '')}`;
+                }
+
+                // 商業規則：如果是買/租願望需求 (Wanted / ISO)
+                if (type === 'wanted' || type === 'wanted_rent') {
+                    hasISO = true;
+                    const isRentReq = type === 'wanted_rent';
+                    const label = isRentReq ? 'RENT REQUEST' : 'BUY REQUEST';
+                    const priceText = isRentReq ? `$${item.p_min || 0} - $${item.p_max || 0} / day` : `$${item.p_min || 0} - $${item.p_max || 0}`;
+
+                    isosGrid.innerHTML += `
+                        <div class="item-card" onclick="location.href='item_detail.html?id=${item.item_id}&type=${item.item_type}'" style="cursor:pointer;">
+                            <span class="type-badge iso">${label}</span>
+                            <div style="height:160px; background:#f5f5f7; display:flex; align-items:center; justify-content:center; font-size:30px;">🔍</div>
+                            <div class="item-info">
+                                <strong style="font-size:14px; margin-bottom:5px; text-overflow:ellipsis; display:block; overflow:hidden; white-space:nowrap;">${item.title}</strong>
+                                <span style="color:var(--primary-purple); font-weight:900; font-size:14px;">${priceText}</span>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    // 商業規則：一般出售/租借，公開頁面「只顯示狀態為上架中 (Available)」的物品
+                    if (status !== 'completed' && status !== 'renting' && status !== 'reserved') {
+                        hasActive = true;
+                        const isGiveaway = type === 'sale' && Number(item.p1) === 0;
+                        const badgeClass = isGiveaway ? 'giveaway' : type;
+                        const badgeLabel = isGiveaway ? 'GIVEAWAY' : type.toUpperCase();
+                        const priceText = isGiveaway ? 'FREE' : (type === 'rent' ? `$${item.p1} / day` : `$${item.p1}`);
+
+                        itemsGrid.innerHTML += `
+                            <div class="item-card" onclick="location.href='item_detail.html?id=${item.item_id}&type=${item.item_type}'" style="cursor:pointer;">
+                                <span class="type-badge ${badgeClass}">${badgeLabel}</span>
+                                <div style="height:160px; background:#f5f5f7; overflow:hidden;">
+                                    <img src="${imgSrc}" style="width:100%; height:100%; object-fit:cover;">
+                                </div>
+                                <div class="item-info">
+                                    <strong style="font-size:14px; margin-bottom:5px; text-overflow:ellipsis; display:block; overflow:hidden; white-space:nowrap;">${item.title}</strong>
+                                    <span style="color:var(--primary-purple); font-weight:900; font-size:14px;">${priceText}</span>
+                                </div>
+                            </div>
+                        `;
+                    }
+                }
+            });
+
+            if (!hasActive) itemsGrid.innerHTML = '<p style="color:#aaa; grid-column:1/-1;">No active items listed for trade.</p>';
+            if (!hasISO) isosGrid.innerHTML = '<p style="color:#aaa; grid-column:1/-1;">No community requests posted.</p>';
+
+        } catch (e) {
+            console.error(e);
+            itemsGrid.innerHTML = isosGrid.innerHTML = '<p style="color:red;">Failed to load listings.</p>';
+        }
+    }
+
+    // 3. 串接載入該使用者的歷史評價紀錄
+    async function loadTargetUserReviews() {
+        const list = document.getElementById('reviewsList');
+        list.innerHTML = '<p style="color:#888;">Loading reviews...</p>';
+        try {
+            const token = localStorage.getItem('jwtToken');
+            const res = await fetch(`http://127.0.0.1:3000/api/user/${targetUserId}/ratings`, {
+                headers: { 'Authorization': `jwt ${token}` }
+            });
+            const result = await res.json();
+            const ratings = result.data || [];
+
+            list.innerHTML = '';
+            if (ratings.length === 0) {
+                list.innerHTML = '<p style="color:#aaa; padding:10px 0;">No reviews received yet.</p>';
+                return;
+            }
+
+            ratings.forEach(r => {
+                const stars = '⭐'.repeat(r.score) + '☆'.repeat(5 - r.score);
+                list.innerHTML += `
+                    <div class="review-item">
+                        <div class="rev-user">${r.rater_name || 'Anonymous User'}</div>
+                        <div class="rev-stars">${stars}</div>
+                        <p style="font-size:14px; color:#555; line-height:1.5;">"${r.comment || 'No comment provided.'}"</p>
+                        <div style="font-size:11px; color:#aaa; margin-top:5px;">${r.rating_time ? new Date(r.rating_time).toLocaleDateString() : ''}</div>
+                    </div>
+                `;
+            });
+        } catch (e) {
+            console.error(e);
+            list.innerHTML = '<p style="color:red;">Failed to load reviews.</p>';
+        }
+    }
+</script>
+
 <script>
     function switchTab(evt, tabName) {
         document.querySelectorAll(".tab-content").forEach(c => c.style.display = "none");
         document.querySelectorAll(".tab-btn").forEach(t => t.classList.remove("active"));
         document.getElementById(tabName).style.display = "block";
-        if(evt) evt.currentTarget.classList.add("active");
-    }
-
-    function switchSubTab(evt, subName) {
-        document.querySelectorAll(".sub-content").forEach(c => c.style.display = "none");
-        document.querySelectorAll(".sub-tab-btn").forEach(t => t.classList.remove("active"));
-        document.getElementById(subName).style.display = "block";
         if(evt) evt.currentTarget.classList.add("active");
     }
 </script>

@@ -154,11 +154,54 @@ function checkAuthAndRenderHeader() {
 
     if (user) {
         const userId = user.user_id || user.id || user._id; // 強化 ID 抓取防呆
+        
+        // 🌟 這裡把大頭貼跟鈴鐺的 HTML 加回來！
+        authArea.innerHTML = `
+            <div class="header-user-actions" style="display:flex; align-items:center; gap:15px; position:relative;">
+                
+                <!-- 🔔 新增的小鈴鐺與紅點點 -->
+                <div class="notif-icon" onclick="toggleNotifMenu()" style="cursor:pointer; color:var(--primary-purple); font-size:20px; position:relative; margin-right:10px;">
+                    <i class="fas fa-bell"></i>
+                    <span id="notif-badge" style="display:none; position:absolute; top:-5px; right:-8px; background:#E91E63; color:white; font-size:10px; font-weight:900; padding:2px 6px; border-radius:10px;">0</span>
+                </div>
+
+                <!-- 📜 隱藏的通知下拉選單 -->
+                <div id="notif-menu" style="display:none; position:absolute; top:45px; right:120px; width:300px; background:white; border-radius:15px; box-shadow:0 5px 20px rgba(0,0,0,0.15); border:1px solid #E0E0E0; z-index:9999; overflow:hidden;">
+                    <div style="padding:12px 15px; border-bottom:1px solid #eee; display:flex; justify-content:space-between; align-items:center; background:var(--light-gray);">
+                        <span style="font-weight:900; font-size:14px; color:var(--deep-purple);">Notifications</span>
+                        <span onclick="markAllAsRead()" style="font-size:12px; color:var(--primary-purple); cursor:pointer; font-weight:700;">Mark all read</span>
+                    </div>
+                    <div id="notif-list" style="max-height:300px; overflow-y:auto; padding:5px;">
+                        <div style="text-align:center; color:#888; font-size:12px; padding:20px;">Loading...</div>
+                    </div>
+                </div>
+
+                <!-- 原本的聊天室按鈕 -->
+                <div class="msg-icon" onclick="if(window.location.pathname.includes('profile.html')) { window.switchTab(null, 'chat'); } else { window.location.href='profile.html#chat'; }" style="cursor:pointer; color:var(--primary-purple); font-size:20px;">
+                    <i class="fas fa-comment-dots"></i>
+                </div>
+                <a href="profile.html" style="text-decoration:none;">
+                    <div class="user-avatar" style="width:35px; height:35px; border-radius:50%; overflow:hidden; border:2px solid var(--primary-purple);">
+                        <img src="${user.avatar_url || user.avatar || 'https://via.placeholder.com/35'}" style="width:100%; height:100%; object-fit:cover;">
+                    </div>
+                </a>
+                <a href="sell.html" class="btn-sell">Sell & Share</a>
+                <button onclick="logoutUser()" style="background:none; border:none; color:#999; cursor:pointer; font-size:12px;">Logout</button>
+            </div>
+        `;
 
         // 登入後立刻去後端抓通知
         if (userId) {
             fetchNotifications(userId);
         }
+    } else {
+        // 如果沒有登入，顯示 Sign up | Log in 按鈕
+        authArea.innerHTML = `
+            <div class="auth-buttons" style="display: flex; gap: 15px; align-items: center;">
+                <a href="auth.html" class="auth-links" style="color:var(--text-dark); text-decoration:none; font-weight:600;">Sign up | Log in</a>
+                <a href="auth.html" class="btn-sell">Sell & Share</a> 
+            </div>
+        `;
     }
 }
 
