@@ -69,12 +69,34 @@ async function handleLogin(event) {
     const data = await response.json();
     console.log("後端回應:", data);
 
+<<<<<<< Updated upstream
     if (data.success) {
         localStorage.setItem("currentUser", JSON.stringify(data.user));
         alert("Welcome back, " + data.user.nickname + "!");
         window.location.href = "index.html";
     } else {
         alert("登入失敗：" + data.message);
+=======
+        if (data.success) {
+            // 🌟 1. 確保拿到真實 ID (涵蓋 id, user_id, _id 各種可能性)
+            const realUser = data.user;
+            realUser.user_id = realUser.user_id || realUser.id || realUser._id;
+            
+            // 🌟 2. 存入 Local Storage 前，在 Console 印出來確認
+            console.log("登入成功！準備存入的使用者資料：", realUser);
+            
+            localStorage.setItem("currentUser", JSON.stringify(realUser));
+            localStorage.setItem("jwtToken", data.token);
+            
+            showBanner(`Welcome back, ${realUser.nickname || realUser.username}!`, 'welcome');
+            setTimeout(() => { window.location.href = "index.html"; }, 2000);
+        } else {
+            showBanner("登入失敗：" + data.message, 'error');
+        }
+    } catch (error) {
+        console.error("登入錯誤:", error);
+        showBanner("連線伺服器失敗，請檢查後端是否開啟。", 'error');
+>>>>>>> Stashed changes
     }
 } catch (error) {
     console.error("登入錯誤:", error);

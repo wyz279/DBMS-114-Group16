@@ -269,10 +269,32 @@
     </main>
 </div>
 
+<<<<<<< Updated upstream
 <script src="js/main.js"></script>
 <script>
     let chatData = [];
     let currentChatId = null;
+=======
+<script type="module" src="js/main.js"></script>
+<script type="module">
+    // 🌟 路由守衛：未登入者直接攔截踢回首頁，防止載入 User ID 1
+    const checkToken = localStorage.getItem("jwtToken");
+    if (!token || token === "undefined" || token === "null") {
+        alert("Please log in to access your profile!");
+        window.location.href = "index.html"; 
+    }
+    
+    // 🌟 2. 抓取真實的使用者 ID
+    const currentUser = JSON.parse(localStorage.getItem('currentUser')) || {};
+    // 絕對不可以寫 || 1，讓它抓真實的 id 或 user_id
+    const currentUserId = currentUser.id || currentUser.user_id; 
+
+    if (!currentUserId) {
+        console.error("找不到使用者 ID！請確認登入時有儲存 currentUser。");
+    }
+
+    const BASE_USER_URL = 'http://127.0.0.1:3000/api/user';
+>>>>>>> Stashed changes
 
     document.addEventListener('DOMContentLoaded', async () => {
         const user = JSON.parse(localStorage.getItem('currentUser'));
@@ -426,7 +448,218 @@
         }
     });
 
+<<<<<<< Updated upstream
     function switchTab(evt, tabName) {
+=======
+    // --- API: 1. 取得並渲染個人資料 (防當機安全版) ---
+    async function loadUserProfile() {
+        try {
+            const token = localStorage.getItem("jwtToken"); 
+            const res = await fetch(`${BASE_USER_URL}/${currentUserId}`, {
+                headers: { 'Authorization': `jwt ${token}` }
+            });
+            
+            if (!res.ok) throw new Error('無法取得資料');
+            const userData = await res.json();
+            
+            // 1. 處理頭貼
+            const defaultAvatar = 'https://via.placeholder.com/140?text=No+Avatar';
+            const finalAvatar = userData.avatar_url ? userData.avatar_url : defaultAvatar;
+            
+            if(document.getElementById('sideAvatar')) document.getElementById('sideAvatar').src = finalAvatar;
+            if(document.getElementById('headerAvatar')) document.getElementById('headerAvatar').src = finalAvatar;
+            if(document.getElementById('editAvatarPreview')) document.getElementById('editAvatarPreview').src = finalAvatar;
+
+            // 2. 處理名稱與側邊欄顯示
+            const displayName = userData.nickname || userData.username || '無名氏';
+            if(document.getElementById('sideNickname')) document.getElementById('sideNickname').innerText = displayName;
+            if(document.getElementById('sideBio')) document.getElementById('sideBio').innerText = userData.bio || '這位使用者很神秘，什麼都沒寫...';
+            if(document.getElementById('sideRating')) document.getElementById('sideRating').innerText = `⭐ ${userData.avg_rating || '0.0'}`;
+            
+            // 3. 填入 Settings 表單 (🌟 加上安全檢查，防止 HTML 沒有該欄位而崩潰)
+            if (document.getElementById('setNickname')) {
+                document.getElementById('setNickname').value = displayName;
+            }
+            if (document.getElementById('setBio')) {
+                document.getElementById('setBio').value = userData.bio || '';
+            }
+            
+            // 如果你的 HTML 有這兩格就填，沒有也不會報錯當機！
+            if (document.getElementById('setRealName')) {
+                document.getElementById('setRealName').value = userData.username || '';
+            }
+            if (document.getElementById('setStudentID') && userData.email) {
+                document.getElementById('setStudentID').value = userData.email.split('@')[0];
+            }
+
+            // 暫存欄位供 PUT 使用
+            window.currentUserEmail = userData.email;
+            window.currentUserPhone = userData.phone;
+
+        } catch (error) {
+            console.error('取得個人資料失敗:', error);
+        }
+    }
+
+    async function loadMyListings() {
+        const grid = document.getElementById('myListingsGrid');
+        grid.innerHTML = '<p>Loading items...</p>';
+
+        try {
+            const token = localStorage.getItem("jwtToken");
+            const res = await fetch(`${BASE_USER_URL}/${currentUserId}/items`, {
+                headers: { 'Authorization': `jwt ${token}` }
+            });
+            const result = await res.json();
+            const items = result.data || []; 
+            grid.innerHTML = '';
+
+            if (items.length === 0) {
+                grid.innerHTML = '<p style="grid-column: 1/-1; color: #888;">You have no active listings yet.</p>';
+                return;
+            }
+
+            items.forEach(item => {
+                // 🌟 1. 先預設給一張 No Image
+                let imgUrl = 'https://via.placeholder.com/300x300?text=No+Image';
+                
+                // 🌟 2. 檢查後端有沒有傳真實圖片過來 (要有 image_url 欄位)
+                if (item.image_url) {
+                    if (item.image_url.startsWith('http')) {
+                        imgUrl = item.image_url; // 絕對路徑 (外部網址)
+                    } else {
+                        // 相對路徑 (存在後端 uploads 資料夾的圖片)
+                        imgUrl = `http://127.0.0.1:3000/${item.image_url.replace(/^\//, '')}`;
+                    }
+                }
+
+                let badgeClass = '';
+                const badgeText = item.item_type;  
+                if (item.item_type === 'sale') badgeClass = 'sale';
+                else if (item.item_type === 'rent') badgeClass = 'rent';
+                else badgeClass = 'wanted';
+
+                const cardHtml = `
+                    <div style="border:1px solid #eee; padding:15px; border-radius:15px; background:#fff; position:relative; display:flex; flex-direction:column;">
+                        <span class="type-badge ${badgeClass}">${badgeText}</span>
+                        <div style="height:150px; background:#f5f5f7; border-radius:10px; margin-bottom:12px; overflow:hidden;">
+                            <img src="${imgUrl}" style="width:100%; height:100%; object-fit:cover;">
+                        </div>
+                        <strong style="display:block; margin-bottom:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${item.title}</strong>
+                        <span style="color:var(--primary-purple); font-weight:900; margin-bottom:10px;">$${item.display_price || 0}</span>
+                        <a href="edit-item.html?id=${item.item_id}&type=${item.item_type}"
+                        style="display:block; margin-top:auto; text-align:center; padding:8px 0; background:var(--primary-purple); color:white; border-radius:8px; text-decoration:none; font-weight:700; font-size:13px;">
+                            Edit
+                        </a>
+                    </div>
+                `;
+                grid.innerHTML += cardHtml;
+            });
+        } catch (error) {
+            console.error('loadMyListings error:', error);
+            grid.innerHTML = '<p style="color: red;">Failed to load listings.</p>';
+        }
+    }
+
+    // --- API: 3. 取得並渲染評價與歷史 (修正資料格式版) ---
+    async function loadHistoryAndRatings() {
+        const list = document.getElementById('historyList');
+        if(!list) return; // 安全檢查
+        list.innerHTML = '<p>Loading history...</p>';
+
+        try {
+            const token = localStorage.getItem("jwtToken"); 
+            const res = await fetch(`${BASE_USER_URL}/${currentUserId}/ratings`, {
+                headers: { 'Authorization': `jwt ${token}` }
+            });
+            
+            const responseData = await res.json();
+            // 🌟 關鍵在這裡：把後端包裝的 data 陣列抽出來！
+            const ratings = responseData.data; 
+
+            list.innerHTML = '';
+
+            if (!ratings || ratings.length === 0) {
+                list.innerHTML = '<p style="color: #888;">No transaction history yet.</p>';
+                return;
+            }
+
+            ratings.forEach(r => {
+                const stars = '⭐'.repeat(r.score) + '☆'.repeat(5 - r.score);
+                const historyHtml = `
+                    <div style="background: #fff; border: 1px solid #eee; border-radius: 12px; padding: 20px; margin-bottom: 15px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f5f5f5; padding-bottom: 10px; margin-bottom: 10px;">
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <div style="width: 35px; height: 35px; background: #8367C7; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold;">
+                                    ${r.rater_name ? r.rater_name.charAt(0).toUpperCase() : 'U'}
+                                </div>
+                                <div>
+                                    <div style="font-weight: 900; color: #333; font-size: 14px;">${r.rater_name || 'Anonymous User'}</div>
+                                </div>
+                            </div>
+                            <div style="color: #FF9800; font-size: 16px; letter-spacing: 2px;">${stars}</div>
+                        </div>
+                        <div style="color: #555; font-size: 14px; line-height: 1.5; padding: 5px 0;">
+                            "${r.comment || 'No comment provided.'}"
+                        </div>
+                    </div>
+                `;
+                list.innerHTML += historyHtml;
+            });
+
+        } catch (error) {
+            console.error('取得歷史紀錄失敗:', error);
+            list.innerHTML = '<p style="color: red;">Failed to load history.</p>';
+        }
+    }
+
+    // --- API: 更新個人資料 (分開 Nickname 與 Realname) ---
+    window.saveSettings = async function() {
+        // 🌟 分別抓出格子裡的值
+        const nickname = document.getElementById('setNickname') ? document.getElementById('setNickname').value : '';
+        const username = document.getElementById('setRealName') ? document.getElementById('setRealName').value : '';
+        const bio = document.getElementById('setBio') ? document.getElementById('setBio').value : '';
+        
+        const avatarPreview = document.getElementById('editAvatarPreview');
+        const avatar_url = avatarPreview ? avatarPreview.src : '';
+
+        if (avatar_url.startsWith('data:image')) {
+            alert("【系統提示】目前頭貼僅支援貼上『圖片網址』！若直接上傳檔案，資料庫欄位容量會裝不下而報錯喔！");
+            return; 
+        }
+
+        try {
+            const token = localStorage.getItem("jwtToken");
+            const res = await fetch(`${BASE_USER_URL}/${currentUserId}`, {
+                method: 'PUT',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'Authorization': `jwt ${token}`
+                },
+                body: JSON.stringify({ 
+                    username: username,    // 這是 Real Name
+                    nickname: nickname,    // 這是 Nickname
+                    bio: bio, 
+                    avatar_url: avatar_url,
+                    email: window.currentUserEmail || null, 
+                    phone: window.currentUserPhone || null
+                })
+            });
+
+            if(res.ok) {
+                alert("Profile Updated Successfully!");
+                location.reload();
+            } else {
+                const errorData = await res.json();
+                alert("Failed to update profile: " + (errorData.message || errorData.error));
+            }
+        } catch (error) {
+            console.error("更新失敗:", error);
+        }
+    }
+
+    window.switchTab = function(evt, tabName){
+>>>>>>> Stashed changes
         document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
         document.querySelectorAll(".tab-btn").forEach(t => t.classList.remove("active"));
         document.getElementById(tabName).classList.add("active");
@@ -442,6 +675,124 @@
                 <span style="color:var(--primary-purple); font-weight:900;">$ 350</span>
             </div>`;
     }
+<<<<<<< Updated upstream
+=======
+
+    window.toggleReserveCard = function(btn) {
+        const body = btn.closest('div').nextElementSibling;
+        const collapsed = body.style.display === 'none';
+        body.style.display = collapsed ? '' : 'none';
+        btn.textContent    = collapsed ? '▲' : '▼';
+    };
+
+    // Reserve 回應 
+    window.respondReserve = async function(messageId, action) {
+        const token = localStorage.getItem('jwtToken');
+        try {
+            const res = await fetch(`${BASE_URL}/chatroom/reserve/respond`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `jwt ${token}` },
+                body: JSON.stringify({ message_id: messageId, action, responder_id: currentUserId })
+            });
+            const data = await res.json();
+            if (!data.success) throw new Error(data.error);
+            const room = document.querySelector('.chat-user.active');
+            if (room) room.click();
+        } catch (err) {
+            alert("Action failed: " + err.message);
+        }
+    };
+
+    // 從 item_detail 跳轉時自動開啟聊天室
+    async function openOrCreateChatFromItem(context) {
+        const token = localStorage.getItem('jwtToken');
+        try {
+            const res = await fetch(`${BASE_URL}/chatroom/find-or-create`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `jwt ${token}` },
+                body: JSON.stringify({
+                    seller_id:  context.seller_id,
+                    buyer_id:   currentUserId,
+                    item_id:    context.item_id,
+                    item_type:  context.item_type,
+                    item_title: context.item_title,
+                    item_price: context.item_price || ''
+                })
+            });
+
+            const raw = await res.text();
+            let data;
+            try { data = JSON.parse(raw); }
+            catch { console.error('find-or-create non-JSON response:', raw); return; }
+
+            console.log('find-or-create result:', data);
+            if (!data.success) { console.error('find-or-create failed:', data); return; }
+
+            const chatroomId = data.chatroom_id;
+
+            activeChatroomId = chatroomId;
+
+            document.getElementById('hubChatHeader').innerHTML = `
+                <div>
+                    <strong>${context.seller_name || 'User'}</strong>
+                    <a href="item_detail.html?id=${context.item_id}&type=${context.item_type}"
+                    style="display:block;font-size:11px;color:var(--primary-purple);
+                            text-decoration:none;margin-top:2px;">
+                        📦 ${context.item_title}${context.item_price ? '  ·  ' + context.item_price : ''}
+                    </a>
+                </div>`;
+
+            const msgRes = await fetch(`${BASE_URL}/chatroom/${chatroomId}/messages`, {
+                headers: { 'Authorization': `jwt ${token}` }
+            });
+            const msgRaw = await msgRes.text();
+            let msgData;
+            try { msgData = JSON.parse(msgRaw); } catch { msgData = []; }
+            const msgs = Array.isArray(msgData) ? msgData : (msgData.data || []);
+
+            const fakeRoom = { chatroom_id: chatroomId, seller_id: context.seller_id, buyer_id: currentUserId };
+            renderMessages(msgs, fakeRoom);
+
+            await loadChatrooms();
+            document.querySelectorAll('.chat-user').forEach(el => {
+                el.classList.toggle('active', el.dataset.chatroomId == chatroomId);
+            });
+
+        } catch (err) {
+            console.error('openOrCreateChatFromItem error:', err);
+        }
+    }
+
+    window.sendChatMessage = async function() {
+        const input = document.getElementById('chatInput');
+        const text  = input.value.trim();
+        if (!text || !activeChatroomId) return;
+        input.value = '';
+
+        const token = localStorage.getItem('jwtToken');
+        await fetch(`${BASE_URL}/message/send`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `jwt ${token}` },
+            body: JSON.stringify({
+                chatroom_id:     activeChatroomId,
+                sender_id:       currentUserId,
+                message_content: text,
+                message_type:    'text'
+            })
+        });
+
+        const activeRoom = document.querySelector('.chat-user.active');
+        if (activeRoom) activeRoom.click();
+    };
+
+    // --- 登出功能功能 ---
+    window.logout = function(event) {
+        if (event) event.preventDefault();
+        localStorage.clear(); // 徹底清空所有快取
+        alert("Logged out successfully!");
+        window.location.href = "index.html"; // 強制跳回首頁
+    }
+>>>>>>> Stashed changes
 </script>
 
 </body>

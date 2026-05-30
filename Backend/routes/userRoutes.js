@@ -37,10 +37,10 @@ router.get('/:id', async (req, res) => {
 // [PUT] 更新個人資料 (含簡介與頭像)
 router.put('/:id', async (req, res) => {
   try {
-    const { username, phone, email, bio, avatar_url } = req.body;
+    const { username, nickname, phone, email, bio, avatar_url } = req.body;
     const [result] = await pool.execute(
-      'UPDATE user SET username = ?, phone = ?, email = ?, bio = ?, avatar_url = ? WHERE user_id = ?',
-      [username, phone, email, bio, avatar_url, req.params.id]
+      'UPDATE user SET username = ?, nickname = ?, phone = ?, email = ?, bio = ?, avatar_url = ? WHERE user_id = ?',
+      [username, nickname, phone, email, bio, avatar_url, req.params.id]
     );
     if (result.affectedRows === 0) return res.status(404).json({ success: false, message: 'Update failed, user not found' });
     res.json({ success: true, message: 'Profile updated successfully!' });
@@ -71,14 +71,15 @@ router.get('/:id/ratings', async (req, res) => {
 router.get('/:id/items', async (req, res) => {
   try {
     const userId = req.params.id;
+    // 🌟 確保每一條 SELECT 都有拿 image_url
     const sql = `
-      SELECT item_id, title, price as display_price, 'sale' as item_type, status, create_date FROM sale_item WHERE user_id = ?
+      SELECT item_id, title, price as display_price, 'sale' as item_type, status, create_date, image_url FROM sale_item WHERE user_id = ?
       UNION ALL
-      SELECT item_id, title, daily_rent as display_price, 'rent' as item_type, status, create_date FROM rent_item WHERE user_id = ?
+      SELECT item_id, title, daily_rent as display_price, 'rent' as item_type, status, create_date, image_url FROM rent_item WHERE user_id = ?
       UNION ALL
-      SELECT item_id, title, price_max as display_price, 'wanted' as item_type, 'Open' as status, create_date FROM wanted_item WHERE user_id = ?
+      SELECT item_id, title, price_max as display_price, 'wanted' as item_type, 'Open' as status, create_date, image_url FROM wanted_item WHERE user_id = ?
       UNION ALL
-      SELECT item_id, title, daily_rent_max as display_price, 'wanted_rent' as item_type, 'Open' as status, create_date FROM wanted_rent_item WHERE user_id = ?
+      SELECT item_id, title, daily_rent_max as display_price, 'wanted_rent' as item_type, 'Open' as status, create_date, image_url FROM wanted_rent_item WHERE user_id = ?
       ORDER BY create_date DESC
     `;
     const [rows] = await pool.execute(sql, [userId, userId, userId, userId]);
