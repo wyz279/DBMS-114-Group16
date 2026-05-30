@@ -1,8 +1,8 @@
 const BASE_USER_URL = 'http://127.0.0.1:3000/api/user';
-const BASE_URL      = 'http://localhost:3000';
+const BASE_URL      = 'http://127.0.0.1:3000/api'; 
 
 const currentUser   = JSON.parse(localStorage.getItem('currentUser')) || {};
-const currentUserId = currentUser.id || currentUser.user_id || 1;
+const currentUserId = currentUser.id || currentUser.user_id || currentUser._id;
 
 // ── Chat state
 let activeChatroomId  = null; 
@@ -19,39 +19,53 @@ document.addEventListener('DOMContentLoaded', async () => {
     try { await loadHistoryAndRatings(); } catch (e) { console.error('History load failed:', e); }
     try { await loadChatrooms();         } catch (e) { console.error('Chatrooms load failed:', e); }
 
-    document.getElementById('chatPhotoIcon').addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        document.getElementById('chatPhoto').click();
-    });
-    document.getElementById('chatPhoto').addEventListener('change', (e) => {
-        e.stopPropagation();
-        const file = e.target.files[0];
-        if (!file) return;
-        e.target.value = '';    
-
-        pendingImageFile = file;
-
-        const reader = new FileReader();
-        reader.onload = (ev) => { document.getElementById('chatImgPreviewThumb').src = ev.target.result; };
-        reader.readAsDataURL(file);
-
-        document.getElementById('chatImgPreviewName').textContent = file.name;
-        document.getElementById('chatInput').style.display    = 'none';
-        document.getElementById('chatImgPreview').style.display = 'flex';
-    });
-
-    document.getElementById('chatImgCancelBtn').addEventListener('click', clearImagePreview);
-
-    document.getElementById('chatSendBtn').addEventListener('click', async (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        try { await sendChatMessage(); } catch (err) { console.error('Chat send error:', err); }
-    });
+    const chatPhotoIcon = document.getElementById('chatPhotoIcon');
+    if (chatPhotoIcon) {
+        chatPhotoIcon.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            document.getElementById('chatPhoto').click();
+        });
+    }
     
-    document.getElementById('chatInput').addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChatMessage(); }
-    });
+    const chatPhoto = document.getElementById('chatPhoto');
+    if (chatPhoto) {
+        chatPhoto.addEventListener('change', (e) => {
+            e.stopPropagation();
+            const file = e.target.files[0];
+            if (!file) return;
+            e.target.value = '';    
+
+            pendingImageFile = file;
+
+            const reader = new FileReader();
+            reader.onload = (ev) => { document.getElementById('chatImgPreviewThumb').src = ev.target.result; };
+            reader.readAsDataURL(file);
+
+            document.getElementById('chatImgPreviewName').textContent = file.name;
+            document.getElementById('chatInput').style.display    = 'none';
+            document.getElementById('chatImgPreview').style.display = 'flex';
+        });
+    }
+
+    const chatImgCancelBtn = document.getElementById('chatImgCancelBtn');
+    if (chatImgCancelBtn) chatImgCancelBtn.addEventListener('click', clearImagePreview);
+
+    const chatSendBtn = document.getElementById('chatSendBtn');
+    if (chatSendBtn) {
+        chatSendBtn.addEventListener('click', async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            try { await sendChatMessage(); } catch (err) { console.error('Chat send error:', err); }
+        });
+    }
+    
+    const chatInput = document.getElementById('chatInput');
+    if (chatInput) {
+        chatInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChatMessage(); }
+        });
+    }
 
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
@@ -67,7 +81,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // ── 從商品頁跳轉時自動開啟聊天室 ──
     const ctx = sessionStorage.getItem('chatItemContext');
-    if (ctx && window.location.hash === '#chat') {
+    if (ctx && (window.location.hash === '#chat' || window.location.hash === '#chatroom')) {
         try {
             const context = JSON.parse(ctx);
             sessionStorage.removeItem('chatItemContext');
@@ -80,26 +94,46 @@ document.addEventListener('DOMContentLoaded', async () => {
 window.switchTab = function(evt, tabName) {
     document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
     document.querySelectorAll('.tab-btn').forEach(t => t.classList.remove('active'));
-    document.getElementById(tabName).classList.add('active');
+    
+    const targetTab = document.getElementById(tabName);
+    if (targetTab) targetTab.classList.add('active');
+    
     if (evt) evt.currentTarget.classList.add('active');
-    else document.querySelector(`.tab-btn[onclick*="${tabName}"]`).classList.add('active');
+    else {
+        const btn = document.querySelector(`.tab-btn[onclick*="${tabName}"]`);
+        if (btn) btn.classList.add('active');
+    }
 };
 
 // —————  Profile — 載入個人資料 —————
 async function loadUserProfile() {
-    const token = localStorage.getItem('jwtToken');
-    const res   = await fetch(`${BASE_USER_URL}/${currentUserId}`, {
-        headers: { 'Authorization': `jwt ${token}` }
-    });
-    const u = await res.json();
+    try {
+        const token = localStorage.getItem('jwtToken'); // 🌟 確保抓到 Token
+        const res   = await fetch(`${BASE_USER_URL}/${currentUserId}`, {
+            headers: { 'Authorization': `jwt ${token}` }
+        });
+        if (!res.ok) throw new Error("Failed to fetch user data");
+        const u = await res.json();
 
-    document.getElementById('sideAvatar').src          = u.avatar_url || 'https://via.placeholder.com/140';
-    document.getElementById('sideNickname').innerText  = u.nickname || u.username || 'User';
-    document.getElementById('sideBio').innerText       = u.bio || 'This user has no bio yet.';
-    document.getElementById('sideRating').innerText    = `⭐ ${u.credit_score || '0.0'}`;
-    document.getElementById('setNickname').value       = u.username || '';
-    document.getElementById('setBio').value            = u.bio || '';
-    document.getElementById('editAvatarPreview').src   = u.avatar_url || 'https://via.placeholder.com/80';
+        const finalAvatar = u.avatar_url || 'https://via.placeholder.com/140';
+        if (document.getElementById('sideAvatar')) document.getElementById('sideAvatar').src = finalAvatar;
+        if (document.getElementById('sideNickname')) document.getElementById('sideNickname').innerText = u.nickname || u.username || 'User';
+        if (document.getElementById('sideBio')) document.getElementById('sideBio').innerText = u.bio || 'This user has no bio yet.';
+        if (document.getElementById('sideRating')) document.getElementById('sideRating').innerText = `⭐ ${u.avg_rating || '0.0'}`;
+
+        if (document.getElementById('setNickname')) document.getElementById('setNickname').value = u.nickname || '';
+        if (document.getElementById('setRealName')) document.getElementById('setRealName').value = u.username || '';
+        if (document.getElementById('setBio')) document.getElementById('setBio').value = u.bio || '';
+        if (document.getElementById('editAvatarPreview')) document.getElementById('editAvatarPreview').src = finalAvatar;
+        if (document.getElementById('setStudentID') && u.email) {
+            document.getElementById('setStudentID').value = u.email.split('@')[0];
+        }
+
+        window.currentUserEmail = u.email;
+        window.currentUserPhone = u.phone;
+    } catch (error) {
+        console.error("載入個人資料失敗:", error);
+    }
 }
 
 // ————— Listings — 我的刊登 —————
@@ -108,13 +142,16 @@ async function loadMyListings() {
     const rentingGrid  = document.getElementById('myRentingGrid');
     const reservedGrid = document.getElementById('myReservedGrid');
     const isoGrid      = document.getElementById('myISOGrid');
+    
+    if (!activeGrid) return;
     activeGrid.innerHTML = rentingGrid.innerHTML = reservedGrid.innerHTML = isoGrid.innerHTML = '<p>Loading...</p>';
 
     try {
-        const token = localStorage.getItem('jwtToken');
+        const token = localStorage.getItem('jwtToken'); // 🌟 確保抓到 Token
         const res   = await fetch(`${BASE_USER_URL}/${currentUserId}/items`, {
             headers: { 'Authorization': `jwt ${token}` }
         });
+        if (!res.ok) throw new Error("Unauthorized");
         const items = (await res.json()).data || [];
         activeGrid.innerHTML = rentingGrid.innerHTML = reservedGrid.innerHTML = isoGrid.innerHTML = '';
 
@@ -134,15 +171,21 @@ async function loadMyListings() {
 
         const EMPTY = '<p style="grid-column:1/-1;color:#888;">No items in this section.</p>';
 
-        // Sale / Rent cards
         [[buckets.active, activeGrid], [buckets.renting, rentingGrid], [buckets.reserved, reservedGrid]]
             .forEach(([list, grid]) => {
                 if (list.length === 0) { grid.innerHTML = EMPTY; return; }
                 list.forEach(item => {
                     const badge  = item.item_type === 'sale' ? 'sale' : 'rent';
-                    const imgSrc = item.first_image
-                        ? `${BASE_URL}/uploads/${item.first_image}`
-                        : 'https://via.placeholder.com/300x300?text=No+Image';
+                    
+                    let imgSrc = 'https://via.placeholder.com/300x300?text=No+Image';
+                    const targetImage = item.image_url || item.first_image; 
+                    
+                    if (targetImage) {
+                        imgSrc = targetImage.startsWith('http') 
+                            ? targetImage 
+                            : `http://127.0.0.1:3000/uploads/${targetImage.replace(/^\//, '')}`;
+                    }
+
                     grid.innerHTML += `
                         <div style="border:1px solid #eee;padding:15px;border-radius:15px;background:#fff;
                                     position:relative;display:flex;flex-direction:column;">
@@ -167,7 +210,6 @@ async function loadMyListings() {
                 });
             });
 
-        // ISO cards 
         if (buckets.iso.length === 0) {
             isoGrid.innerHTML = EMPTY;
         } else {
@@ -217,7 +259,7 @@ async function loadMyListings() {
 
     } catch (e) {
         console.error(e);
-        activeGrid.innerHTML = '<p style="color:red;grid-column:1/-1">Failed to load listings.</p>';
+        if(activeGrid) activeGrid.innerHTML = '<p style="color:red;grid-column:1/-1">Failed to load listings.</p>';
     }
 }
 
@@ -227,16 +269,21 @@ async function loadMyListings() {
 
 async function loadHistoryAndRatings() {
     const list = document.getElementById('historyList');
+    if (!list) return;
     list.innerHTML = '<p>Loading history...</p>';
     try {
-        const token   = localStorage.getItem('jwtToken');
+        const token   = localStorage.getItem('jwtToken'); // 🌟 確保抓到 Token
         const res     = await fetch(`${BASE_USER_URL}/${currentUserId}/ratings`, {
             headers: { 'Authorization': `jwt ${token}` }
         });
-        const ratings = await res.json();
+        if (!res.ok) throw new Error("Unauthorized");
+        
+        const responseData = await res.json();
+        const ratings = responseData.data || [];
+        
         list.innerHTML = '';
 
-        if (!ratings || ratings.length === 0) {
+        if (ratings.length === 0) {
             list.innerHTML = '<p style="color:#888;">No transaction history yet.</p>';
             return;
         }
@@ -254,7 +301,7 @@ async function loadHistoryAndRatings() {
                             </div>
                             <div>
                                 <div style="font-weight:900;color:#333;font-size:14px;">${r.rater_name || 'Anonymous User'}</div>
-                                <div style="font-size:12px;color:#888;">Transaction #${r.transaction_id}</div>
+                                <div style="font-size:12px;color:#888;">${r.rating_time ? new Date(r.rating_time).toLocaleDateString() : ''}</div>
                             </div>
                         </div>
                         <div style="color:#FF9800;font-size:16px;letter-spacing:2px;">${stars}</div>
@@ -266,6 +313,7 @@ async function loadHistoryAndRatings() {
         });
     } catch (e) {
         list.innerHTML = '<p style="color:red;">Failed to load history.</p>';
+        console.error(e);
     }
 }
 
@@ -274,25 +322,64 @@ async function loadHistoryAndRatings() {
 // ═══════════════════════════════════════════════════════════
 
 window.saveSettings = async function() {
-    const username   = document.getElementById('setNickname').value;
-    const bio        = document.getElementById('setBio').value;
-    const avatar_url = document.getElementById('editAvatarPreview').src;
+    const nickname = document.getElementById('setNickname') ? document.getElementById('setNickname').value : '';
+    const username = document.getElementById('setRealName') ? document.getElementById('setRealName').value : '';
+    const bio = document.getElementById('setBio') ? document.getElementById('setBio').value : '';
+    
+    const avatarPreview = document.getElementById('editAvatarPreview');
+    const avatar_url = avatarPreview ? avatarPreview.src : '';
+
     try {
-        const res = await fetch(`${BASE_USER_URL}/${currentUserId}`, {
-            method:  'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body:    JSON.stringify({ username, bio, avatar_url })
+        const token = localStorage.getItem("jwtToken"); // 🌟 確保抓到 Token
+        if (!token) {
+            alert("Please log in to update your profile.");
+            return;
+        }
+
+        const localUser = JSON.parse(localStorage.getItem('currentUser')) || {};
+        
+        const safeEmail = window.currentUserEmail || localUser.email || localUser.campusEmail || `user_${currentUserId}@test.com`;
+        const safePhone = window.currentUserPhone || localUser.phone || '';
+
+        const res = await fetch(`http://127.0.0.1:3000/api/user/${currentUserId}`, {
+            method: 'PUT',
+            headers: { 
+                'Content-Type': 'application/json',
+                'Authorization': `jwt ${token}`  
+            },
+            body: JSON.stringify({ 
+                username: username,    
+                nickname: nickname,    
+                bio: bio, 
+                avatar_url: avatar_url,
+                email: safeEmail,
+                phone: safePhone  
+            })
         });
-        if (res.ok) { alert('Profile Updated Successfully!'); location.reload(); }
-        else          alert('Failed to update profile.');
-    } catch (e) { console.error('saveSettings error:', e); }
-};
+
+        if(res.ok) {
+            localUser.nickname = nickname;
+            localUser.username = username;
+            localUser.bio = bio;
+            localUser.avatar_url = avatar_url;
+            localStorage.setItem('currentUser', JSON.stringify(localUser));
+
+            alert("Profile Updated Successfully!");
+            location.reload();
+        } else {
+            const errorText = await res.text();
+            alert(`更新失敗！\n狀態碼: ${res.status}\n錯誤: ${errorText}`);
+        }
+    } catch (error) {
+        alert(`連線錯誤：${error.message}`);
+        console.error("Save Settings Error:", error);
+    }
+}
 
 // ═══════════════════════════════════════════════════════════
 //  Chat — 內部 helpers
 // ═══════════════════════════════════════════════════════════
 
-/** 直接重拉目前聊天室訊息，不再觸發 click 事件 */
 async function reloadCurrentChat() {
     if (!activeChatroomId || !activeRoomData) return;
     const token = localStorage.getItem('jwtToken');
@@ -303,7 +390,6 @@ async function reloadCurrentChat() {
     renderMessages(Array.isArray(data) ? data : (data.data || []), activeRoomData);
 }
 
-/** 若尚無 DB 聊天室則先建立，成功後回傳 true */
 async function ensureActiveChatroom(token) {
     if (activeChatroomId) return true;
     if (!pendingChatInfo)  return false;
@@ -333,7 +419,6 @@ async function ensureActiveChatroom(token) {
     return true;
 }
 
-/** 若有待寫入 DB 的 item context，先送出再清除 */
 async function flushPendingItemContext(token) {
     if (!pendingItemContext || pendingItemContext.chatroomId != activeChatroomId) return;
     const { item_id, item_type, item_title, item_price } = pendingItemContext;
@@ -350,7 +435,6 @@ async function flushPendingItemContext(token) {
     pendingItemContext = null;
 }
 
-/** 在左側列表頂部插入暫時條目（尚無 DB 聊天室時使用） */
 function addVirtualChatroomEntry(context) {
     removeVirtualChatroomEntry();
     clearImagePreview();
@@ -379,10 +463,10 @@ function addVirtualChatroomEntry(context) {
 }
 
 function removeVirtualChatroomEntry() {
-    document.querySelector('.chat-user[data-virtual="true"]')?.remove();
+    const virtualUser = document.querySelector('.chat-user[data-virtual="true"]');
+    if (virtualUser) virtualUser.remove();
 }
 
-/** 清除圖片預覽，恢復文字輸入框 */
 function clearImagePreview() {
     pendingImageFile = null;
     document.getElementById('chatImgPreview').style.display = 'none';
@@ -392,12 +476,11 @@ function clearImagePreview() {
     document.getElementById('chatInput').focus();
 }
 
-/** 上傳並送出暫存的圖片 */
 async function sendPendingImage() {
     if (!pendingImageFile || (!activeChatroomId && !pendingChatInfo)) return;
 
     const file = pendingImageFile;
-    clearImagePreview();                         // 先清掉預覽，讓 UI 立刻回到正常狀態
+    clearImagePreview(); 
 
     const token = localStorage.getItem('jwtToken');
     try {
@@ -407,11 +490,12 @@ async function sendPendingImage() {
         const formData = new FormData();
         formData.append('image', file);
 
-        const up = await (await fetch(`${BASE_URL}/message/upload-image`, {
+        const upRes = await fetch(`${BASE_URL}/message/upload-image`, {
             method:  'POST',
             headers: { 'Authorization': `jwt ${token}` },
             body:    formData
-        })).json();
+        });
+        const up = await upRes.json();
         
         if (!up.success) { alert('Image upload failed'); return; }
 
@@ -429,7 +513,6 @@ async function sendPendingImage() {
     } catch (err) { console.error('sendPendingImage error:', err); }
 }
 
-/** 開啟圖片放大燈箱 */
 function openImageLightbox(src) {
     document.getElementById('imgLightboxImg').src = src;
     document.getElementById('imgLightbox').style.display = 'flex';
@@ -440,10 +523,11 @@ function openImageLightbox(src) {
 // ═══════════════════════════════════════════════════════════
 
 async function loadChatrooms() {
-    const token = localStorage.getItem('jwtToken');
+    const token = localStorage.getItem('jwtToken'); // 🌟 確保抓到 Token
     const res   = await fetch(`${BASE_URL}/chatroom/list/${currentUserId}`, {
         headers: { 'Authorization': `jwt ${token}` }
     });
+    if (!res.ok) throw new Error("Unauthorized");
     const data  = await res.json();
     loadedRooms = Array.isArray(data) ? data : (data.data || []);
 
@@ -519,17 +603,14 @@ function renderMessages(msgs, room) {
     msgs.forEach(msg => {
         const isMe = msg.sender_id == currentUserId;
 
-        // item_context — 系統卡片
         if (msg.message_type === 'item_context') {
             const d = JSON.parse(msg.message_content || '{}');
             body.appendChild(buildItemContextCard(d));
             return;
         }
 
-        // reserve_request — 收集最新一筆，稍後掛到通知區
         if (msg.message_type === 'reserve_request') { latestReserve = msg; return; }
 
-        // 一般訊息（text / image）
         const wrapper = document.createElement('div');
         wrapper.className = `msg-wrapper ${isMe ? 'me' : 'other'}`;
         const bubble = document.createElement('div');
@@ -548,7 +629,6 @@ function renderMessages(msgs, room) {
         body.appendChild(wrapper);
     });
 
-    // Pending item context（尚未存 DB，屬於此聊天室）
     if (pendingItemContext && pendingItemContext.chatroomId == room.chatroom_id) {
         body.appendChild(buildItemContextCard(pendingItemContext));
     }
@@ -558,7 +638,6 @@ function renderMessages(msgs, room) {
     body.scrollTop = body.scrollHeight;
 }
 
-/** 產生 item context 卡片 DOM（供 renderMessages 使用） */
 function buildItemContextCard(d) {
     const div = document.createElement('div');
     div.style.cssText = 'text-align:center;padding:6px 0;margin:6px 0;';
@@ -587,7 +666,6 @@ async function openOrCreateChatFromItem(context) {
     );
 
     if (existing) {
-        // 已有聊天室 → 直接開，item context 先暫存記憶體
         activeChatroomId  = existing.chatroom_id;
         activeRoomData    = existing;
         pendingItemContext = { ...context, chatroomId: existing.chatroom_id };
@@ -605,7 +683,6 @@ async function openOrCreateChatFromItem(context) {
             el.classList.toggle('active', el.dataset.chatroomId == existing.chatroom_id));
 
     } else {
-        // 尚無聊天室 → 只設定本地狀態，不寫 DB
         activeChatroomId = null;
         activeRoomData   = null;
         pendingChatInfo  = { ...context, buyer_id: currentUserId };
@@ -619,7 +696,6 @@ async function openOrCreateChatFromItem(context) {
         body.appendChild(buildItemContextCard(context));
 
         addVirtualChatroomEntry(context);
-        // 若使用者直接離開頁面，pendingChatInfo 不會寫入 DB ✓
     }
 }
 
@@ -639,7 +715,6 @@ function buildChatHeaderHtml(context) {
 // ═══════════════════════════════════════════════════════════
 
 window.sendChatMessage = async function() {
-    // 若有待送出的圖片，優先送圖片
     if (pendingImageFile) { await sendPendingImage(); return; }
 
     const input = document.getElementById('chatInput');
@@ -671,11 +746,12 @@ window.uploadChatPhoto = async function(input) {
     const formData = new FormData();
     formData.append('image', file);
     try {
-        const up = await (await fetch(`${BASE_URL}/message/upload-image`, {
+        const upRes = await fetch(`${BASE_URL}/message/upload-image`, {
             method:  'POST',
             headers: { 'Authorization': `jwt ${token}` },
             body:    formData
-        })).json();
+        });
+        const up = await upRes.json();
         if (!up.success) { alert('Image upload failed'); return; }
 
         await fetch(`${BASE_URL}/message/send`, {
@@ -763,6 +839,6 @@ window.respondReserve = async function(messageId, action) {
         });
         const data = await res.json();
         if (!data.success) throw new Error(data.error);
-        await reloadCurrentChat();   // 不再用 room.click()，避免事件冒泡
+        await reloadCurrentChat();
     } catch (err) { alert('Action failed: ' + err.message); }
 };
