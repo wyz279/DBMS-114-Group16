@@ -153,14 +153,13 @@ function checkAuthAndRenderHeader() {
     const user = JSON.parse(localStorage.getItem('currentUser'));
 
     if (user) {
-        const userId = user.user_id || user.id || user._id; // 強化 ID 抓取防呆
+        const userId = user.user_id || user.id || user._id; 
         
-        // 🌟 這裡把大頭貼跟鈴鐺的 HTML 加回來！
         authArea.innerHTML = `
             <div class="header-user-actions" style="display:flex; align-items:center; gap:15px; position:relative;">
                 
                 <!-- 🔔 新增的小鈴鐺與紅點點 -->
-                <div class="notif-icon" onclick="toggleNotifMenu()" style="cursor:pointer; color:var(--primary-purple); font-size:20px; position:relative; margin-right:10px;">
+                <div class="notif-icon" onclick="toggleNotifMenu()" style="cursor:pointer; color:var(--primary-purple); font-size:20px; position:relative;">
                     <i class="fas fa-bell"></i>
                     <span id="notif-badge" style="display:none; position:absolute; top:-5px; right:-8px; background:#E91E63; color:white; font-size:10px; font-weight:900; padding:2px 6px; border-radius:10px;">0</span>
                 </div>
@@ -176,10 +175,25 @@ function checkAuthAndRenderHeader() {
                     </div>
                 </div>
 
-                <!-- 原本的聊天室按鈕 -->
-                <div class="msg-icon" onclick="if(window.location.pathname.includes('profile.html')) { window.switchTab(null, 'chat'); } else { window.location.href='profile.html#chat'; }" style="cursor:pointer; color:var(--primary-purple); font-size:20px;">
-                    <i class="fas fa-comment-dots"></i>
+                <!-- 💬 聊天室下拉選單容器 -->
+                <div class="msg-icon-container" style="position:relative; margin-left:5px; margin-right:10px;">
+                    <div class="msg-icon" onclick="toggleChatMenu()" style="cursor:pointer; color:var(--primary-purple); font-size:20px;">
+                        <i class="fas fa-comment-dots"></i>
+                    </div>
+                    <!-- 📜 隱藏的聊天下拉選單 -->
+                    <div id="chat-menu" style="display:none; position:absolute; top:45px; right:-50px; width:280px; background:white; border-radius:15px; box-shadow:0 5px 20px rgba(0,0,0,0.15); border:1px solid #E0E0E0; z-index:9999; overflow:hidden;">
+                        <div style="padding:12px 15px; border-bottom:1px solid #eee; background:var(--light-gray);">
+                            <span style="font-weight:900; font-size:14px; color:var(--deep-purple);">Recent Messages</span>
+                        </div>
+                        <div id="chat-preview-list" style="max-height:300px; overflow-y:auto; padding:5px;">
+                            <div style="text-align:center; color:#888; font-size:12px; padding:20px;">Loading...</div>
+                        </div>
+                        <div style="padding:10px; text-align:center; border-top:1px solid #eee; background:#fafafa;">
+                            <a href="profile.html#chat" onclick="if(window.location.pathname.includes('profile.html')) { window.switchTab(null, 'chat'); }" style="color:var(--primary-purple); font-size:13px; font-weight:900; text-decoration:none; display:block;">View all in Chat Hub</a>
+                        </div>
+                    </div>
                 </div>
+
                 <a href="profile.html" style="text-decoration:none;">
                     <div class="user-avatar" style="width:35px; height:35px; border-radius:50%; overflow:hidden; border:2px solid var(--primary-purple);">
                         <img src="${user.avatar_url || user.avatar || 'https://via.placeholder.com/35'}" style="width:100%; height:100%; object-fit:cover;">
@@ -190,12 +204,10 @@ function checkAuthAndRenderHeader() {
             </div>
         `;
 
-        // 登入後立刻去後端抓通知
         if (userId) {
             fetchNotifications(userId);
         }
     } else {
-        // 如果沒有登入，顯示 Sign up | Log in 按鈕
         authArea.innerHTML = `
             <div class="auth-buttons" style="display: flex; gap: 15px; align-items: center;">
                 <a href="auth.html" class="auth-links" style="color:var(--text-dark); text-decoration:none; font-weight:600;">Sign up | Log in</a>
@@ -206,78 +218,97 @@ function checkAuthAndRenderHeader() {
 }
 
 /* =========================================
-   聊天室相關功能 (Chat UI)
+   通知與聊天預覽系統 (Dropdowns)
    ========================================= */
 
-// 開啟右下角小聊天窗
-window.openMiniChat = function(name) {
-    const chatBox = document.getElementById('miniChat');
-    const targetName = document.getElementById('chatTargetName');
-    if (chatBox && targetName) {
-        targetName.innerText = `Chat with ${name}`;
-        chatBox.style.display = 'flex';
-    }
+// 展開 / 收起聊天下拉選單
+window.toggleChatMenu = function() {
+    const menu = document.getElementById('chat-menu');
+    const notifMenu = document.getElementById('notif-menu');
+    if (notifMenu) notifMenu.style.display = 'none'; 
     
-    // 關閉下拉選單
-    const msgDropdown = document.getElementById('msgDropdown');
-    if (msgDropdown) msgDropdown.classList.remove('show');
-};
-
-// 關閉右下角小聊天窗
-window.closeMiniChat = function() {
-    const chatBox = document.getElementById('miniChat');
-    if (chatBox) chatBox.style.display = 'none';
-};
-
-// 點擊訊息：關閉下拉選單 + 打開小聊天框
-window.openDirectChat = function(name, lastMsg) {
-    const msgDropdown = document.getElementById('msgDropdown');
-    if (msgDropdown) msgDropdown.classList.remove('show');
-    openMiniChat(name);
-};
-
-// 簡單的傳送訊息功能 (前端模擬)
-window.sendMessage = function() {
-    const input = document.getElementById('chatInput');
-    const body = document.getElementById('chatBody');
-    
-    if (input && body && input.value.trim() !== "") {
-        const newMsg = document.createElement('div');
-        newMsg.className = 'msg-sent';
-        newMsg.innerText = input.value;
-        body.appendChild(newMsg);
-        
-        input.value = "";
-        body.scrollTop = body.scrollHeight; // 滾動到底部
+    if (menu) {
+        menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+        if (menu.style.display === 'block') {
+            const user = JSON.parse(localStorage.getItem('currentUser'));
+            if (user) fetchChatPreviews(user.user_id || user.id || user._id);
+        }
     }
 };
-
-/* =========================================
-   通知系統 (Notifications)
-   ========================================= */
 
 // 展開 / 收起通知下拉選單
 window.toggleNotifMenu = function() {
     const menu = document.getElementById('notif-menu');
+    const chatMenu = document.getElementById('chat-menu');
+    if (chatMenu) chatMenu.style.display = 'none'; 
+    
     if (menu) menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
 };
 
-// 切換訊息下拉選單
-window.toggleMsgDropdown = function(event) {
-    event.stopPropagation();
-    const dropdown = document.getElementById('msgDropdown');
-    if (dropdown) dropdown.classList.toggle('show');
-};
-
-// 點擊頁面其他地方關閉下拉選單
+// 點擊頁面其他地方關閉所有下拉選單
 window.onclick = function(event) {
-    const msgDropdown = document.getElementById('msgDropdown');
-    if (msgDropdown && !event.target.closest('.msg-dropdown-container')) {
-        msgDropdown.classList.remove('show');
+    const notifMenu = document.getElementById('notif-menu');
+    const chatMenu = document.getElementById('chat-menu');
+    
+    if (notifMenu && !event.target.closest('.notif-icon') && !event.target.closest('#notif-menu')) {
+        notifMenu.style.display = 'none';
+    }
+    if (chatMenu && !event.target.closest('.msg-icon-container') && !event.target.closest('#chat-menu')) {
+        chatMenu.style.display = 'none';
     }
 };
 
-// 去後端抓通知清單
+// -----------------------------------------
+// 聊天室預覽資料撈取與渲染
+// -----------------------------------------
+window.fetchChatPreviews = async function(userId) {
+    try {
+        const token = localStorage.getItem('jwtToken');
+        const res = await fetch(`http://127.0.0.1:3000/api/chatroom/list/${userId}`, {
+            headers: { 'Authorization': `jwt ${token}` }
+        });
+        const data = await res.json();
+        const rooms = Array.isArray(data) ? data : (data.data || []);
+        renderChatPreviews(rooms, userId);
+    } catch(e) { console.error("Failed to fetch chat previews:", e); }
+};
+
+window.renderChatPreviews = function(rooms, currentUserId) {
+    const list = document.getElementById('chat-preview-list');
+    if (!list) return;
+
+    if (rooms.length === 0) {
+        list.innerHTML = '<div style="text-align:center; color:#999; font-size:12px; padding:20px; font-weight:700;">No messages yet!</div>';
+        return;
+    }
+
+    const recentRooms = rooms.slice(0, 5); // 只顯示前 5 筆
+
+    list.innerHTML = recentRooms.map(room => {
+        const isSeller = room.seller_id == currentUserId;
+        const nick = isSeller ? (room.buyer_nickname || `User #${room.buyer_id}`) : (room.seller_nickname || `User #${room.seller_id}`);
+        const avatarInitial = nick.charAt(0).toUpperCase();
+
+        return `
+            <div style="padding:12px; border-bottom:1px solid #f5f5f7; cursor:pointer; border-radius:8px; transition:0.3s; display:flex; align-items:center; gap:12px;" 
+                 onclick="window.location.href='profile.html#chat'; if(window.location.pathname.includes('profile.html')) { window.switchTab(null, 'chat'); }"
+                 onmouseover="this.style.backgroundColor='#f0edfa'"
+                 onmouseout="this.style.backgroundColor='transparent'">
+                <div style="width:35px; height:35px; border-radius:50%; background:#8367C7; color:white; display:flex; align-items:center; justify-content:center; font-weight:bold; flex-shrink:0;">
+                    ${avatarInitial}
+                </div>
+                <div style="overflow:hidden; flex-grow:1; text-align:left;">
+                    <div style="font-weight:900; font-size:13px; color:var(--deep-purple); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${nick}</div>
+                    <div style="font-size:12px; color:#888; margin-top:4px;">Click to view conversation</div>
+                </div>
+            </div>
+        `;
+    }).join('');
+};
+
+// -----------------------------------------
+// 通知資料撈取與渲染
+// -----------------------------------------
 window.fetchNotifications = async function(userId) {
     try {
         const token = localStorage.getItem('jwtToken'); 
@@ -289,7 +320,6 @@ window.fetchNotifications = async function(userId) {
     } catch(e) { console.error("Failed to fetch notifications:", e); }
 };
 
-// 把通知畫到畫面上 
 window.renderNotifications = function(notifs) {
     const list = document.getElementById('notif-list');
     const badge = document.getElementById('notif-badge');
@@ -310,7 +340,7 @@ window.renderNotifications = function(notifs) {
     }
 
     list.innerHTML = notifs.map(n => `
-        <div style="padding:12px; border-bottom:1px solid #f5f5f7; background:${n.is_read ? 'white' : '#f0edfa'}; cursor:pointer; border-radius:8px; transition:0.3s;" 
+        <div style="padding:12px; border-bottom:1px solid #f5f5f7; background:${n.is_read ? 'white' : '#f0edfa'}; cursor:pointer; border-radius:8px; transition:0.3s; text-align:left;" 
              onclick="markAsRead(${n.notification_id})"
              onmouseover="this.style.filter='brightness(0.95)'"
              onmouseout="this.style.filter='brightness(1)'">
@@ -320,7 +350,6 @@ window.renderNotifications = function(notifs) {
     `).join('');
 };
 
-// 點擊單筆通知變成已讀
 window.markAsRead = async function(notifId) {
     try {
         const token = localStorage.getItem('jwtToken');
@@ -333,7 +362,6 @@ window.markAsRead = async function(notifId) {
     } catch(e) { console.error(e); }
 };
 
-// 一鍵全部已讀
 window.markAllAsRead = async function() {
     const user = JSON.parse(localStorage.getItem('currentUser'));
     if(!user) return;
@@ -356,6 +384,6 @@ window.logoutUser = function(event) {
     if (confirm("Are you sure you want to log out?")) {
         localStorage.removeItem('currentUser');
         localStorage.removeItem('jwtToken');
-        window.location.href = "auth.html"; // 確保導向正確的登入頁面
+        window.location.href = "auth.html"; 
     }
 };
