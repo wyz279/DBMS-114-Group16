@@ -1,3 +1,22 @@
+function showConfirmModal(message, onConfirm) {
+    const modal      = document.getElementById('confirmModal');
+    const msg        = document.getElementById('confirmModalMsg');
+    const okBtn      = document.getElementById('confirmModalOk');
+    const cancelBtn  = document.getElementById('confirmModalCancel');
+
+    msg.textContent      = message;
+    modal.style.display  = 'flex';
+
+    const close = () => { modal.style.display = 'none'; };
+
+    const handleOk = () => { close(); onConfirm(); okBtn.removeEventListener('click', handleOk); cancelBtn.removeEventListener('click', handleCancel); };
+    const handleCancel = () => { close(); okBtn.removeEventListener('click', handleOk); cancelBtn.removeEventListener('click', handleCancel); };
+
+    okBtn.addEventListener('click', handleOk);
+    cancelBtn.addEventListener('click', handleCancel);
+    modal.addEventListener('click', e => { if (e.target === modal) handleCancel(); }, { once: true });
+}
+
 const BASE_USER_URL = 'http://127.0.0.1:3000/api/user';
 const BASE_URL      = 'http://127.0.0.1:3000';
 
@@ -88,9 +107,15 @@ document.addEventListener('DOMContentLoaded', async () => {
             await openOrCreateChatFromItem(context);
         } catch (e) { console.error('Open chat from item failed:', e); }
     }
+
+    const openRoomId = sessionStorage.getItem('openChatroomId');
+    if (openRoomId && window.location.hash === '#chat') {
+        sessionStorage.removeItem('openChatroomId');
+        const target = loadedRooms.find(r => String(r.chatroom_id) === openRoomId);
+        if (target) await openChatRoom(target);
+    }
 });
 
-// ————— Tab switching —————
 window.switchTab = function(evt, tabName) {
     document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
     document.querySelectorAll('.tab-btn').forEach(t => t.classList.remove('active'));
@@ -136,7 +161,7 @@ async function loadUserProfile() {
     }
 }
 
-// ————— Listings — 我的刊登 —————
+// ————— Listings  —————
 async function loadMyListings() {
     const activeGrid   = document.getElementById('myListingsGrid');
     const rentingGrid  = document.getElementById('myRentingGrid');
@@ -263,9 +288,7 @@ async function loadMyListings() {
     }
 }
 
-// ═══════════════════════════════════════════════════════════
-//  History — 交易紀錄
-// ═══════════════════════════════════════════════════════════
+// ————— History —————
 
 async function loadHistoryAndRatings() {
     const list = document.getElementById('historyList');
@@ -317,9 +340,7 @@ async function loadHistoryAndRatings() {
     }
 }
 
-// ═══════════════════════════════════════════════════════════
-//  Settings — 儲存設定
-// ═══════════════════════════════════════════════════════════
+// ————— Settings —————
 
 window.saveSettings = async function() {
     const nickname = document.getElementById('setNickname') ? document.getElementById('setNickname').value : '';
@@ -376,9 +397,7 @@ window.saveSettings = async function() {
     }
 }
 
-// ═══════════════════════════════════════════════════════════
-//  Chat — 內部 helpers
-// ═══════════════════════════════════════════════════════════
+// ————— Chat —————
 
 async function reloadCurrentChat() {
     if (!activeChatroomId || !activeRoomData) return;
@@ -518,10 +537,6 @@ function openImageLightbox(src) {
     document.getElementById('imgLightbox').style.display = 'flex';
 }
 
-// ═══════════════════════════════════════════════════════════
-//  Chat — 載入聊天室列表
-// ═══════════════════════════════════════════════════════════
-
 async function loadChatrooms() {
     const token = localStorage.getItem('jwtToken');
     const res   = await fetch(`${BASE_URL}/chatroom/list/${currentUserId}`, {
@@ -561,10 +576,6 @@ async function loadChatrooms() {
     });
 }
 
-// ═══════════════════════════════════════════════════════════
-//  Chat — 開啟聊天室
-// ═══════════════════════════════════════════════════════════
-
 async function openChatroom(room) {
     removeVirtualChatroomEntry();
     activeChatroomId = room.chatroom_id;
@@ -588,10 +599,6 @@ async function openChatroom(room) {
     renderMessages(Array.isArray(data) ? data : (data.data || []), room);
 }
 
-// ═══════════════════════════════════════════════════════════
-//  Chat — 渲染訊息
-// ═══════════════════════════════════════════════════════════
-
 function renderMessages(msgs, room) {
     const body       = document.getElementById('hubChatBody');
     const noticeArea = document.getElementById('hubReserveNotice');
@@ -609,7 +616,16 @@ function renderMessages(msgs, room) {
             return;
         }
 
-        if (msg.message_type === 'reserve_request') { latestReserve = msg; return; }
+        if (msg.message_type === 'reserve_request') {
+            const d = JSON.parse(msg.message_content || '{}');
+            const terminated = ['withdrawn', 'declined', 'transaction_cancelled', 'transaction_completed'];
+            if (terminated.includes(d.status)) {
+                body.appendChild(buildReserveStatusMessage(d));
+            } else {
+                latestReserve = msg;
+            }
+            return;
+        }
 
         const wrapper = document.createElement('div');
         wrapper.className = `msg-wrapper ${isMe ? 'me' : 'other'}`;
@@ -619,7 +635,6 @@ function renderMessages(msgs, room) {
         if (msg.message_type === 'image') {
             const img = document.createElement('img');
             
-            // 🌟 魔法導航：確保圖片路徑精準指向後端的 uploads 資料夾！
             let imgSrc = msg.message_content;
             if (imgSrc && !imgSrc.startsWith('http')) {
                 imgSrc = `http://127.0.0.1:3000/uploads/${imgSrc.replace(/^\/?(uploads\/)?/, '')}`;
@@ -627,7 +642,6 @@ function renderMessages(msgs, room) {
             img.src = imgSrc;
             img.alt = 'Shared Image';
             
-            // 🌟 加一點 CSS，讓圖片在對話框裡漂漂亮亮，不會超級大破版
             img.style.maxWidth = '100%';
             img.style.maxHeight = '200px';
             img.style.borderRadius = '8px';
@@ -668,10 +682,6 @@ function buildItemContextCard(d) {
         </a>`;
     return div;
 }
-
-// ═══════════════════════════════════════════════════════════
-//  Chat — 從商品頁跳轉時開啟聊天室
-// ═══════════════════════════════════════════════════════════
 
 async function openOrCreateChatFromItem(context) {
     const existing = loadedRooms.find(r =>
@@ -724,10 +734,6 @@ function buildChatHeaderHtml(context) {
         </div>`;
 }
 
-// ═══════════════════════════════════════════════════════════
-//  Chat — 發送訊息
-// ═══════════════════════════════════════════════════════════
-
 window.sendChatMessage = async function() {
     if (pendingImageFile) { await sendPendingImage(); return; }
 
@@ -777,23 +783,35 @@ window.uploadChatPhoto = async function(input) {
     } catch (err) { console.error('uploadChatPhoto error:', err); }
 };
 
-// ═══════════════════════════════════════════════════════════
-//  Reserve — 申請卡片 & 回應
-// ═══════════════════════════════════════════════════════════
+function buildReserveStatusMessage(data) {
+    const textMap = {
+        withdrawn:              'Reserve request was withdrawn.',
+        declined:               'Reserve request was declined.',
+        transaction_cancelled:  `Transaction was cancelled by ${data.cancelled_by_name || 'a party'}.`,
+        transaction_completed:  'Transaction completed ✓'
+    };
+    const text = textMap[data.status] || data.status;
+
+    const div = document.createElement('div');
+    div.style.cssText = 'text-align:center;padding:6px 0;margin:6px 0;';
+    div.innerHTML = `
+        <span style="display:inline-block;background:#f0f0f0;border-radius:20px;
+                     padding:7px 16px;font-size:12px;color:#888;">${text}</span>`;
+    return div;
+}
 
 function buildReserveCard(msg, room) {
     const data     = JSON.parse(msg.message_content || '{}');
-    const isSeller = currentUserId == room.seller_id;
+    const isSeller = String(currentUserId) !== String(data.buyer_id);
     const status   = data.status || 'pending';
 
     const badge = {
         pending:   '<span style="color:#F2994A;font-weight:700;">⏳ Pending</span>',
-        accepted:  '<span style="color:#27AE60;font-weight:700;">✅ Accepted</span>',
         declined:  '<span style="color:#828282;font-weight:700;">❌ Declined</span>',
         withdrawn: '<span style="color:#828282;font-weight:700;">↩ Withdrawn</span>'
     }[status] || '';
 
-    let actions = '';
+        let actions = '';
     if (status === 'pending') {
         actions = isSeller
             ? `<div style="display:flex;gap:8px;margin-top:10px;">
@@ -810,6 +828,19 @@ function buildReserveCard(msg, room) {
                    style="width:100%;margin-top:10px;padding:8px;border:1px solid #ccc;border-radius:8px;background:white;cursor:pointer;color:#666;font-weight:700;">
                    ↩ Withdraw Request
                </button>`;
+    } else if (status === 'accepted') {
+        actions = `<div style="display:flex;gap:8px;margin-top:10px;">
+            <button type="button" onclick="cancelTransaction(${msg.message_id})"
+                style="flex:1;padding:8px;border:1px solid #ccc;border-radius:8px;background:white;cursor:pointer;color:#666;font-weight:700;">
+                Cancel Transaction
+            </button>
+            ${!isSeller
+                ? `<button type="button" onclick="completeTransaction(${msg.message_id})"
+                    style="flex:1;padding:8px;border:none;border-radius:8px;background:#27AE60;color:white;cursor:pointer;font-weight:700;">
+                    Mark as Complete ✓
+                  </button>`
+                : ''}
+        </div>`;
     }
 
     const card = document.createElement('div');
@@ -817,7 +848,7 @@ function buildReserveCard(msg, room) {
     card.style.cssText = 'background:#faf8ff;border-bottom:2px solid #e0d7f5;padding:10px 20px;width:100%;';
     card.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-size:12px;color:#888;">📦 Reserve Request</span>
+            <span style="font-size:12px;color:#888;">Reserve Request</span>
             <button type="button" onclick="toggleReserveCard(this)"
                     style="background:none;border:none;cursor:pointer;color:#aaa;font-size:16px;">▲</button>
         </div>
@@ -826,9 +857,17 @@ function buildReserveCard(msg, room) {
                 <a href="item_detail.html?id=${data.item_id}&type=${data.item_type}"
                    style="color:#333;text-decoration:none;">${data.item_title}</a>
             </div>
-            <div style="font-size:12px;color:#555;">
-                ${isSeller ? `<strong>${data.buyer_name}</strong> wants to reserve this item.`
-                           : `You sent a reserve request for this item.`}
+            <div style="font-size:12px;color:#555;margin-top:4px;">
+                ${status === 'accepted'
+                    ? (isSeller
+                        ? `Reserve accepted! Meet up on campus to complete the transaction.<br>
+                           <span style="color:#888;">The buyer will click "Mark as Complete" once done.
+                           Use "Cancel Transaction" only if the deal falls through.</span>`
+                        : `Reserve accepted! Meet up on campus to complete the transaction.
+                           Once done, click <strong>"Mark as Complete"</strong> to confirm.`)
+                    : (isSeller
+                        ? `<strong>${data.buyer_name}</strong> wants to reserve this item.`
+                        : `You sent a reserve request for this item.`)}
             </div>
             <div style="margin-top:6px;">${badge}</div>
             ${actions}
@@ -844,6 +883,18 @@ window.toggleReserveCard = function(btn) {
 };
 
 window.respondReserve = async function(messageId, action) {
+    const confirmMessages = {
+        withdraw: 'Are you sure you want to withdraw this reserve request?',
+        decline:  'Are you sure you want to decline this reserve request?'
+    };
+    if (confirmMessages[action]) {
+        showConfirmModal(confirmMessages[action], () => doRespondReserve(messageId, action));
+    } else {
+        await doRespondReserve(messageId, action);
+    }
+};
+
+async function doRespondReserve(messageId, action) {
     const token = localStorage.getItem('jwtToken');
     try {
         const res  = await fetch(`${BASE_URL}/chatroom/reserve/respond`, {
@@ -855,4 +906,40 @@ window.respondReserve = async function(messageId, action) {
         if (!data.success) throw new Error(data.error);
         await reloadCurrentChat();
     } catch (err) { alert('Action failed: ' + err.message); }
+}
+
+window.cancelTransaction = async function(messageId) {
+    showConfirmModal('Are you sure you want to cancel this transaction?', async () => {
+        const token = localStorage.getItem('jwtToken');
+        try {
+            const res  = await fetch(`${BASE_URL}/chatroom/transaction/cancel`, {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `jwt ${token}` },
+                body:    JSON.stringify({
+                    message_id:        messageId,
+                    cancelled_by_id:   currentUserId,
+                    cancelled_by_name: currentUser.nickname || 'User'
+                })
+            });
+            const data = await res.json();
+            if (!data.success) throw new Error(data.error);
+            await reloadCurrentChat();
+        } catch (err) { alert('Action failed: ' + err.message); }
+    });
+};
+
+window.completeTransaction = async function(messageId) {
+    showConfirmModal('Confirm that the transaction is complete? This cannot be undone.', async () => {
+        const token = localStorage.getItem('jwtToken');
+        try {
+            const res  = await fetch(`${BASE_URL}/chatroom/transaction/complete`, {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `jwt ${token}` },
+                body:    JSON.stringify({ message_id: messageId, buyer_id: currentUserId })
+            });
+            const data = await res.json();
+            if (!data.success) throw new Error(data.error);
+            await reloadCurrentChat();
+        } catch (err) { alert('Action failed: ' + err.message); }
+    });
 };

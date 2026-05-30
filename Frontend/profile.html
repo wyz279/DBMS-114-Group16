@@ -126,6 +126,27 @@
          onclick="event.stopPropagation()">
 </div>
 
+<!-- Custom Confirm Modal -->
+<div id="confirmModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);
+     z-index:9999;align-items:center;justify-content:center;">
+    <div style="background:#fff;border-radius:16px;padding:28px 32px;max-width:360px;width:90%;
+                box-shadow:0 8px 32px rgba(0,0,0,0.18);text-align:center;">
+        <p id="confirmModalMsg" style="font-size:15px;color:#333;margin:0 0 24px;line-height:1.6;"></p>
+        <div style="display:flex;gap:12px;justify-content:center;">
+            <button id="confirmModalCancel"
+                style="flex:1;padding:10px;border:1px solid #ccc;border-radius:10px;
+                       background:#fff;cursor:pointer;font-weight:700;color:#666;font-size:14px;">
+                Cancel
+            </button>
+            <button id="confirmModalOk"
+                style="flex:1;padding:10px;border:none;border-radius:10px;
+                       background:var(--primary-purple);color:#fff;cursor:pointer;font-weight:700;font-size:14px;">
+                Confirm
+            </button>
+        </div>
+    </div>
+</div>
+
 <script type="module" src="js/main.js"></script>
 
 <script type="module">

@@ -177,7 +177,7 @@ export const respondReserve = async (req, res) => {
             [JSON.stringify({ ...data, status: newStatus }), message_id]
         );
 
-        if (action === 'accept') {
+                if (action === 'accept') {
             const tableMap = { sale: 'sale_item', rent: 'rent_item' };
             const table = tableMap[data.item_type];
             if (table) {
@@ -191,7 +191,33 @@ export const respondReserve = async (req, res) => {
                  VALUES (?, 'trade_request', 'Reserve Request Accepted', ?, FALSE, ?, ?)`,
                 [
                     data.buyer_id,
-                    `Your reserve request for "${data.item_title}" has been accepted!`,
+                    `Your reserve request for "${data.item_title}" has been accepted! Meet up on campus to complete the transaction.`,
+                    data.item_type,
+                    data.item_id
+                ]
+            );
+        } else if (action === 'decline') {
+            await mysqlConnectionPool.query(
+                `INSERT INTO notification (user_id, type, title, content, is_read, source_type, source_id)
+                 VALUES (?, 'trade_request', 'Reserve Request Declined', ?, FALSE, ?, ?)`,
+                [
+                    data.buyer_id,
+                    `Your reserve request for "${data.item_title}" was declined.`,
+                    data.item_type,
+                    data.item_id
+                ]
+            );
+        } else if (action === 'withdraw') {
+            const [chatroom] = await mysqlConnectionPool.query(
+                "SELECT seller_id FROM chatroom WHERE chatroom_id = ?",
+                [msgs[0].chatroom_id]
+            );
+            await mysqlConnectionPool.query(
+                `INSERT INTO notification (user_id, type, title, content, is_read, source_type, source_id)
+                 VALUES (?, 'trade_request', 'Reserve Request Withdrawn', ?, FALSE, ?, ?)`,
+                [
+                    chatroom[0].seller_id,
+                    `The reserve request for "${data.item_title}" was withdrawn by the buyer.`,
                     data.item_type,
                     data.item_id
                 ]
@@ -201,6 +227,130 @@ export const respondReserve = async (req, res) => {
         res.json({ success: true });
     } catch (err) {
         console.error("respondReserve error:", err.message);
+        res.status(500).json({ success: false, error: err.message });
+    }
+};
+
+// 取消交易：任一方皆可，update status → transaction_cancelled，通知另一方
+export const cancelTransaction = async (req, res) => {
+    const { message_id, cancelled_by_id, cancelled_by_name } = req.body;
+    try {
+        const [msgs] = await mysqlConnectionPool.query(
+            "SELECT * FROM message WHERE message_id = ? AND message_type = 'reserve_request'",
+            [message_id]
+        );
+        if (msgs.length === 0)
+            return res.status(404).json({ success: false, error: "Request not found" });
+
+        const data = JSON.parse(msgs[0].message_content);
+        if (data.status !== 'accepted')
+            return res.status(400).json({ success: false, error: "Transaction is not in accepted state" });
+
+        await mysqlConnectionPool.query(
+            "UPDATE message SET message_content = ? WHERE message_id = ?",
+            [JSON.stringify({ ...data, status: 'transaction_cancelled', cancelled_by_id, cancelled_by_name }), message_id]
+        );
+
+        const [chatroom] = await mysqlConnectionPool.query(
+            "SELECT seller_id FROM chatroom WHERE chatroom_id = ?",
+            [msgs[0].chatroom_id]
+        );
+        const otherUserId = String(cancelled_by_id) === String(data.buyer_id)
+            ? chatroom[0].seller_id
+            : data.buyer_id;
+
+        await mysqlConnectionPool.query(
+            `INSERT INTO notification (user_id, type, title, content, is_read, source_type, source_id)
+             VALUES (?, 'trade_request', 'Transaction Cancelled', ?, FALSE, ?, ?)`,
+            [
+                otherUserId,
+                `The transaction for "${data.item_title}" was cancelled by ${cancelled_by_name}.`,
+                data.item_type,
+                data.item_id
+            ]
+        );
+
+        res.json({ success: true });
+    } catch (err) {
+        console.error("cancelTransaction error:", err.message);
+        res.status(500).json({ success: false, error: err.message });
+    }
+};
+
+// 完成交易：只有買家可按，update status → transaction_completed，寫入 transactions，通知雙方
+export const completeTransaction = async (req, res) => {
+    const { message_id, buyer_id } = req.body;
+    try {
+        const [msgs] = await mysqlConnectionPool.query(
+            "SELECT * FROM message WHERE message_id = ? AND message_type = 'reserve_request'",
+            [message_id]
+        );
+        if (msgs.length === 0)
+            return res.status(404).json({ success: false, error: "Request not found" });
+
+        const data = JSON.parse(msgs[0].message_content);
+        if (data.status !== 'accepted')
+            return res.status(400).json({ success: false, error: "Transaction is not in accepted state" });
+        if (String(data.buyer_id) !== String(buyer_id))
+            return res.status(403).json({ success: false, error: "Only the buyer can mark as complete" });
+
+        const [chatroom] = await mysqlConnectionPool.query(
+            "SELECT seller_id FROM chatroom WHERE chatroom_id = ?",
+            [msgs[0].chatroom_id]
+        );
+        const seller_id = chatroom[0].seller_id;
+
+        await mysqlConnectionPool.query(
+            "UPDATE message SET message_content = ? WHERE message_id = ?",
+            [JSON.stringify({ ...data, status: 'transaction_completed' }), message_id]
+        );
+
+        // Map item_type and fetch price from DB
+        let txItemType  = 'sell';
+        let finalPrice  = 0;
+        let depositPaid = 0;
+
+        if (data.item_type === 'rent') {
+            txItemType = 'rent';
+            const [rentRows] = await mysqlConnectionPool.query(
+                "SELECT daily_rent, deposit FROM rent_item WHERE item_id = ?",
+                [data.item_id]
+            );
+            if (rentRows.length > 0) {
+                finalPrice  = rentRows[0].daily_rent || 0;
+                depositPaid = rentRows[0].deposit    || 0;
+            }
+        } else if (data.item_type === 'sale') {
+            const [saleRows] = await mysqlConnectionPool.query(
+                "SELECT price FROM sale_item WHERE item_id = ?",
+                [data.item_id]
+            );
+            if (saleRows.length > 0) {
+                finalPrice = saleRows[0].price || 0;
+                txItemType = finalPrice > 0 ? 'sell' : 'giveaway';
+            }
+        }
+
+        await mysqlConnectionPool.query(
+            `INSERT INTO transactions (item_id, item_type, buyer_id, seller_id, final_price, deposit_paid, status, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, 'completed', NOW())`,
+            [data.item_id, txItemType, data.buyer_id, seller_id, finalPrice, depositPaid]
+        );
+
+        const reviewMsg = `Transaction for "${data.item_title}" is complete! Don't forget to leave a review.`;
+        await mysqlConnectionPool.query(
+            `INSERT INTO notification (user_id, type, title, content, is_read, source_type, source_id)
+             VALUES (?, 'trade_complete', 'Transaction Complete!', ?, FALSE, ?, ?),
+                    (?, 'trade_complete', 'Transaction Complete!', ?, FALSE, ?, ?)`,
+            [
+                data.buyer_id, reviewMsg, data.item_type, data.item_id,
+                seller_id,     reviewMsg, data.item_type, data.item_id
+            ]
+        );
+
+        res.json({ success: true });
+    } catch (err) {
+        console.error("completeTransaction error:", err.message);
         res.status(500).json({ success: false, error: err.message });
     }
 };

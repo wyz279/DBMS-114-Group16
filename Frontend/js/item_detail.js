@@ -267,6 +267,7 @@ async function sendReserveRequest(item, currentUser) {
         const data = await res.json();
         if (!data.success) throw new Error(data.error);
 
+        sessionStorage.setItem('openChatroomId', String(data.chatroom_id));
         modal.style.display = 'flex';
     } catch (err) {
         console.error("Reserve failed:", err);
