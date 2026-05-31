@@ -1,5 +1,5 @@
 const BASE_USER_URL = 'http://127.0.0.1:3000/api/user';
-const BASE_URL      = 'http://127.0.0.1:3000/api';
+const BASE_URL      = 'http://127.0.0.1:3000'; // 🌟 修正1：拔掉多餘的 /api，讓聊天室歷史紀錄重見天日！
 
 const currentUser   = JSON.parse(localStorage.getItem('currentUser')) || {};
 const currentUserId = currentUser.id || currentUser.user_id || currentUser._id;
@@ -105,24 +105,38 @@ window.switchTab = function(evt, tabName) {
     }
 };
 
-// —————  Profile — 載入個人資料 (🌟 已修正 Nickname 與 Real Name 顯示) —————
+// —————  Profile — 載入個人資料 —————
 async function loadUserProfile() {
     try {
+        // 🚨 嚴謹邏輯 1：如果發現沒有自己的 ID，代表登入狀態異常，踢回登入頁
+        if (!currentUserId) {
+            alert("Login session expired. Please log in again.");
+            window.location.href = "auth.html";
+            return;
+        }
+
         const token = localStorage.getItem('jwtToken');
         const res   = await fetch(`${BASE_USER_URL}/${currentUserId}`, {
             headers: { 'Authorization': `jwt ${token}` }
         });
+        
         if (!res.ok) throw new Error("Failed to fetch user data");
         const u = await res.json();
 
-        // 左側顯示
         const finalAvatar = u.avatar_url || 'https://via.placeholder.com/140';
         if (document.getElementById('sideAvatar')) document.getElementById('sideAvatar').src = finalAvatar;
         if (document.getElementById('sideNickname')) document.getElementById('sideNickname').innerText = u.nickname || u.username || 'User';
         if (document.getElementById('sideBio')) document.getElementById('sideBio').innerText = u.bio || 'This user has no bio yet.';
         if (document.getElementById('sideRating')) document.getElementById('sideRating').innerText = `⭐ ${u.avg_rating || '0.0'}`;
 
-        // 設定表單 (🌟 嚴格分開 nickname 與 username)
+        
+        const score = (u.credit_score !== null && u.credit_score !== undefined) ? u.credit_score : 100;
+        const csEl = document.getElementById('sideCredit');
+        if (csEl) {
+            csEl.innerText = `${score}/100`;
+            csEl.style.color = score >= 90 ? '#28A745' : (score >= 60 ? '#F2994A' : '#e74c3c');
+        }
+
         if (document.getElementById('setNickname')) document.getElementById('setNickname').value = u.nickname || '';
         if (document.getElementById('setRealName')) document.getElementById('setRealName').value = u.username || '';
         if (document.getElementById('setBio')) document.getElementById('setBio').value = u.bio || '';
@@ -131,15 +145,22 @@ async function loadUserProfile() {
             document.getElementById('setStudentID').value = u.email.split('@')[0];
         }
 
-        // 暫存資料供 PUT 使用
         window.currentUserEmail = u.email;
         window.currentUserPhone = u.phone;
+
+        loadMyCreditRecord();
+
     } catch (error) {
         console.error("載入個人資料失敗:", error);
+        const csEl = document.getElementById('sideCredit');
+        if (csEl) {
+            csEl.innerText = "N/A";
+            csEl.style.color = "#888";
+        }
     }
 }
 
-// ————— Listings — 我的刊登 (🌟 已修正商品圖片 image_url 抓取) —————
+// ————— Listings — 我的刊登 —————
 async function loadMyListings() {
     const activeGrid   = document.getElementById('myListingsGrid');
     const rentingGrid  = document.getElementById('myRentingGrid');
@@ -173,17 +194,15 @@ async function loadMyListings() {
 
         const EMPTY = '<p style="grid-column:1/-1;color:#888;">No items in this section.</p>';
 
-        // Sale / Rent cards
         [[buckets.active, activeGrid], [buckets.renting, rentingGrid], [buckets.reserved, reservedGrid]]
             .forEach(([list, grid]) => {
                 if (list.length === 0) { grid.innerHTML = EMPTY; return; }
                 list.forEach(item => {
                     const badge  = item.item_type === 'sale' ? 'sale' : 'rent';
                     
-                    // 🌟 修正圖片 URL 判斷邏輯
                     let imgSrc = 'https://via.placeholder.com/300x300?text=No+Image';
                     if (item.image_url) {
-                        imgSrc = item.image_url.startsWith('http') ? item.image_url : `http://127.0.0.1:3000/${item.image_url.replace(/^\//, '')}`;
+                        imgSrc = item.image_url.startsWith('http') ? item.image_url : `http://127.0.0.1:3000/uploads/${item.image_url.replace(/^\//, '')}`;
                     }
 
                     grid.innerHTML += `
@@ -210,7 +229,6 @@ async function loadMyListings() {
                 });
             });
 
-        // ISO cards 
         if (buckets.iso.length === 0) {
             isoGrid.innerHTML = EMPTY;
         } else {
@@ -265,7 +283,7 @@ async function loadMyListings() {
 }
 
 // ═══════════════════════════════════════════════════════════
-//  History — 交易紀錄 (🌟 已修正資料格式與解包)
+//  History — 交易紀錄 
 // ═══════════════════════════════════════════════════════════
 
 async function loadHistoryAndRatings() {
@@ -280,7 +298,7 @@ async function loadHistoryAndRatings() {
         });
         
         const responseData = await res.json();
-        const ratings = responseData.data || []; // 🌟 正確解包
+        const ratings = responseData.data || []; 
         
         list.innerHTML = '';
 
@@ -340,7 +358,6 @@ window.saveSettings = async function() {
 
         const localUser = JSON.parse(localStorage.getItem('currentUser')) || {};
         
-        // 確保 email 和 phone 不是 undefined，防止 MySQL 崩潰
         const safeEmail = window.currentUserEmail || localUser.email || localUser.campusEmail || `user_${currentUserId}@test.com`;
         const safePhone = window.currentUserPhone || localUser.phone || '';
 
@@ -361,7 +378,6 @@ window.saveSettings = async function() {
         });
 
         if(res.ok) {
-            // 更新 LocalStorage
             localUser.nickname = nickname;
             localUser.username = username;
             localUser.bio = bio;
@@ -578,10 +594,22 @@ async function openChatroom(room) {
     document.querySelectorAll('.chat-user').forEach(el =>
         el.classList.toggle('active', el.dataset.chatroomId == room.chatroom_id));
 
-    const nick = room.seller_id == currentUserId
+    // 判斷對方是誰 (要檢舉的對象)
+    const isSeller = room.seller_id == currentUserId;
+    const targetUserId = isSeller ? room.buyer_id : room.seller_id;
+    const nick = isSeller
         ? (room.buyer_nickname  || `User #${room.buyer_id}`)
         : (room.seller_nickname || `User #${room.seller_id}`);
-    document.getElementById('hubChatHeader').innerHTML = `<div><strong>${nick}</strong></div>`;
+        
+    // 🌟 修正2：呼叫 openReportModal，並且傳入對方 ID
+    document.getElementById('hubChatHeader').innerHTML = `
+        <div style="display:flex; justify-content:space-between; width:100%; align-items:center;">
+            <div><strong>${nick}</strong></div>
+            <button onclick="openReportModal(${targetUserId})" 
+                    style="background:#ff4d4f; color:white; border:none; padding:6px 12px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:12px; transition:0.2s;">
+                <i class="fas fa-exclamation-triangle"></i> Report
+            </button>
+        </div>`;
 
     const token = localStorage.getItem('jwtToken');
     const res   = await fetch(`${BASE_URL}/chatroom/${room.chatroom_id}/messages`, {
@@ -703,13 +731,21 @@ async function openOrCreateChatFromItem(context) {
 }
 
 function buildChatHeaderHtml(context) {
+    // 🌟 修正3：抓取正確的目標 ID，讓跳轉過來的虛擬聊天室也能打開 Report 視窗！
+    const targetUserId = context.seller_id;
     return `
-        <div>
-            <strong>${context.seller_name || 'User'}</strong>
-            <a href="item_detail.html?id=${context.item_id}&type=${context.item_type}"
-               style="display:block;font-size:11px;color:var(--primary-purple);text-decoration:none;margin-top:2px;">
-                📦 ${context.item_title}${context.item_price ? '  ·  ' + context.item_price : ''}
-            </a>
+        <div style="display:flex; justify-content:space-between; width:100%; align-items:center;">
+            <div>
+                <strong>${context.seller_name || 'User'}</strong>
+                <a href="item_detail.html?id=${context.item_id}&type=${context.item_type}"
+                   style="display:block;font-size:11px;color:var(--primary-purple);text-decoration:none;margin-top:2px;">
+                    📦 ${context.item_title}${context.item_price ? '  ·  ' + context.item_price : ''}
+                </a>
+            </div>
+            <button onclick="openReportModal(${targetUserId})" 
+                    style="background:#ff4d4f; color:white; border:none; padding:6px 12px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:12px; transition:0.2s;">
+                <i class="fas fa-exclamation-triangle"></i> Report
+            </button>
         </div>`;
 }
 
@@ -845,3 +881,168 @@ window.respondReserve = async function(messageId, action) {
         await reloadCurrentChat();
     } catch (err) { alert('Action failed: ' + err.message); }
 };
+
+// ═══════════════════════════════════════════════════════════
+//  Report — 檢舉功能 (含多圖壓縮)  // 🌟 修正4：拔除舊版衝突的 Prompt，保留最新的多圖彈窗邏輯
+// ═══════════════════════════════════════════════════════════
+
+let currentReportTargetId = null;
+let reportBase64Images = []; 
+
+window.openReportModal = function(reportedUserId) {
+    currentReportTargetId = reportedUserId;
+    
+    // 初始化彈窗表單
+    if(document.getElementById('reportReason')) document.getElementById('reportReason').value = 'Malicious Non-payment/Non-pickup';
+    if(document.getElementById('reportComment')) document.getElementById('reportComment').value = '';
+    if(document.getElementById('reportImagesInput')) document.getElementById('reportImagesInput').value = '';
+    if(document.getElementById('reportImagePreview')) document.getElementById('reportImagePreview').innerHTML = '';
+    
+    reportBase64Images = [];
+    
+    const modal = document.getElementById('reportModal');
+    if(modal) modal.style.display = 'flex';
+};
+
+window.closeReportModal = function() {
+    const modal = document.getElementById('reportModal');
+    if(modal) modal.style.display = 'none';
+};
+
+// 監聽檔案上傳，自動壓縮圖片並顯示預覽
+const reportImgInput = document.getElementById('reportImagesInput');
+if (reportImgInput) {
+    reportImgInput.addEventListener('change', (e) => {
+        const files = Array.from(e.target.files).slice(0, 3); 
+        const previewContainer = document.getElementById('reportImagePreview');
+        previewContainer.innerHTML = '';
+        reportBase64Images = [];
+
+        files.forEach(file => {
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const MAX_WIDTH = 800;
+                    const scaleSize = img.width > MAX_WIDTH ? MAX_WIDTH / img.width : 1;
+                    canvas.width = img.width * scaleSize;
+                    canvas.height = img.height * scaleSize;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    
+                    const compressedBase64 = canvas.toDataURL('image/jpeg', 0.6);
+                    reportBase64Images.push(compressedBase64);
+                    
+                    const previewImg = document.createElement('img');
+                    previewImg.src = compressedBase64;
+                    previewImg.style.cssText = "width:60px; height:60px; object-fit:cover; border-radius:6px; border:1px solid #ccc;";
+                    previewContainer.appendChild(previewImg);
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+    });
+}
+
+// 收集資料並送出給後端
+window.submitReportData = async function() {
+    const reason = document.getElementById('reportReason').value;
+    const comment = document.getElementById('reportComment').value.trim();
+    
+    if (!comment) {
+        alert("Please provide details for your report.");
+        return;
+    }
+
+    const token = localStorage.getItem('jwtToken');
+    try {
+        const res = await fetch(`${BASE_USER_URL}/report`, {
+            method: 'POST',
+            headers: { 
+                'Content-Type': 'application/json',
+                'Authorization': `jwt ${token}` 
+            },
+            body: JSON.stringify({
+                reporter_id: currentUserId,
+                reported_user_id: currentReportTargetId,
+                transaction_id: null, 
+                reason: reason,
+                comment: comment,
+                images: reportBase64Images 
+            })
+        });
+        
+        const data = await res.json();
+        if (data.success) {
+            alert("✅ Report submitted! Admins will review it and the evidence soon.");
+            closeReportModal();
+        } else {
+            alert("❌ Failed to report: " + data.message);
+        }
+    } catch (e) {
+        console.error("Report error:", e);
+        alert("An error occurred while submitting the report.");
+    }
+};
+
+// ═══════════════════════════════════════════════════════════
+//  Credit Record — 信用與違規紀錄
+// ═══════════════════════════════════════════════════════════
+async function loadMyCreditRecord() {
+    const list = document.getElementById('myCreditHistoryList');
+    if (!list) return;
+
+    try {
+        const token = localStorage.getItem('jwtToken');
+        // 注意這裡：用 BASE_USER_URL 和 currentUserId
+        const res = await fetch(`${BASE_USER_URL}/${currentUserId}/violations`, {
+            headers: { 'Authorization': `jwt ${token}` }
+        });
+        const data = await res.json();
+
+        if (data.success) {
+            const violations = data.data;
+
+            // 🌟 情境一：沒有違規紀錄 (滿分表揚)
+            if (violations.length === 0) {
+                list.innerHTML = `
+                    <div style="text-align:center; padding:40px; background:#f0edfa; border-radius:15px; margin-top:10px;">
+                        <div style="font-size:40px; margin-bottom:10px;">✨</div>
+                        <div style="font-size:18px; font-weight:900; color:var(--primary-purple);">Perfect Record!</div>
+                        <div style="color:#666; margin-top:5px; font-size:14px;">You follow all community guidelines and have an excellent credit history.</div>
+                    </div>`;
+                return;
+            }
+
+            // 🌟 情境二：有違規紀錄 (條列扣分原因與日期)
+            const penaltyMap = {
+                'Prohibited Items': 10, 'Counterfeits & Infringement': 15,
+                'Misleading Descriptions': 10, 'Keyword Spamming': 10,
+                'Directing Offline Transactions': 15, 'Malicious Non-payment/Non-pickup': 20,
+                'Duplicate Listings': 10, 'Inaccurate Pricing': 20,
+                'Verbal Abuse': 20, 'Spammin': 15, 'Retaliatory Ratings': 15,
+                'Phishing Links': 25, 'Suspicious Accounts': 15, 'Other': 5
+            };
+
+            list.innerHTML = violations.map(v => {
+                const pts = penaltyMap[v.reason] || 10;
+                const dateStr = new Date(v.reported_time).toLocaleDateString();
+                return `
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:15px; border:1px solid #eee; border-radius:12px; margin-bottom:12px; background:#fff;">
+                        <div>
+                            <div style="font-weight:700; color:#333; margin-bottom:4px;">${v.reason}</div>
+                            <div style="font-size:12px; color:#888;"><i class="far fa-calendar-alt"></i> ${dateStr}</div>
+                        </div>
+                        <div style="color:#e74c3c; font-weight:900; background:#fdeded; padding:6px 12px; border-radius:8px;">
+                            -${pts} pts
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+    } catch (e) {
+        console.error("Credit Record Error:", e);
+        list.innerHTML = '<p style="color:red;">Failed to load credit history.</p>';
+    }
+}

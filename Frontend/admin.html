@@ -254,12 +254,12 @@
     // 1. 從後端 API 撈取所有檢舉資料
     async function fetchReports() {
         try {
-            const token = localStorage.getItem('token'); 
+            const token = localStorage.getItem('jwtToken');
 
-            const response = await fetch('/admin/reports', {
+            const response = await fetch('http://127.0.0.1:3000/admin/reports', {
                 method: 'GET',
                 headers: {
-                    'Authorization': `Bearer ${token}`,
+                    'Authorization': `jwt ${token}`,
                     'Content-Type': 'application/json'
                 }
             });
@@ -424,11 +424,11 @@
         if (!confirm(confirmMsg)) return;
 
         try {
-            const token = localStorage.getItem('token');
-            const response = await fetch('/admin/reports/review', {
+            const token = localStorage.getItem('jwtToken');
+            const response = await fetch('http://127.0.0.1:3000/admin/reports/review', {
                 method: 'POST',
                 headers: {
-                    'Authorization': `Bearer ${token}`,
+                    'Authorization': `jwt ${token}`,
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({

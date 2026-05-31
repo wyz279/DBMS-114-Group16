@@ -26,7 +26,7 @@
         <p class="user-bio" id="sideBio">...</p>
         <div class="stats-box">
             <div class="stat-item"><span>Trading Rating</span><span class="stat-value" id="sideRating">⭐ 0.0</span></div>
-            <div class="stat-item"><span>Credit Score</span><span class="stat-value" id="sideCredit">100</span></div>
+            <div class="stat-item"><span>Credit Score</span><span class="stat-value" id="sideCredit">--/100</span></div>
         </div>
         <button class="btn-update" onclick="location.href='sell.html'" style="width:100%">+ Post New Item</button>
     </aside>
@@ -36,6 +36,7 @@
             <div class="tab-btn active" onclick="switchTab(event,'listings')">My Listings</div>
             <div class="tab-btn" onclick="switchTab(event,'history')">History</div>
             <div class="tab-btn" onclick="switchTab(event,'chat')">Chat Hub</div>
+            <div class="tab-btn" onclick="switchTab(event,'credit')">Credit Record</div>
             <div class="tab-btn" onclick="switchTab(event,'settings')">Settings</div>
         </div>
 
@@ -82,6 +83,11 @@
                     </div>
                 </div>
             </div>
+        </div>
+
+        <div id="credit" class="tab-content">
+            <h3 style="margin-bottom:20px;font-weight:900;">Account Trust Record</h3>
+            <div id="myCreditHistoryList"></div>
         </div>
 
         <div id="settings" class="tab-content">
@@ -180,6 +186,36 @@
 </script>
 
 <script type="module" src="js/profile.js"></script>
+
+<div id="reportModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:2000; align-items:center; justify-content:center; backdrop-filter:blur(4px);">
+    <div style="background:white; padding:30px; border-radius:16px; width:450px; max-width:90%; box-shadow: 0 10px 30px rgba(0,0,0,0.3);">
+        <div style="display:flex; justify-content:space-between; margin-bottom:15px; border-bottom: 1px solid #eee; padding-bottom: 15px;">
+            <h3 style="color:#e74c3c; margin:0; font-size: 20px;"><i class="fas fa-exclamation-triangle"></i> Report User</h3>
+            <button onclick="closeReportModal()" style="background:none; border:none; font-size:24px; cursor:pointer; color:#999;">&times;</button>
+        </div>
+        
+        <label style="font-weight:700; display:block; margin-bottom:5px;">Reason</label>
+        <select id="reportReason" style="width:100%; padding:10px; margin-bottom:15px; border-radius:8px; border:1px solid #ccc; font-family:sans-serif;">
+            <option value="Malicious Non-payment/Non-pickup">Malicious Non-payment/Non-pickup</option>
+            <option value="Prohibited Items">Selling Prohibited Items</option>
+            <option value="Counterfeits & Infringement">Counterfeits & Infringement</option>
+            <option value="Verbal Abuse">Verbal Abuse / Harassment</option>
+            <option value="Phishing Links">Phishing Links / Scam</option>
+            <option value="Other">Other</option>
+        </select>
+
+        <label style="font-weight:700; display:block; margin-bottom:5px;">Details (Required)</label>
+        <textarea id="reportComment" rows="4" placeholder="Provide details about the incident here..." style="width:100%; padding:10px; border-radius:8px; border:1px solid #ccc; resize:none; margin-bottom:15px; font-family:sans-serif;"></textarea>
+
+        <label style="font-weight:700; display:block; margin-bottom:5px;">Upload Evidence (Up to 3 Images)</label>
+        <input type="file" id="reportImagesInput" accept="image/*" multiple style="margin-bottom:10px; font-size:12px;">
+        <div id="reportImagePreview" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px; min-height:60px; background:#f9f9f9; padding:10px; border-radius:8px;"></div>
+
+        <button onclick="submitReportData()" style="width:100%; background:#e74c3c; color:white; border:none; padding:12px; border-radius:8px; font-weight:900; cursor:pointer; font-size:15px;">
+            Submit Report
+        </button>
+    </div>
+</div>
 
 </body>
 </html>

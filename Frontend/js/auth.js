@@ -64,7 +64,7 @@ async function handleLogin(event) {
     const password = this.querySelector('input[type="password"]').value;
 
     try {
-        const response = await fetch("http://localhost:3000/auth/login", {
+        const response = await fetch("http://127.0.0.1:3000/auth/login", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ email, password })
@@ -117,7 +117,7 @@ async function handleSignup(event) {
     }
 
     try {
-        const response = await fetch("http://localhost:3000/auth/signup", {
+        const response = await fetch("http://127.0.0.1:3000/auth/signup", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ username, nickname, campusEmail: email, password })

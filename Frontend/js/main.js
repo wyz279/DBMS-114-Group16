@@ -155,6 +155,17 @@ function checkAuthAndRenderHeader() {
     if (user) {
         const userId = user.user_id || user.id || user._id; // 強化 ID 抓取防呆
 
+        // 🌟 關鍵新增：檢查身分！如果是管理員，就在右上角插入專屬按鈕
+        if (user.role === 'admin' || user.role === 'Admin') {
+            const adminBtn = document.createElement('a');
+            adminBtn.href = "admin.html";
+            adminBtn.innerHTML = `<i class="fas fa-hammer"></i> Admin Panel`;
+            adminBtn.style.cssText = "background:#e74c3c; color:white; padding:8px 15px; border-radius:8px; text-decoration:none; font-weight:bold; margin-right:15px; display:inline-flex; align-items:center; gap:5px;";
+            
+            // 把按鈕塞在 authArea 的最前面
+            authArea.insertBefore(adminBtn, authArea.firstChild);
+        }
+
         // 登入後立刻去後端抓通知
         if (userId) {
             fetchNotifications(userId);
