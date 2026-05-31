@@ -14,10 +14,10 @@ export const signup = async (req, res) => {
             return res.status(400).json({ success: false, message: "Missing required fields" });
         }
 
-        // 💡 安全升級：使用 bcrypt 對密碼進行 10 次鹽值加密，不存明碼到資料庫
+        // 安全升級：使用 bcrypt 對密碼進行 10 次鹽值加密，不存明碼到資料庫
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        // 💡 異步寫法：使用 await 執行資料庫寫入，並對齊資料庫欄位 (username, nickname, email, password, role)
+        // 異步寫法：使用 await 執行資料庫寫入，並對齊資料庫欄位 (username, nickname, email, password, role)
         const sql = "INSERT INTO user (username, nickname, email, password, role) VALUES (?, ?, ?, ?, ?)";
         await db.query(sql, [username, nickname, campusEmail, hashedPassword, "user"]);
         
@@ -34,28 +34,28 @@ export const signup = async (req, res) => {
 export const login = async (req, res) => {
     console.log("收到的登入 req.body:", req.body);
     try {
-        // 💡 欄位對齊：配合前端發送的 { email, password }，解構出對應的 key
+        // 欄位對齊：配合前端發送的 { email, password }，解構出對應的 key
         const { email, password } = req.body;
 
         if (!email || !password) {
             return res.status(400).json({ success: false, message: "Email and password are required" });
         }
 
-        // 💡 異步寫法：改用 await 撈取資料庫
+        // 異步寫法：改用 await 撈取資料庫
         const sql = "SELECT * FROM user WHERE email = ?";
         const [results] = await db.query(sql, [email]);
 
         if (results.length > 0) {
             const user = results[0];
 
-            // 💡 安全驗證：利用 bcrypt 比對前端輸入的明碼與資料庫裡的加密密碼
+            // 安全驗證：利用 bcrypt 比對前端輸入的明碼與資料庫裡的加密密碼
             const match = await bcrypt.compare(password, user.password);
             if (!match) {
                 return res.status(401).json({ success: false, message: "Invalid email or password" });
             }
 
-            // 💡 簽發認證 Token：把 user_id 打包進 payload，留給 passport.js 或後續 API 認證
-            // 注意：如果妳資料庫的使用者 ID 欄位叫 id，請將 user.user_id 改為 user.id
+            // 簽發認證 Token：把 user_id 打包進 payload，留給 passport.js 或後續 API 認證
+            // 如果資料庫的使用者 ID 欄位叫 id，請將 user.user_id 改為 user.id
             const token = jwt.sign(
                 { _id: user.user_id || user.id, role: user.role }, 
                 process.env.PASSPORT_SECRET || "your_fallback_secret", // 密鑰

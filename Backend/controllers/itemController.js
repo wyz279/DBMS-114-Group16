@@ -265,7 +265,7 @@ export const getDisplayItems = async (req, res) => {
             finalWhereParams.push(item_type);
         }
 
-        // 價格區間篩選[cite: 26]
+        // 價格區間篩選
         if (min_price) {
             finalWhere += " AND all_items.p1 >= ?";
             finalWhereParams.push(Number(min_price));
@@ -292,7 +292,7 @@ export const getDisplayItems = async (req, res) => {
             case 'price_low': orderByClause = "ORDER BY p1 ASC"; break;
         }
 
-        // 5. 組合最終 SQL 語句 (確保沒有非程式碼標記)[cite: 26]
+        // 5. 組合最終 SQL 語句 
         const sql = `
             SELECT 
                 all_items.item_id,

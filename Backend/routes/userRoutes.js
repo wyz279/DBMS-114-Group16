@@ -5,7 +5,7 @@ import passport from "passport";
 
 const router = express.Router();
 
-// [GET] 取得個人資料 (自動計算平均評分與評分總數喵！)
+// [GET] 取得個人資料 (自動計算平均評分與評分總數！)
 router.get('/:id', passport.authenticate("jwt", { session: false }), async (req, res) => {
   try {
     const userId = req.params.id;

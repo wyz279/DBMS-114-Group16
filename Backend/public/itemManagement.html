@@ -61,7 +61,7 @@
         const itemDiv = document.createElement('div');
         itemDiv.className = 'item-box';
 
-        // 1. 圖片導覽邏輯 (維持原樣)
+        // 1. 圖片導覽邏輯 
         let imgHtml = '<div class="img-container">No Image</div>';
         if (item.images && item.images.length > 0) {
           imgHtml = `
@@ -73,7 +73,7 @@
           `;
         }
 
-        // 2. 金額格式處理 (維持原樣)
+        // 2. 金額格式處理 
         let priceDisplay = "";
         const typeLabel = item.item_type ? item.item_type.toUpperCase() : "N/A";
         switch(item.item_type) {
@@ -88,7 +88,7 @@
           ? item.description.substring(0, 30) + "..." 
           : (item.description || "No description");
 
-        // --- 核心修正 1：onclick 參數必須包含引號，且傳入兩個值 ---
+        // onclick 參數必須包含引號，且傳入兩個值 
         itemDiv.innerHTML = `
           ${imgHtml}
           <p><strong>Title:</strong> ${item.title}</p>
@@ -151,20 +151,20 @@
 
     // 修改後的刪除邏輯：增加二次確認
     async function deleteItem(id, type) {
-        // 確認
-        const firstCheck = confirm(`確定要刪除這筆 ${type} 商品嗎？`);
+        
+        const firstCheck = confirm(`Are you sure you want to delete this ${type} item?`);
         if (!firstCheck) return;
 
         try {
             const res = await fetch(`${API_BASE}/items/${id}?type=${type}`, { method: 'DELETE' });
             if (res.ok) {
-                alert("刪除成功！");
+                alert("Deleted successfully!"); 
                 fetchItems(); // 重新整理清單
             } else {
-                alert("刪除失敗，請稍後再試。");
+                alert("Deletion failed, please try again later."); 
             }
         } catch (error) {
-            alert("連線錯誤");
+            alert("Connection error"); 
         }
     }
 
