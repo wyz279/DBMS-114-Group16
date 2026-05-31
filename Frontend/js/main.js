@@ -210,7 +210,7 @@ function checkAuthAndRenderHeader() {
     } else {
         authArea.innerHTML = `
             <div class="auth-buttons" style="display: flex; gap: 15px; align-items: center;">
-                <a href="auth.html" class="auth-links" style="color:var(--text-dark); text-decoration:none; font-weight:600;">Sign up | Log in</a>
+                <a href="auth.html" class="auth-links" style="color:var(--deep-purple); text-decoration:none; font-weight:600;">Sign up | Log in</a>
                 <a href="auth.html" class="btn-sell">Sell & Share</a> 
             </div>
         `;

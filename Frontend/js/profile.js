@@ -36,6 +36,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     try { await loadUserProfile();       } catch (e) { console.error('Profile load failed:', e); }
     try { await loadMyListings();        } catch (e) { console.error('Listings load failed:', e); }
     try { await loadHistoryAndRatings(); } catch (e) { console.error('History load failed:', e); }
+    try { await loadReviews();           } catch (e) { console.error('Reviews load failed:', e); }
     try { await loadChatrooms();         } catch (e) { console.error('Chatrooms load failed:', e); }
 
     const chatPhotoIcon = document.getElementById('chatPhotoIcon');
@@ -112,7 +113,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (openRoomId && window.location.hash === '#chat') {
         sessionStorage.removeItem('openChatroomId');
         const target = loadedRooms.find(r => String(r.chatroom_id) === openRoomId);
-        if (target) await openChatRoom(target);
+        if (target) await openChatroom(target);
     }
 });
 
@@ -290,54 +291,173 @@ async function loadMyListings() {
 
 // ————— History —————
 
+let allTransactions = [];
+let currentHistoryRole = 'buyer';
+
 async function loadHistoryAndRatings() {
     const list = document.getElementById('historyList');
     if (!list) return;
-    list.innerHTML = '<p>Loading history...</p>';
+    list.innerHTML = '<p>Loading...</p>';
     try {
-        const token   = localStorage.getItem('jwtToken');
-        const res     = await fetch(`${BASE_USER_URL}/${currentUserId}/ratings`, {
+        const token = localStorage.getItem('jwtToken');
+        const res   = await fetch(`${BASE_USER_URL}/${currentUserId}/transactions`, {
             headers: { 'Authorization': `jwt ${token}` }
         });
         if (!res.ok) throw new Error("Unauthorized");
-        
-        const responseData = await res.json();
-        const ratings = responseData.data || [];
-        
-        list.innerHTML = '';
-
-        if (ratings.length === 0) {
-            list.innerHTML = '<p style="color:#888;">No transaction history yet.</p>';
-            return;
-        }
-        ratings.forEach(r => {
-            const stars = '⭐'.repeat(r.score) + '☆'.repeat(5 - r.score);
-            list.insertAdjacentHTML('beforeend', `
-                <div style="background:#fff;border:1px solid #eee;border-radius:12px;
-                            padding:20px;margin-bottom:15px;box-shadow:0 2px 8px rgba(0,0,0,0.03);">
-                    <div style="display:flex;justify-content:space-between;align-items:center;
-                                border-bottom:1px solid #f5f5f5;padding-bottom:10px;margin-bottom:10px;">
-                        <div style="display:flex;align-items:center;gap:10px;">
-                            <div style="width:35px;height:35px;background:#8367C7;color:white;border-radius:50%;
-                                        display:flex;align-items:center;justify-content:center;font-weight:bold;">
-                                ${r.rater_name ? r.rater_name.charAt(0).toUpperCase() : 'U'}
-                            </div>
-                            <div>
-                                <div style="font-weight:900;color:#333;font-size:14px;">${r.rater_name || 'Anonymous User'}</div>
-                                <div style="font-size:12px;color:#888;">${r.rating_time ? new Date(r.rating_time).toLocaleDateString() : ''}</div>
-                            </div>
-                        </div>
-                        <div style="color:#FF9800;font-size:16px;letter-spacing:2px;">${stars}</div>
-                    </div>
-                    <div style="color:#555;font-size:14px;line-height:1.5;padding:5px 0;">
-                        "${r.comment || 'No comment provided.'}"
-                    </div>
-                </div>`);
-        });
+        allTransactions = (await res.json()).data || [];
+        renderHistory('buyer');
     } catch (e) {
-        list.innerHTML = '<p style="color:red;">Failed to load history.</p>';
         console.error(e);
+        if (list) list.innerHTML = '<p style="color:red;">Failed to load history.</p>';
     }
+}
+
+window.switchHistoryRole = function(role) {
+    currentHistoryRole = role;
+    const active   = 'background:var(--primary-purple);color:white;border:none;';
+    const inactive = 'background:white;color:#666;border:1px solid #ccc;';
+    document.getElementById('historyBuyerBtn').style.cssText  += role === 'buyer'  ? active : inactive;
+    document.getElementById('historySellerBtn').style.cssText += role === 'seller' ? active : inactive;
+    renderHistory(role);
+};
+
+function renderHistory(role) {
+    const list = document.getElementById('historyList');
+    const filtered = allTransactions.filter(t =>
+        role === 'buyer' ? String(t.buyer_id) === String(currentUserId)
+                         : String(t.seller_id) === String(currentUserId)
+    );
+
+    if (filtered.length === 0) {
+        list.innerHTML = '<p style="color:#888;">No transactions in this category.</p>';
+        return;
+    }
+
+    const typeBadge = {
+        sell:     { label: 'BUY',      bg: '#7c3aed', color: '#fff' },
+        giveaway: { label: 'GIVEAWAY', bg: '#16a34a', color: '#fff' },
+        rent:     { label: 'RENT',     bg: '#2563eb', color: '#fff' },
+        request:  { label: 'ISO',      bg: '#ea580c', color: '#fff' }
+    };
+    const statusBadge = {
+        pending:   { label: 'Pending',   color: '#888'   },
+        confirmed: { label: 'Confirmed', color: '#2563eb' },
+        completed: { label: 'Completed', color: '#16a34a' },
+        cancelled: { label: 'Cancelled', color: '#dc2626' }
+    };
+
+    list.innerHTML = filtered.map(t => {
+        const tb  = typeBadge[t.transaction_type]  || { label: t.transaction_type, bg: '#aaa', color: '#fff' };
+        const sb  = statusBadge[t.status] || { label: t.status, color: '#888' };
+        const otherName = role === 'buyer' ? t.seller_name : t.buyer_name;
+        const otherLabel = role === 'buyer' ? 'Seller' : 'Buyer';
+        const date = t.created_at ? new Date(t.created_at).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' }) : '';
+        const price = Number(t.final_price) > 0 ? `$${Number(t.final_price).toLocaleString()}` : (t.transaction_type === 'giveaway' ? 'FREE' : '—');
+
+        const canReview = t.status === 'completed' && !t.has_reviewed;
+        const otherUserId = role === 'buyer' ? t.seller_id : t.buyer_id;
+
+        return `
+        <div style="background:#fff;border:1px solid #eee;border-radius:14px;padding:18px 20px;
+                    margin-bottom:14px;box-shadow:0 2px 8px rgba(0,0,0,0.04);">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;">
+                <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;">
+                    <span style="background:${tb.bg};color:${tb.color};font-size:11px;font-weight:800;
+                                 padding:3px 10px;border-radius:20px;white-space:nowrap;">${tb.label}</span>
+                    <span style="font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                        ${t.item_name || 'Unknown Item'}
+                    </span>
+                </div>
+                <span style="color:${sb.color};font-weight:700;font-size:13px;white-space:nowrap;">● ${sb.label}</span>
+            </div>
+            <div style="margin-top:8px;font-size:13px;color:#666;display:flex;gap:20px;flex-wrap:wrap;">
+                <span>${otherLabel}: <strong>${otherName || 'Unknown'}</strong></span>
+                <span>${price}</span>
+                <span style="margin-left:auto;color:#aaa;">${date}</span>
+            </div>
+            ${canReview ? `
+            <div style="margin-top:12px;text-align:right;">
+                <button onclick="openReviewModal(${t.transaction_id}, ${otherUserId}, '${(otherName||'').replace(/'/g,"\\'")}', '${(t.item_name||'').replace(/'/g,"\\'")}', '${role}')"
+                    style="padding:7px 18px;background:var(--primary-purple);color:white;border:none;
+                           border-radius:8px;cursor:pointer;font-weight:700;font-size:13px;">
+                    Leave a Review
+                </button>
+            </div>` : (t.status === 'completed' ? `
+            <div style="margin-top:10px;text-align:right;">
+                <span style="font-size:12px;color:#27ae60;font-weight:700;">✓ Reviewed</span>
+            </div>` : '')}
+        </div>`;
+    }).join('');
+}
+
+// ————— Reviews —————
+
+let allReviews = [];
+
+async function loadReviews() {
+    const list = document.getElementById('reviewsList');
+    if (!list) return;
+    list.innerHTML = '<p>Loading...</p>';
+    try {
+        const token = localStorage.getItem('jwtToken');
+        const res   = await fetch(`${BASE_USER_URL}/${currentUserId}/reviews`, {
+            headers: { 'Authorization': `jwt ${token}` }
+        });
+        if (!res.ok) throw new Error("Unauthorized");
+        allReviews = (await res.json()).data || [];
+        renderReviews('buyer');
+    } catch (e) {
+        console.error(e);
+        if (list) list.innerHTML = '<p style="color:red;">Failed to load reviews.</p>';
+    }
+}
+
+window.switchReviewRole = function(role) {
+    const active   = 'background:var(--primary-purple);color:white;border:none;';
+    const inactive = 'background:white;color:#666;border:1px solid #ccc;';
+    document.getElementById('reviewBuyerBtn').style.cssText  += role === 'buyer'  ? active : inactive;
+    document.getElementById('reviewSellerBtn').style.cssText += role === 'seller' ? active : inactive;
+    renderReviews(role);
+};
+
+function renderReviews(role) {
+    const list = document.getElementById('reviewsList');
+    const filtered = allReviews.filter(r => r.my_role === role);
+
+    if (filtered.length === 0) {
+        list.innerHTML = '<p style="color:#888;">No reviews in this category yet.</p>';
+        return;
+    }
+
+    list.innerHTML = filtered.map(r => {
+        const stars = Array.from({length: 5}, (_, i) =>
+            `<span style="color:${i < r.score ? '#FF9800' : '#ddd'};font-size:18px;">★</span>`
+        ).join('');
+        const date  = r.rating_time ? new Date(r.rating_time).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' }) : '';
+        const initial = (r.rater_name || 'U').charAt(0).toUpperCase();
+
+        return `
+        <div style="background:#fff;border:1px solid #eee;border-radius:14px;padding:18px 20px;
+                    margin-bottom:14px;box-shadow:0 2px 8px rgba(0,0,0,0.04);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <div style="width:36px;height:36px;background:#8367C7;color:white;border-radius:50%;
+                                display:flex;align-items:center;justify-content:center;font-weight:bold;flex-shrink:0;">
+                        ${initial}
+                    </div>
+                    <div>
+                        <div style="font-weight:800;font-size:14px;">${r.rater_name || 'Anonymous'}</div>
+                        <div style="font-size:11px;color:#aaa;">${r.item_name || ''} · ${date}</div>
+                    </div>
+                </div>
+                <div>${stars}</div>
+            </div>
+            <div style="font-size:13px;color:#555;line-height:1.6;padding:8px 10px;
+                        background:#fafafa;border-radius:8px;font-style:italic;">
+                "${r.comment || 'No comment provided.'}"
+            </div>
+        </div>`;
+    }).join('');
 }
 
 // ————— Settings —————
@@ -618,9 +738,14 @@ function renderMessages(msgs, room) {
 
         if (msg.message_type === 'reserve_request') {
             const d = JSON.parse(msg.message_content || '{}');
-            const terminated = ['withdrawn', 'declined', 'transaction_cancelled', 'transaction_completed'];
+            const terminated = ['withdrawn', 'declined', 'transaction_cancelled'];
             if (terminated.includes(d.status)) {
                 body.appendChild(buildReserveStatusMessage(d));
+            } else if (d.status === 'transaction_completed') {
+                const dismissed = JSON.parse(localStorage.getItem('dismissedCompleteCards') || '[]');
+                if (!dismissed.includes(String(msg.message_id))) {
+                    latestReserve = msg;
+                }
             } else {
                 latestReserve = msg;
             }
@@ -803,6 +928,23 @@ function buildReserveStatusMessage(data) {
 function buildReserveCard(msg, room) {
     const data     = JSON.parse(msg.message_content || '{}');
     const isSeller = String(currentUserId) !== String(data.buyer_id);
+    if (data.status === 'transaction_completed') {
+        const card = document.createElement('div');
+        card.id    = `reserve-card-${msg.message_id}`;
+        card.style.cssText = 'background:#f0faf4;border-bottom:2px solid #b7eacb;padding:14px 20px;width:100%;text-align:center;';
+        card.innerHTML = `
+            <div style="font-size:22px;margin-bottom:6px;">✅</div>
+            <div style="font-weight:700;font-size:14px;color:#219150;margin-bottom:4px;">Transaction Complete!</div>
+            <div style="font-size:12px;color:#555;margin-bottom:12px;">
+                Head to your <strong>transaction history</strong> to leave a review for the other party.
+            </div>
+            <button type="button" onclick="dismissCompleteCard(${msg.message_id})"
+                style="padding:8px 24px;border:none;border-radius:10px;
+                       background:var(--primary-purple);color:white;cursor:pointer;font-weight:700;font-size:13px;">
+                Got it
+            </button>`;
+        return card;
+    }
     const status   = data.status || 'pending';
 
     const badge = {
@@ -841,6 +983,22 @@ function buildReserveCard(msg, room) {
                   </button>`
                 : ''}
         </div>`;
+    } else if (status === 'transaction_completed') {
+        const card = document.createElement('div');
+        card.id    = `reserve-card-${msg.message_id}`;
+        card.style.cssText = 'background:#f0faf4;border-bottom:2px solid #b7eacb;padding:14px 20px;width:100%;text-align:center;';
+        card.innerHTML = `
+            <div style="font-size:22px;margin-bottom:6px;">✅</div>
+            <div style="font-weight:700;font-size:14px;color:#219150;margin-bottom:4px;">Transaction Complete!</div>
+            <div style="font-size:12px;color:#555;margin-bottom:12px;">
+                Head to your <strong>transaction history</strong> to leave a review for the other party.
+            </div>
+            <button type="button" onclick="dismissCompleteCard(${msg.message_id})"
+                style="padding:8px 24px;border:none;border-radius:10px;
+                       background:var(--primary-purple);color:white;cursor:pointer;font-weight:700;font-size:13px;">
+                Got it
+            </button>`;
+        return card;
     }
 
     const card = document.createElement('div');
@@ -880,6 +1038,63 @@ window.toggleReserveCard = function(btn) {
     const collapsed = body.style.display === 'none';
     body.style.display = collapsed ? '' : 'none';
     btn.textContent    = collapsed ? '▲' : '▼';
+};
+
+window.dismissCompleteCard = function(messageId) {
+    const dismissed = JSON.parse(localStorage.getItem('dismissedCompleteCards') || '[]');
+    if (!dismissed.includes(String(messageId))) {
+        dismissed.push(String(messageId));
+        localStorage.setItem('dismissedCompleteCards', JSON.stringify(dismissed));
+    }
+    const noticeArea = document.getElementById('hubReserveNotice');
+    if (noticeArea) noticeArea.innerHTML = '';
+};
+
+let reviewTarget = {};
+let reviewScore  = 0;
+
+window.openReviewModal = function(transactionId, rateeId, rateeName, itemName, myRole) {
+    reviewTarget = { transactionId, rateeId, rateeName, itemName, myRole };
+    reviewScore  = 0;
+    document.getElementById('reviewModalSubtitle').textContent =
+        `${itemName} · reviewing ${rateeName} as ${myRole}`;
+    document.querySelectorAll('.review-star').forEach(s => s.style.color = '#ddd');
+    document.getElementById('reviewComment').value = '';
+    document.getElementById('reviewModal').style.display = 'flex';
+};
+
+window.closeReviewModal = function() {
+    document.getElementById('reviewModal').style.display = 'none';
+};
+
+window.setReviewStar = function(val) {
+    reviewScore = val;
+    document.querySelectorAll('.review-star').forEach(s => {
+        s.style.color = Number(s.dataset.val) <= val ? '#FF9800' : '#ddd';
+    });
+};
+
+window.submitReview = async function() {
+    if (!reviewScore) { alert('Please select a star rating.'); return; }
+    const comment = document.getElementById('reviewComment').value.trim();
+    const token   = localStorage.getItem('jwtToken');
+    try {
+        const res  = await fetch(`${BASE_USER_URL}/rating`, {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `jwt ${token}` },
+            body:    JSON.stringify({
+                transaction_id: reviewTarget.transactionId,
+                rater_id:       currentUserId,
+                ratee_id:       reviewTarget.rateeId,
+                score:          reviewScore,
+                comment:        comment
+            })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || 'Failed');
+        closeReviewModal();
+        await loadHistoryAndRatings(); // 重新載入，按鈕變成 "Reviewed"
+    } catch (err) { alert('Failed to submit review: ' + err.message); }
 };
 
 window.respondReserve = async function(messageId, action) {
