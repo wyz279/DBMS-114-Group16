@@ -5,7 +5,7 @@ import passport from "passport";
 
 const router = express.Router();
 
-// [GET] 取得特定使用者的所有通知 (最新的在最上面！)
+// [GET] 取得特定使用者的所有通知 (最新的在最上面)
 router.get("/:user_id", passport.authenticate("jwt", { session: false }), async (req, res) => {
   try {
     const userId = req.params.user_id;
