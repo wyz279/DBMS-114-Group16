@@ -184,8 +184,8 @@ export const sendReserveRequest = async (req, res) => {
             [
                 seller_id,
                 `${buyer_name} wants to reserve your item "${item_title}". Check your Chat Hub to respond.`,
-                item_type,
-                item_id
+                'chatroom',
+                chatroomId
             ]
         );
 
@@ -244,7 +244,7 @@ export const sendISOResponse = async (req, res) => {
             [
                 iso_poster_id,
                 `${responder_name} can ${typeLabel} the item you're looking for: "${item_title}". Check your Chat Hub to respond.`,
-                item_type, item_id
+                'chatroom', chatroomId
             ]
         );
 
@@ -307,7 +307,7 @@ export const respondReserve = async (req, res) => {
             await mysqlConnectionPool.query(
                 `INSERT INTO notification (user_id, type, title, content, is_read, source_type, source_id)
                  VALUES (?, 'trade_request', 'Request Accepted', ?, FALSE, ?, ?)`,
-                [notifyId, acceptMsg, data.item_type, data.item_id]
+                [notifyId, acceptMsg, 'chatroom', msgs[0].chatroom_id]
             );
 
         } else if (action === 'decline') {
@@ -319,7 +319,7 @@ export const respondReserve = async (req, res) => {
             await mysqlConnectionPool.query(
                 `INSERT INTO notification (user_id, type, title, content, is_read, source_type, source_id)
                  VALUES (?, 'trade_request', 'Request Declined', ?, FALSE, ?, ?)`,
-                [notifyId, declineMsg, data.item_type, data.item_id]
+                [notifyId, declineMsg, 'chatroom', msgs[0].chatroom_id]
             );
 
         } else if (action === 'withdraw') {
@@ -339,7 +339,7 @@ export const respondReserve = async (req, res) => {
             await mysqlConnectionPool.query(
                 `INSERT INTO notification (user_id, type, title, content, is_read, source_type, source_id)
                  VALUES (?, 'trade_request', 'Request Withdrawn', ?, FALSE, ?, ?)`,
-                [notifyId, withdrawMsg, data.item_type, data.item_id]
+                [notifyId, withdrawMsg, 'chatroom', msgs[0].chatroom_id]
             );
         }
 
@@ -410,7 +410,7 @@ export const cancelTransaction = async (req, res) => {
             [
                 otherUserId,
                 `The transaction for "${data.item_title}" was cancelled by ${cancelled_by_name}.`,
-                data.item_type, data.item_id
+                'chatroom', msgs[0].chatroom_id
             ]
         );
 
@@ -478,8 +478,8 @@ export const completeTransaction = async (req, res) => {
              VALUES (?, 'trade_remind_complete', 'Transaction Complete!', ?, FALSE, ?, ?),
                     (?, 'trade_remind_complete', 'Transaction Complete!', ?, FALSE, ?, ?)`,
             [
-                notifyBuyer,  reviewMsg, data.item_type, data.item_id,
-                notifySeller, reviewMsg, data.item_type, data.item_id
+                notifyBuyer,  reviewMsg, 'chatroom', msgs[0].chatroom_id,
+                notifySeller, reviewMsg, 'chatroom', msgs[0].chatroom_id
             ]
         );
 
@@ -539,7 +539,7 @@ export const confirmRentalStart = async (req, res) => {
             [
                 notifyId,
                 `The renter has confirmed receipt of "${data.item_title}". The rental has begun.`,
-                data.item_type, data.item_id
+                'chatroom', msgs[0].chatroom_id
             ]
         );
 
@@ -602,8 +602,8 @@ export const completeRental = async (req, res) => {
              VALUES (?, 'trade_remind_complete', 'Rental Complete!', ?, FALSE, ?, ?),
                     (?, 'trade_remind_complete', 'Rental Complete!', ?, FALSE, ?, ?)`,
             [
-                notifyRenter, reviewMsg, data.item_type, data.item_id,
-                seller_id,    reviewMsg, data.item_type, data.item_id
+                notifyRenter, reviewMsg, 'chatroom', msgs[0].chatroom_id,
+                seller_id,    reviewMsg, 'chatroom', msgs[0].chatroom_id
             ]
         );
 

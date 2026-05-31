@@ -340,9 +340,8 @@ window.renderNotifications = function(notifs) {
     }
 
     list.innerHTML = notifs.map(n => `
-        <div style="padding:12px; border-bottom:1px solid #f5f5f7; background:${n.is_read ? 'white' : '#f0edfa'}; cursor:pointer; border-radius:8px; transition:0.3s; text-align:left;" 
-             // 讓它點擊後，先標記已讀，然後跳轉到聊天室！
-             onclick="markAsRead(${n.notification_id}); if(window.location.pathname.includes('profile.html')){ window.switchTab(null, 'chat'); } else { window.location.href='profile.html#chat'; }"
+        <div style="padding:12px; border-bottom:1px solid #f5f5f7; background:${n.is_read ? 'white' : '#f0edfa'}; cursor:pointer; border-radius:8px; transition:0.3s; text-align:left;"
+             onclick="handleNotifClick(${n.notification_id}, '${n.source_type || ''}', ${n.source_id || 0})"
              onmouseover="this.style.filter='brightness(0.95)'"
              onmouseout="this.style.filter='brightness(1)'">
             <div style="font-weight:900; font-size:13px; color:var(--deep-purple);">${n.title}</div>
@@ -361,6 +360,26 @@ window.markAsRead = async function(notifId) {
         const user = JSON.parse(localStorage.getItem('currentUser'));
         if(user) fetchNotifications(user.user_id || user.id || user._id);
     } catch(e) { console.error(e); }
+};
+
+// 通知點擊：trade_request / trade_remind_complete → 直接跳到對應聊天室
+window.handleNotifClick = async function(notifId, sourceType, sourceId) {
+    markAsRead(notifId);
+
+    const isChatroom = sourceType === 'chatroom' && sourceId;
+
+    if (window.location.pathname.includes('profile.html')) {
+        // 已在 profile.html：優先呼叫 jumpToChatroom（由 profile.js 提供）
+        if (isChatroom && typeof window.jumpToChatroom === 'function') {
+            await window.jumpToChatroom(sourceId);
+        } else {
+            window.switchTab(null, 'chat');
+        }
+    } else {
+        // 其他頁面：設好 sessionStorage 後跳過去
+        if (isChatroom) sessionStorage.setItem('openChatroomId', String(sourceId));
+        window.location.href = 'profile.html#chat';
+    }
 };
 
 window.markAllAsRead = async function() {

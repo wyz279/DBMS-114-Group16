@@ -205,6 +205,31 @@ header {
     object-fit: cover;
     border: 2px solid var(--primary-purple);
 }
+/* Message User 按鈕（user_profile.html 用） */
+.btn-message {
+    background: white;
+    color: var(--primary-purple);
+    border: 2px solid var(--primary-purple);
+    padding: 12px 20px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 900;
+    cursor: pointer;
+    transition: 0.3s;
+    font-family: inherit;
+}
+.btn-message:hover { background: var(--primary-purple); color: white; transform: translateY(-2px); }
+
+/* stat-group-title（user_profile.html 用） */
+.stat-group-title {
+    font-size: 11px;
+    font-weight: 900;
+    color: #aaa;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+}
+
 .btn-update {
     background: var(--primary-purple);
     color: white;

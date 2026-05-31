@@ -25,12 +25,13 @@ const currentUserId = currentUser.id || currentUser.user_id || currentUser._id;
 
 // ── Chat state
 let loadedBuckets = { active: [], renting: [], reserved: [], iso: [] };
-let activeChatroomId  = null; 
-let activeRoomData    = null; 
-let loadedRooms       = [];  
-let pendingChatInfo   = null;  
-let pendingItemContext = null; 
+let activeChatroomId  = null;
+let activeRoomData    = null;
+let loadedRooms       = [];
+let pendingChatInfo   = null;
+let pendingItemContext = null;
 let pendingImageFile  = null;
+let activeReserves    = [];   // 所有進行中的交易訊息
 
 // ————— DOMContentLoaded —————
 document.addEventListener('DOMContentLoaded', async () => {
@@ -123,6 +124,20 @@ document.addEventListener('DOMContentLoaded', async () => {
         const target = loadedRooms.find(r => String(r.chatroom_id) === openRoomId);
         if (target) await openChatroom(target);
     }
+
+    // 暴露給 main.js 使用：已在 profile.html 時直接跳到指定聊天室
+    window.jumpToChatroom = async function(chatroomId) {
+        switchTab(null, 'chat');
+        const target = loadedRooms.find(r => String(r.chatroom_id) === String(chatroomId));
+        if (target) {
+            await openChatroom(target);
+        } else {
+            // 若 loadedRooms 尚未載入（不常見），重新載入後再跳
+            await loadChatrooms();
+            const t2 = loadedRooms.find(r => String(r.chatroom_id) === String(chatroomId));
+            if (t2) await openChatroom(t2);
+        }
+    };
 
     const profileSearchInput = document.getElementById('profileSearch');
     if (profileSearchInput) {
@@ -824,11 +839,16 @@ async function openChatroom(room) {
         : (room.seller_nickname || `User #${room.seller_id}`);
     const otherId  = isCurrentUserSeller ? room.buyer_id : room.seller_id;
 
-    document.getElementById('hubChatHeader').innerHTML =
-        `<div><a href="user_profile.html?id=${otherId}"
-                  style="font-weight:700;color:inherit;text-decoration:none;"
-                  onmouseover="this.style.textDecoration='underline'"
-                  onmouseout="this.style.textDecoration='none'">${nick}</a></div>`;
+    document.getElementById('hubChatHeader').innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;width:100%;">
+            <div>
+                <a href="user_profile.html?id=${otherId}"
+                   style="font-weight:700;color:inherit;text-decoration:none;"
+                   onmouseover="this.style.textDecoration='underline'"
+                   onmouseout="this.style.textDecoration='none'">${nick}</a>
+            </div>
+            <div id="chatHeaderTradeBadge"></div>
+        </div>`;
 
     const token = localStorage.getItem('jwtToken');
     const res   = await fetch(`${BASE_URL}/chatroom/${room.chatroom_id}/messages?userId=${currentUserId}`, {
@@ -857,7 +877,7 @@ function renderMessages(msgs, room) {
     body.innerHTML = '';
     if (noticeArea) noticeArea.innerHTML = '';
 
-    let latestReserve = null;
+    activeReserves = [];   // 重置進行中交易清單
 
     msgs.forEach(msg => {
         const isMe = msg.sender_id == currentUserId;
@@ -876,10 +896,10 @@ function renderMessages(msgs, room) {
             } else if (d.status === 'transaction_completed') {
                 const dismissed = JSON.parse(localStorage.getItem('dismissedCompleteCards') || '[]');
                 if (!dismissed.includes(String(msg.message_id))) {
-                    latestReserve = msg;
+                    activeReserves.push(msg);
                 }
             } else {
-                latestReserve = msg;
+                activeReserves.push(msg);
             }
             return;
         }
@@ -891,20 +911,17 @@ function renderMessages(msgs, room) {
 
         if (msg.message_type === 'image') {
             const img = document.createElement('img');
-            
             let imgSrc = msg.message_content;
             if (imgSrc && !imgSrc.startsWith('http')) {
                 imgSrc = `http://127.0.0.1:3000/uploads/${imgSrc.replace(/^\/?(uploads\/)?/, '')}`;
             }
             img.src = imgSrc;
             img.alt = 'Shared Image';
-            
-            img.style.maxWidth = '100%';
-            img.style.maxHeight = '200px';
+            img.style.maxWidth   = '100%';
+            img.style.maxHeight  = '200px';
             img.style.borderRadius = '8px';
-            img.style.cursor = 'zoom-in';
-            img.style.marginTop = '5px';
-            
+            img.style.cursor     = 'zoom-in';
+            img.style.marginTop  = '5px';
             img.addEventListener('click', () => openImageLightbox(img.src));
             bubble.appendChild(img);
         } else {
@@ -918,10 +935,113 @@ function renderMessages(msgs, room) {
         body.appendChild(buildItemContextCard(pendingItemContext));
     }
 
-    if (latestReserve && noticeArea) noticeArea.appendChild(buildReserveCard(latestReserve, room));
+    renderTradeArea(activeReserves, room);
 
     body.scrollTop = body.scrollHeight;
 }
+
+// ── 渲染交易區（徽章 + 卡片）────────────────────────────────
+function renderTradeArea(reserves, room) {
+    const noticeArea = document.getElementById('hubReserveNotice');
+    const badge      = document.getElementById('chatHeaderTradeBadge');
+    if (!noticeArea) return;
+
+    noticeArea.innerHTML = '';
+
+    if (reserves.length === 0) {
+        if (badge) badge.innerHTML = '';
+        return;
+    }
+
+    if (reserves.length === 1) {
+        // 只有一筆：不顯示徽章，直接展示卡片
+        if (badge) badge.innerHTML = '';
+    } else {
+        // 多筆：顯示徽章按鈕
+        if (badge) {
+            badge.innerHTML = `
+                <button onclick="toggleTradeDropdown()"
+                    style="background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.5);
+                           color:white;padding:4px 12px;border-radius:20px;cursor:pointer;
+                           font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;
+                           white-space:nowrap;">
+                    <span style="background:white;color:var(--primary-purple);border-radius:50%;
+                                 width:18px;height:18px;display:inline-flex;align-items:center;
+                                 justify-content:center;font-size:11px;font-weight:900;flex-shrink:0;">
+                        ${reserves.length}
+                    </span>
+                    Active Trades ▾
+                </button>`;
+        }
+    }
+
+    // 預設顯示第一筆交易卡片
+    noticeArea.appendChild(buildReserveCard(reserves[0], room));
+}
+
+// ── 切換下拉清單 ──────────────────────────────────────────────
+window.toggleTradeDropdown = function() {
+    const noticeArea = document.getElementById('hubReserveNotice');
+    if (!noticeArea || !activeRoomData) return;
+
+    // 若下拉已開啟則關閉，恢復顯示第一筆卡片
+    if (document.getElementById('tradeDropdown')) {
+        noticeArea.innerHTML = '';
+        if (activeReserves.length > 0) {
+            noticeArea.appendChild(buildReserveCard(activeReserves[0], activeRoomData));
+        }
+        return;
+    }
+
+    const statusMeta = {
+        pending:              { icon: '⏳', label: 'Pending',    color: '#F2994A' },
+        accepted:             { icon: '✅', label: 'Accepted',   color: '#27AE60' },
+        rental_started:       { icon: '🔑', label: 'Renting',    color: '#2F80ED' },
+        transaction_completed:{ icon: '🎉', label: 'Completed',  color: '#27AE60' }
+    };
+
+    const dropdown = document.createElement('div');
+    dropdown.id = 'tradeDropdown';
+    dropdown.style.cssText = `
+        background:white;border-bottom:2px solid #e0d7f5;
+        box-shadow:0 4px 12px rgba(131,103,199,0.1);`;
+
+    dropdown.innerHTML = `
+        <div style="padding:10px 16px 6px;font-size:11px;color:#aaa;font-weight:700;letter-spacing:0.8px;">
+            SELECT A TRADE TO MANAGE
+        </div>
+        ${activeReserves.map((msg, i) => {
+            const d = JSON.parse(msg.message_content || '{}');
+            const s = statusMeta[d.status] || { icon: '📋', label: d.status || '—', color: '#888' };
+            return `
+                <div onclick="selectTrade(${i})"
+                     style="padding:11px 16px;cursor:pointer;display:flex;justify-content:space-between;
+                            align-items:center;border-top:1px solid #f5f0ff;transition:background 0.15s;"
+                     onmouseover="this.style.background='#f5f0ff'"
+                     onmouseout="this.style.background=''">
+                    <span style="font-weight:700;font-size:13px;color:#333;
+                                 overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px;">
+                        ${d.item_title || 'Unknown Item'}
+                    </span>
+                    <span style="font-size:12px;color:${s.color};font-weight:700;
+                                 white-space:nowrap;margin-left:10px;">
+                        ${s.icon} ${s.label}
+                    </span>
+                </div>`;
+        }).join('')}`;
+
+    noticeArea.innerHTML = '';
+    noticeArea.appendChild(dropdown);
+};
+
+// ── 從下拉清單選擇特定交易 ────────────────────────────────────
+window.selectTrade = function(idx) {
+    if (!activeRoomData || !activeReserves[idx]) return;
+    const noticeArea = document.getElementById('hubReserveNotice');
+    if (!noticeArea) return;
+    noticeArea.innerHTML = '';
+    noticeArea.appendChild(buildReserveCard(activeReserves[idx], activeRoomData));
+};
 
 function buildItemContextCard(d) {
     const div = document.createElement('div');
@@ -982,12 +1102,15 @@ async function openOrCreateChatFromItem(context) {
 
 function buildChatHeaderHtml(context) {
     return `
-        <div>
-            <strong>${context.seller_name || 'User'}</strong>
-            <a href="item_detail.html?id=${context.item_id}&type=${context.item_type}"
-               style="display:block;font-size:11px;color:var(--primary-purple);text-decoration:none;margin-top:2px;">
-                📦 ${context.item_title}${context.item_price ? '  ·  ' + context.item_price : ''}
-            </a>
+        <div style="display:flex;justify-content:space-between;align-items:center;width:100%;">
+            <div>
+                <strong>${context.seller_name || 'User'}</strong>
+                <a href="item_detail.html?id=${context.item_id}&type=${context.item_type}"
+                   style="display:block;font-size:11px;color:rgba(255,255,255,0.8);text-decoration:none;margin-top:2px;">
+                    📦 ${context.item_title}${context.item_price ? '  ·  ' + context.item_price : ''}
+                </a>
+            </div>
+            <div id="chatHeaderTradeBadge"></div>
         </div>`;
 }
 
@@ -1241,8 +1364,9 @@ window.dismissCompleteCard = function(messageId) {
         dismissed.push(String(messageId));
         localStorage.setItem('dismissedCompleteCards', JSON.stringify(dismissed));
     }
-    const noticeArea = document.getElementById('hubReserveNotice');
-    if (noticeArea) noticeArea.innerHTML = '';
+    // 從 activeReserves 移除這筆，重新渲染交易區
+    activeReserves = activeReserves.filter(m => String(m.message_id) !== String(messageId));
+    if (activeRoomData) renderTradeArea(activeReserves, activeRoomData);
 };
 
 let reviewTarget = {};

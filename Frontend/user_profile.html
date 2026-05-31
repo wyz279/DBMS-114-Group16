@@ -41,23 +41,35 @@
 
     <main class="profile-main">
         <div class="tabs">
-            <div class="tab-btn active" onclick="switchTab(event, 'listings')">Active Listings</div>
+            <div class="tab-btn active" onclick="switchTab(event, 'listings')">For Sale &amp; Rent</div>
+            <div class="tab-btn" onclick="switchTab(event, 'iso')">ISO Listings</div>
             <div class="tab-btn" onclick="switchTab(event, 'reviews')">Reviews</div>
         </div>
 
-        <!-- 💰 商品區 (分成開放/出租中/預約中/ISO) -->
+        <!-- 💰 一般商品（sale / rent） -->
         <div id="listings" class="tab-content active">
             <h3 style="margin-bottom:20px; font-weight:900;">Active Listings</h3>
-            <div id="targetActiveGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;"></div>
+            <div id="targetActiveGrid"
+                 style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;min-width:0;"></div>
 
             <h3 style="margin:30px 0 20px; font-weight:900;">Renting Listings</h3>
-            <div id="targetRentingGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;"></div>
+            <div id="targetRentingGrid"
+                 style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;min-width:0;"></div>
 
             <h3 style="margin:30px 0 20px; font-weight:900;">Reserved Listings</h3>
-            <div id="targetReservedGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;"></div>
+            <div id="targetReservedGrid"
+                 style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;min-width:0;"></div>
+        </div>
 
-            <h3 style="margin:30px 0 20px; font-weight:900;">Wanted Requests (ISO)</h3>
-            <div id="targetISOGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;"></div>
+        <!-- 🔍 ISO 商品（wanted / wanted_rent） -->
+        <div id="iso" class="tab-content">
+            <h3 style="margin-bottom:20px; font-weight:900;">Buy Requests</h3>
+            <div id="targetBuyReqGrid"
+                 style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;min-width:0;"></div>
+
+            <h3 style="margin:30px 0 20px; font-weight:900;">Rent Requests</h3>
+            <div id="targetRentReqGrid"
+                 style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;min-width:0;"></div>
         </div>
 
         <!-- 📜 歷史評價區 -->
@@ -124,9 +136,11 @@
         const activeGrid   = document.getElementById('targetActiveGrid');
         const rentingGrid  = document.getElementById('targetRentingGrid');
         const reservedGrid = document.getElementById('targetReservedGrid');
-        const isoGrid      = document.getElementById('targetISOGrid');
-        
-        activeGrid.innerHTML = rentingGrid.innerHTML = reservedGrid.innerHTML = isoGrid.innerHTML = '<p>Loading...</p>';
+        const buyReqGrid   = document.getElementById('targetBuyReqGrid');
+        const rentReqGrid  = document.getElementById('targetRentReqGrid');
+
+        [activeGrid, rentingGrid, reservedGrid, buyReqGrid, rentReqGrid]
+            .forEach(g => { if (g) g.innerHTML = '<p>Loading...</p>'; });
 
         try {
             const token = localStorage.getItem('jwtToken');
@@ -136,46 +150,51 @@
             const result = await res.json();
             const items = result.data || [];
 
-            activeGrid.innerHTML = rentingGrid.innerHTML = reservedGrid.innerHTML = isoGrid.innerHTML = '';
+            [activeGrid, rentingGrid, reservedGrid, buyReqGrid, rentReqGrid]
+                .forEach(g => { if (g) g.innerHTML = ''; });
 
-            const buckets = { active: [], renting: [], reserved: [], iso: [] };
+            const buckets = { active: [], renting: [], reserved: [], buyReq: [], rentReq: [] };
 
             items.forEach(item => {
-                if (item.item_type === 'wanted' || item.item_type === 'wanted_rent') {
-                    buckets.iso.push(item);
+                if (item.item_type === 'wanted') {
+                    if ((item.status || '').toLowerCase() !== 'completed') buckets.buyReq.push(item);
+                    return;
+                }
+                if (item.item_type === 'wanted_rent') {
+                    if ((item.status || '').toLowerCase() !== 'completed') buckets.rentReq.push(item);
                     return;
                 }
                 const s = (item.status || '').toLowerCase();
                 if (s === 'completed') return;
-                if (s === 'renting')        buckets.renting.push(item);
-                else if (s === 'reserved')  buckets.reserved.push(item);
-                else                        buckets.active.push(item);
+                if (s === 'renting')       buckets.renting.push(item);
+                else if (s === 'reserved') buckets.reserved.push(item);
+                else                       buckets.active.push(item);
             });
 
             const EMPTY = '<p style="grid-column:1/-1;color:#888;">No items in this section.</p>';
 
+            // ── 一般商品卡片 ──
             [[buckets.active, activeGrid], [buckets.renting, rentingGrid], [buckets.reserved, reservedGrid]]
                 .forEach(([list, grid]) => {
+                    if (!grid) return;
                     if (list.length === 0) { grid.innerHTML = EMPTY; return; }
                     list.forEach(item => {
-                        const badge  = item.item_type === 'sale' ? 'sale' : 'rent';
-                        let imgSrc = 'https://via.placeholder.com/300x300?text=No+Image';
-                        const targetImage = item.image_url || item.first_image; 
-                        
-                        if (targetImage) {
-                            imgSrc = targetImage.startsWith('http') 
-                                ? targetImage 
-                                : `http://127.0.0.1:3000/uploads/${targetImage.replace(/^\//, '')}`;
+                        const badge = item.item_type === 'sale' ? 'sale' : 'rent';
+                        let imgSrc  = 'https://via.placeholder.com/300x300?text=No+Image';
+                        const tImg  = item.image_url || item.first_image;
+                        if (tImg) {
+                            imgSrc = tImg.startsWith('http')
+                                ? tImg
+                                : `http://127.0.0.1:3000/uploads/${tImg.replace(/^\//, '')}`;
                         }
-
                         grid.innerHTML += `
                             <div style="border:1px solid #eee;padding:15px;border-radius:15px;background:#fff;
-                                        position:relative;display:flex;flex-direction:column; cursor:pointer;"
+                                        position:relative;display:flex;flex-direction:column;cursor:pointer;min-width:0;"
                                  onclick="location.href='item_detail.html?id=${item.item_id}&type=${item.item_type}'">
                                 <span class="type-badge ${badge}">${item.item_type}</span>
                                 <div style="height:150px;background:#f5f5f7;border-radius:10px;margin-bottom:12px;overflow:hidden;">
                                     <img src="${imgSrc}" style="width:100%;height:100%;object-fit:cover;"
-                                         onerror="this.onerror=null; this.src='https://via.placeholder.com/300x300?text=No+Image';">
+                                         onerror="this.onerror=null;this.src='https://via.placeholder.com/300x300?text=No+Image';">
                                 </div>
                                 <strong style="display:block;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                                     ${item.title}
@@ -187,32 +206,27 @@
                     });
                 });
 
-            if (buckets.iso.length === 0) {
-                isoGrid.innerHTML = EMPTY;
-            } else {
-                buckets.iso.forEach(item => {
+            // ── ISO 卡片（分 Buy / Rent Request） ──
+            function renderISOCards(list, grid) {
+                if (!grid) return;
+                if (list.length === 0) { grid.innerHTML = EMPTY; return; }
+                list.forEach(item => {
                     const isRentReq = item.item_type === 'wanted_rent';
-                    const typeLabel = isRentReq ? 'RENT REQUEST' : 'BUY REQUEST';
                     const headerCls = isRentReq ? 'iso-card-header wanted-rent' : 'iso-card-header';
                     const icon      = isRentReq ? 'fa-rotate' : 'fa-magnifying-glass';
-
-                    let priceHtml = '';
-                    if (isRentReq) {
-                        priceHtml = `
-                            <div class="iso-price-row">
-                                <span class="iso-price-label">Daily Rent</span>
-                                <span class="iso-price-value">$${item.p_min || 0} – $${item.p_max || 0}</span>
-                            </div>`;
-                    } else {
-                        priceHtml = `
-                            <div class="iso-price-row">
-                                <span class="iso-price-label">Budget</span>
-                                <span class="iso-price-value">$${item.p_min || 0} – $${item.p_max || 0}</span>
-                            </div>`;
-                    }
-
-                    isoGrid.innerHTML += `
-                        <div class="iso-card" style="cursor:pointer;" onclick="location.href='item_detail.html?id=${item.item_id}&type=${item.item_type}'">
+                    const typeLabel = isRentReq ? 'RENT REQUEST' : 'BUY REQUEST';
+                    const priceHtml = isRentReq
+                        ? `<div class="iso-price-row">
+                               <span class="iso-price-label">Daily Rent</span>
+                               <span class="iso-price-value">$${item.p_min || 0} – $${item.p_max || 0}</span>
+                           </div>`
+                        : `<div class="iso-price-row">
+                               <span class="iso-price-label">Budget</span>
+                               <span class="iso-price-value">$${item.p_min || 0} – $${item.p_max || 0}</span>
+                           </div>`;
+                    grid.innerHTML += `
+                        <div class="iso-card" style="cursor:pointer;min-width:0;"
+                             onclick="location.href='item_detail.html?id=${item.item_id}&type=${item.item_type}'">
                             <div class="${headerCls}">
                                 <div class="iso-card-icon"><i class="fas ${icon}"></i></div>
                                 <span class="iso-card-type">${typeLabel}</span>
@@ -225,9 +239,12 @@
                 });
             }
 
+            renderISOCards(buckets.buyReq,  buyReqGrid);
+            renderISOCards(buckets.rentReq, rentReqGrid);
+
         } catch (e) {
             console.error(e);
-            activeGrid.innerHTML = '<p style="color:red;grid-column:1/-1">Failed to load listings.</p>';
+            if (activeGrid) activeGrid.innerHTML = '<p style="color:red;grid-column:1/-1">Failed to load listings.</p>';
         }
     }
 
