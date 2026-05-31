@@ -4,6 +4,20 @@ const BASE_URL        = 'http://localhost:3000';
 let   sellSelectedFiles = [];   // persistent across multiple picks
 
 document.addEventListener('DOMContentLoaded', async function () {
+    // 自動選取
+    const urlParams = new URLSearchParams(window.location.search);
+    const typeParam = urlParams.get('type');
+    if (typeParam) {
+        const typeSelect = document.getElementById('listingType');
+        if (typeSelect) {
+            typeSelect.value = typeParam;
+            // 呼叫原本切換表單顯示的函數，讓價格欄位跟著變！
+            if (typeof window.handleTypeChange === 'function') {
+                window.handleTypeChange();
+            }
+        }
+    }
+
     const user = JSON.parse(localStorage.getItem('currentUser'));
     if (!user) {
         document.getElementById('loginRequired').style.display = 'block';
