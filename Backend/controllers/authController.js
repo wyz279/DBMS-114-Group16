@@ -3,7 +3,7 @@ import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
 
 // ========================================
-// 1. 註冊帳號 (結合密碼加密 + async/await)
+// 1. 註冊帳號
 // ========================================
 export const signup = async (req, res) => {
     console.log("收到的註冊 req.body:", req.body);
@@ -14,12 +14,12 @@ export const signup = async (req, res) => {
             return res.status(400).json({ success: false, message: "Missing required fields" });
         }
 
-        // 安全升級：使用 bcrypt 對密碼進行 10 次鹽值加密，不存明碼到資料庫
+        // 安全升級：使用 bcrypt 對密碼進行 10 次鹽值加密
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        // 異步寫法：使用 await 執行資料庫寫入，並對齊資料庫欄位 (username, nickname, email, password, role)
-        const sql = "INSERT INTO user (username, nickname, email, password, role) VALUES (?, ?, ?, ?, ?)";
-        await db.query(sql, [username, nickname, campusEmail, hashedPassword, "user"]);
+        // 🌟 預設給予 100 分信用分數與 user 權限 (保留我們的新邏輯)
+        const sql = "INSERT INTO user (username, nickname, email, password, role, credit_score) VALUES (?, ?, ?, ?, ?, ?)";
+        await db.query(sql, [username, nickname, campusEmail, hashedPassword, "user", 100]);
         
         res.json({ success: true, message: "User registered successfully" });
     } catch (err) {
@@ -29,7 +29,7 @@ export const signup = async (req, res) => {
 };
 
 // ========================================
-// 2. 登入帳號 (結合安全驗證 + 欄位對齊 + 簽發 JWT)
+// 2. 登入帳號 (含停權機制與角色打包)
 // ========================================
 export const login = async (req, res) => {
     console.log("收到的登入 req.body:", req.body);
@@ -48,25 +48,30 @@ export const login = async (req, res) => {
         if (results.length > 0) {
             const user = results[0];
 
-            // 安全驗證：利用 bcrypt 比對前端輸入的明碼與資料庫裡的加密密碼
+            // 🌟 1. 檢查信用分數 (停權機制 - 保留我們的新邏輯)
+            if (user.credit_score !== null && user.credit_score < 60) {
+                return res.status(403).json({ 
+                    success: false, 
+                    message: "Account suspended. Your credit score has fallen below the minimum requirement (60)." 
+                });
+            }
+
+            // 🌟 2. 驗證密碼 (結合隊友的註解)
             const match = await bcrypt.compare(password, user.password);
             if (!match) {
                 return res.status(401).json({ success: false, message: "Invalid email or password" });
             }
 
-            // 簽發認證 Token：把 user_id 打包進 payload，留給 passport.js 或後續 API 認證
-            // 如果資料庫的使用者 ID 欄位叫 id，請將 user.user_id 改為 user.id
+            // 🌟 3. 簽發認證 Token (將 user_id 與 role 打包)
             const token = jwt.sign(
                 { _id: user.user_id || user.id, role: user.role }, 
-                process.env.PASSPORT_SECRET || "your_fallback_secret", // 密鑰
-                { expiresIn: "1h" } // 有效期 1 小時
+                process.env.PASSPORT_SECRET || "your_fallback_secret", 
+                { expiresIn: "1h" } 
             );
 
-            // 安全考量：絕對不要回傳密碼、雜湊值到前端瀏覽器
             delete user.password;
 
-            // 回傳成功狀態、Token 與使用者資訊
-            console.log("登入成功，發送 Token 中...");
+            console.log("登入成功，發送 Token 中... 角色為:", user.role);
             res.json({ 
                 success: true, 
                 message: "Login successful", 

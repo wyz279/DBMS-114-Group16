@@ -2,6 +2,8 @@
 import express from 'express';
 import pool from '../lib/mysql.js';
 import passport from "passport";
+import fs from 'fs';
+import path from 'path';
 
 const router = express.Router();
 
@@ -236,27 +238,68 @@ router.post('/rating', passport.authenticate("jwt", { session: false }), async (
   }
 });
 
-// [POST] 提交檢舉案件
+// [POST] 提交檢舉案件 (含多張圖片儲存功能)
 router.post('/report', passport.authenticate("jwt", { session: false }), async (req, res) => {
+  const connection = await pool.getConnection(); 
   try {
-    const { reporter_id, reported_user_id, transaction_id, reason, comment } = req.body;
+    const { reporter_id, reported_user_id, transaction_id, reason, comment, images } = req.body;
     
-    // 1. 寫入檢舉資料表
+    await connection.beginTransaction();
+
+    // 1. 寫入主檢舉表 (report)
     const sql = `INSERT INTO report (reporter_id, reported_user_id, transaction_id, reason, comment, status) VALUES (?, ?, ?, ?, ?, 'pending')`;
-    const [result] = await pool.execute(sql, [reporter_id, reported_user_id, transaction_id, reason, comment]);
+    const [result] = await connection.execute(sql, [reporter_id, reported_user_id, transaction_id, reason, comment]);
     const reportId = result.insertId;
     
-    // 2. 自動寄送通知給「提出檢舉的人」
+    // 2. 處理圖片 (如果有傳送 images 陣列)
+    if (images && Array.isArray(images) && images.length > 0) {
+        for (let i = 0; i < images.length; i++) {
+            // 解析 Base64
+            const base64Data = images[i].replace(/^data:image\/\w+;base64,/, "");
+            const buffer = Buffer.from(base64Data, 'base64');
+            
+            // 產生唯一檔名並寫入 uploads 資料夾
+            const filename = `report_${reportId}_${Date.now()}_${i}.jpg`;
+            const filepath = path.join('uploads', filename);
+            fs.writeFileSync(filepath, buffer);
+            
+            // 寫入 report_image 資料表
+            await connection.execute(`INSERT INTO report_image (report_id, image_url) VALUES (?, ?)`, [reportId, filename]);
+        }
+    }
+
+    // 3. 發送受理通知給檢舉人
     const notifSql = `
       INSERT INTO notification (user_id, type, title, content, is_read, source_type, source_id) 
       VALUES (?, 'report_submitted', 'Report Submitted', 'Your report has been submitted successfully and is awaiting admin review.', FALSE, 'Report', ?)
     `;
-    await pool.execute(notifSql, [reporter_id, reportId]);
+    await connection.execute(notifSql, [reporter_id, reportId]);
     
+    await connection.commit();
     res.json({ success: true, message: 'Report submitted successfully. Waiting for review.' });
+
   } catch (error) {
+    await connection.rollback();
     res.status(500).json({ success: false, error: error.message });
+  } finally {
+    connection.release();
   }
+});
+
+// [GET] 取得使用者的信用扣分紀錄
+router.get('/:id/violations', passport.authenticate("jwt", { session: false }), async (req, res) => {
+    try {
+        const sql = `
+            SELECT reason, reported_time 
+            FROM report 
+            WHERE reported_user_id = ? AND status = 'approve' 
+            ORDER BY reported_time DESC
+        `;
+        const [rows] = await pool.execute(sql, [req.params.id]);
+        res.json({ success: true, data: rows });
+    } catch (error) {
+        res.status(500).json({ success: false, error: error.message });
+    }
 });
 
 export default router;

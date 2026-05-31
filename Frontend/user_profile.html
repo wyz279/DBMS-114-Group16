@@ -30,7 +30,7 @@
             <div class="stat-item"><span>Trading Rating</span><span class="stat-value" id="userRating">⭐ 0.0</span></div>
             <hr style="border: none; border-top: 1px solid #E0E0E0; margin: 15px 0;">
             <div class="stat-group-title">Account Trust</div>
-            <div class="stat-item"><span>Credit Score</span><span class="stat-value" id="userCredit" style="color: #28A745;">100/100</span></div>
+            <div class="stat-item"><span>Credit Score</span><span class="stat-value" id="userCreditScore">--/100</span></div>
         </div>
 
         <button class="btn-message" id="btnMessageUser" style="width:100%; margin-bottom: 10px;">
@@ -44,9 +44,9 @@
             <div class="tab-btn active" onclick="switchTab(event, 'listings')">For Sale &amp; Rent</div>
             <div class="tab-btn" onclick="switchTab(event, 'iso')">ISO Listings</div>
             <div class="tab-btn" onclick="switchTab(event, 'reviews')">Reviews</div>
+            <div class="tab-btn" onclick="switchTab(event, 'credit')">Credit Record</div>
         </div>
 
-        <!-- 💰 一般商品（sale / rent） -->
         <div id="listings" class="tab-content active">
             <h3 style="margin-bottom:20px; font-weight:900;">Active Listings</h3>
             <div id="targetActiveGrid"
@@ -61,7 +61,6 @@
                  style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;min-width:0;"></div>
         </div>
 
-        <!-- 🔍 ISO 商品（wanted / wanted_rent） -->
         <div id="iso" class="tab-content">
             <h3 style="margin-bottom:20px; font-weight:900;">Buy Requests</h3>
             <div id="targetBuyReqGrid"
@@ -72,12 +71,48 @@
                  style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;min-width:0;"></div>
         </div>
 
-        <!-- 📜 歷史評價區 -->
         <div id="reviews" class="tab-content">
             <h3 style="margin-bottom:20px; font-weight:900;">User Reviews</h3>
             <div id="reviewsList"></div>
         </div>
+
+        <div id="credit" class="tab-content">
+            <h3 style="margin-bottom:20px; font-weight:900;">Account Trust Record</h3>
+            <div id="creditHistoryList">
+                <p style="color:#888;">Loading credit history...</p>
+            </div>
+        </div>
     </main>
+</div>
+
+<div id="reportModal" class="modal-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:2000; align-items:center; justify-content:center; backdrop-filter:blur(4px);">
+    <div class="modal-box" style="background:white; padding:30px; border-radius:16px; width:450px; max-width:90%; box-shadow: 0 10px 30px rgba(0,0,0,0.3);">
+        <div class="modal-header" style="display:flex; justify-content:space-between; margin-bottom:15px; border-bottom: 1px solid #eee; padding-bottom: 15px;">
+            <h3 style="color:#e74c3c; margin:0; font-size: 20px;"><i class="fas fa-exclamation-triangle"></i> Report User</h3>
+            <button onclick="closeReportModal()" style="background:none; border:none; font-size:24px; cursor:pointer; color:#999;">&times;</button>
+        </div>
+        
+        <label style="font-weight:700; display:block; margin-bottom:5px;">Reason</label>
+        <select id="reportReason" style="width:100%; padding:10px; margin-bottom:15px; border-radius:8px; border:1px solid #ccc; font-family:sans-serif;">
+            <option value="Malicious Non-payment/Non-pickup">Malicious Non-payment/Non-pickup</option>
+            <option value="Prohibited Items">Selling Prohibited Items</option>
+            <option value="Counterfeits & Infringement">Counterfeits & Infringement</option>
+            <option value="Verbal Abuse">Verbal Abuse / Harassment</option>
+            <option value="Phishing Links">Phishing Links / Scam</option>
+            <option value="Other">Other</option>
+        </select>
+
+        <label style="font-weight:700; display:block; margin-bottom:5px;">Details (Required)</label>
+        <textarea id="reportComment" rows="4" placeholder="Provide details about the incident here..." style="width:100%; padding:10px; border-radius:8px; border:1px solid #ccc; resize:none; margin-bottom:15px; font-family:sans-serif;"></textarea>
+
+        <label style="font-weight:700; display:block; margin-bottom:5px;">Upload Evidence (Up to 3 Images)</label>
+        <input type="file" id="reportImagesInput" accept="image/*" multiple style="margin-bottom:10px; font-size:12px;">
+        <div id="reportImagePreview" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px; min-height:60px; background:#f9f9f9; padding:10px; border-radius:8px;"></div>
+
+        <button onclick="submitReportData()" style="width:100%; background:#e74c3c; color:white; border:none; padding:12px; border-radius:8px; font-weight:900; cursor:pointer; font-size:15px;">
+            Submit Report
+        </button>
+    </div>
 </div>
 
 <script type="module" src="js/main.js"></script>
@@ -107,6 +142,14 @@
             sessionStorage.setItem('chatItemContext', JSON.stringify(context));
             window.location.href = 'profile.html#chat';
         });
+
+        // 綁定檢舉按鈕邏輯
+        const reportBtn = document.getElementById('btnReportUser');
+        if (reportBtn) {
+            reportBtn.addEventListener('click', () => {
+                document.getElementById('reportModal').style.display = 'flex';
+            });
+        }
     });
 
     async function loadTargetUserProfile() {
@@ -123,12 +166,21 @@
             document.getElementById('userAvatar').src = u.avatar_url || 'https://via.placeholder.com/140';
             document.getElementById('userRating').innerText = `⭐ ${parseFloat(u.avg_rating || 0).toFixed(1)} (${u.rating_count || 0})`;
             
-            const creditEl = document.getElementById('userCredit');
-            const score = u.credit_score !== undefined ? u.credit_score : 100;
-            creditEl.innerText = `${score}/100`;
-            creditEl.style.color = score >= 90 ? '#28A745' : (score >= 70 ? '#FF9800' : '#E74C3C');
+            // 🌟 處理信用分數與動態變色
+            const creditEl = document.getElementById('userCreditScore');
+            const score = u.credit_score !== null && u.credit_score !== undefined ? u.credit_score : 100;
+            if (creditEl) {
+                creditEl.innerText = `${score}/100`;
+                creditEl.style.color = score >= 90 ? '#28A745' : (score >= 60 ? '#F2994A' : '#e74c3c');
+            }
+
+            // 🌟 順便載入違規紀錄
+            loadCreditRecord();
+
         } catch (e) {
             console.error(e);
+            document.getElementById('userName').innerText = "User Not Found";
+            document.getElementById('userBio').innerText = "This account does not exist or has been removed.";
         }
     }
 
@@ -281,15 +333,158 @@
             list.innerHTML = '<p style="color:red;">Failed to load reviews.</p>';
         }
     }
+
+    async function loadCreditRecord() {
+        const list = document.getElementById('creditHistoryList');
+        if (!list) return;
+
+        try {
+            const token = localStorage.getItem('jwtToken');
+            const res = await fetch(`http://127.0.0.1:3000/api/user/${targetUserId}/violations`, {
+                headers: { 'Authorization': `jwt ${token}` }
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                const violations = data.data;
+
+                if (violations.length === 0) {
+                    list.innerHTML = `
+                        <div style="text-align:center; padding:40px; background:#f0edfa; border-radius:15px; margin-top:10px;">
+                            <div style="font-size:40px; margin-bottom:10px;">✨</div>
+                            <div style="font-size:18px; font-weight:900; color:var(--primary-purple);">Perfect Record!</div>
+                            <div style="color:#666; margin-top:5px; font-size:14px;">This user follows all community guidelines and has an excellent credit history.</div>
+                        </div>`;
+                    return;
+                }
+
+                const penaltyMap = {
+                    'Prohibited Items': 10, 'Counterfeits & Infringement': 15,
+                    'Misleading Descriptions': 10, 'Keyword Spamming': 10,
+                    'Directing Offline Transactions': 15, 'Malicious Non-payment/Non-pickup': 20,
+                    'Duplicate Listings': 10, 'Inaccurate Pricing': 20,
+                    'Verbal Abuse': 20, 'Spammin': 15, 'Retaliatory Ratings': 15,
+                    'Phishing Links': 25, 'Suspicious Accounts': 15, 'Other': 5
+                };
+
+                list.innerHTML = violations.map(v => {
+                    const pts = penaltyMap[v.reason] || 10;
+                    const dateStr = new Date(v.reported_time).toLocaleDateString();
+                    return `
+                        <div style="display:flex; justify-content:space-between; align-items:center; padding:15px; border:1px solid #eee; border-radius:12px; margin-bottom:12px; background:#fff;">
+                            <div>
+                                <div style="font-weight:700; color:#333; margin-bottom:4px;">${v.reason}</div>
+                                <div style="font-size:12px; color:#888;"><i class="far fa-calendar-alt"></i> ${dateStr}</div>
+                            </div>
+                            <div style="color:#e74c3c; font-weight:900; background:#fdeded; padding:6px 12px; border-radius:8px;">
+                                -${pts} pts
+                            </div>
+                        </div>`;
+                }).join('');
+            }
+        } catch (e) {
+            console.error("Credit Record Error:", e);
+            list.innerHTML = '<p style="color:red;">Failed to load credit history.</p>';
+        }
+    }
 </script>
 
 <script>
-    function switchTab(evt, tabName) {
+    // 切換分頁邏輯
+    window.switchTab = function(evt, tabName) {
         document.querySelectorAll(".tab-content").forEach(c => c.style.display = "none");
         document.querySelectorAll(".tab-btn").forEach(t => t.classList.remove("active"));
         document.getElementById(tabName).style.display = "block";
         if(evt) evt.currentTarget.classList.add("active");
     }
+
+    // ── 檢舉功能邏輯 ──
+    let reportBase64Images = []; 
+
+    window.closeReportModal = function() {
+        document.getElementById('reportModal').style.display = 'none';
+    }
+
+    document.getElementById('reportImagesInput').addEventListener('change', (e) => {
+        const files = Array.from(e.target.files).slice(0, 3); 
+        const previewContainer = document.getElementById('reportImagePreview');
+        previewContainer.innerHTML = '';
+        reportBase64Images = [];
+
+        files.forEach(file => {
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const MAX_WIDTH = 800;
+                    const scaleSize = img.width > MAX_WIDTH ? MAX_WIDTH / img.width : 1;
+                    canvas.width = img.width * scaleSize;
+                    canvas.height = img.height * scaleSize;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    
+                    const compressedBase64 = canvas.toDataURL('image/jpeg', 0.6);
+                    reportBase64Images.push(compressedBase64);
+                    
+                    const previewImg = document.createElement('img');
+                    previewImg.src = compressedBase64;
+                    previewImg.style.cssText = "width:60px; height:60px; object-fit:cover; border-radius:6px; border:1px solid #ccc;";
+                    previewContainer.appendChild(previewImg);
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+    });
+
+    window.submitReportData = async function() {
+        const reason = document.getElementById('reportReason').value;
+        const comment = document.getElementById('reportComment').value.trim();
+        
+        if (!comment) {
+            alert("Please provide details for your report.");
+            return;
+        }
+
+        const token = localStorage.getItem('jwtToken');
+        if (!token) {
+            alert("Please log in to report users.");
+            return;
+        }
+
+        const currentUser = JSON.parse(localStorage.getItem('currentUser')) || {};
+        const reporterId = currentUser.id || currentUser.user_id || currentUser._id;
+
+        try {
+            const res = await fetch(`http://127.0.0.1:3000/api/user/report`, {
+                method: 'POST',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'Authorization': `jwt ${token}`
+                },
+                body: JSON.stringify({
+                    reporter_id: reporterId,
+                    reported_user_id: window.targetUserId,
+                    transaction_id: null, 
+                    reason: reason,
+                    comment: comment,
+                    images: reportBase64Images
+                })
+            });
+            
+            const data = await res.json();
+            if (data.success) {
+                alert("✅ Report submitted! Admins will review it soon.");
+                closeReportModal();
+            } else {
+                alert("❌ Failed to report: " + data.message);
+            }
+        } catch (e) {
+            console.error("Report error:", e);
+        }
+    }
 </script>
+
 </body>
 </html>

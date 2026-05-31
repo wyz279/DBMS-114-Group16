@@ -125,14 +125,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (target) await openChatroom(target);
     }
 
-    // 暴露給 main.js 使用：已在 profile.html 時直接跳到指定聊天室
     window.jumpToChatroom = async function(chatroomId) {
         switchTab(null, 'chat');
         const target = loadedRooms.find(r => String(r.chatroom_id) === String(chatroomId));
         if (target) {
             await openChatroom(target);
         } else {
-            // 若 loadedRooms 尚未載入（不常見），重新載入後再跳
             await loadChatrooms();
             const t2 = loadedRooms.find(r => String(r.chatroom_id) === String(chatroomId));
             if (t2) await openChatroom(t2);
@@ -142,7 +140,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const profileSearchInput = document.getElementById('profileSearch');
     if (profileSearchInput) {
         profileSearchInput.addEventListener('input', (e) => {
-            const val     = e.target.value;
+            const val      = e.target.value;
             const activeTabEl = document.querySelector('.tab-content.active');
             const activeTab   = activeTabEl ? activeTabEl.id : '';
 
@@ -188,10 +186,17 @@ window.switchTab = function(evt, tabName) {
 // —————  Profile — 載入個人資料 —————
 async function loadUserProfile() {
     try {
+        if (!currentUserId) {
+            alert("Login session expired. Please log in again.");
+            window.location.href = "auth.html";
+            return;
+        }
+
         const token = localStorage.getItem('jwtToken');
         const res   = await fetch(`${BASE_USER_URL}/${currentUserId}`, {
             headers: { 'Authorization': `jwt ${token}` }
         });
+        
         if (!res.ok) throw new Error("Failed to fetch user data");
         const u = await res.json();
 
@@ -200,6 +205,14 @@ async function loadUserProfile() {
         if (document.getElementById('sideNickname')) document.getElementById('sideNickname').innerText = u.nickname || u.username || 'User';
         if (document.getElementById('sideBio')) document.getElementById('sideBio').innerText = u.bio || 'This user has no bio yet.';
         if (document.getElementById('sideRating')) document.getElementById('sideRating').innerText = `⭐ ${u.avg_rating || '0.0'}`;
+
+        // 🌟 嚴謹的信用分數更新邏輯
+        const score = (u.credit_score !== null && u.credit_score !== undefined) ? u.credit_score : 100;
+        const csEl = document.getElementById('sideCredit');
+        if (csEl) {
+            csEl.innerText = `${score}/100`;
+            csEl.style.color = score >= 90 ? '#28A745' : (score >= 60 ? '#F2994A' : '#e74c3c');
+        }
 
         if (document.getElementById('setNickname')) document.getElementById('setNickname').value = u.nickname || '';
         if (document.getElementById('setRealName')) document.getElementById('setRealName').value = u.username || '';
@@ -211,8 +224,17 @@ async function loadUserProfile() {
 
         window.currentUserEmail = u.email;
         window.currentUserPhone = u.phone;
+
+        // 載入信用紀錄
+        loadMyCreditRecord();
+
     } catch (error) {
         console.error("載入個人資料失敗:", error);
+        const csEl = document.getElementById('sideCredit');
+        if (csEl) {
+            csEl.innerText = "N/A";
+            csEl.style.color = "#888";
+        }
     }
 }
 
@@ -234,7 +256,6 @@ async function loadMyListings() {
         if (!res.ok) throw new Error("Unauthorized");
         const items = (await res.json()).data || [];
 
-        // 分類後存入全域，供搜尋重新渲染使用
         loadedBuckets = { active: [], renting: [], reserved: [], iso: [] };
         items.forEach(item => {
             if (item.item_type === 'wanted' || item.item_type === 'wanted_rent') {
@@ -403,10 +424,10 @@ function renderHistory(role) {
     }
 
     const typeBadge = {
-        sell:     { label: 'BUY',      bg: '#7c3aed', color: '#fff' },
+        sale:     { label: 'BUY',      bg: '#7c3aed', color: '#fff' },
         giveaway: { label: 'GIVEAWAY', bg: '#16a34a', color: '#fff' },
         rent:     { label: 'RENT',     bg: '#2563eb', color: '#fff' },
-        request:  { label: 'ISO',      bg: '#ea580c', color: '#fff' }
+        wanted:   { label: 'ISO',      bg: '#ea580c', color: '#fff' }
     };
     const statusBadge = {
         pending:   { label: 'Pending',   color: '#888'   },
@@ -729,7 +750,6 @@ function openImageLightbox(src) {
 async function loadChatrooms() {
     const token = localStorage.getItem('jwtToken');
 
-    // fetch chatrooms and unread counts in parallel
     const [roomsRes, unreadRes] = await Promise.all([
         fetch(`${BASE_URL}/chatroom/list/${currentUserId}`, {
             headers: { 'Authorization': `jwt ${token}` }
@@ -743,7 +763,6 @@ async function loadChatrooms() {
     const roomsData = await roomsRes.json();
     loadedRooms = Array.isArray(roomsData) ? roomsData : (roomsData.data || []);
 
-    // build unread map: { chatroom_id → count }
     const unreadMap = {};
     if (unreadRes.ok) {
         const unreadData = await unreadRes.json();
@@ -805,8 +824,8 @@ function renderChatList(unreadMap = {}) {
 
         const unreadBadge = unread > 0
             ? `<span style="background:#e74c3c;color:white;border-radius:50%;font-size:11px;
-                            font-weight:700;padding:1px 6px;min-width:18px;text-align:center;
-                            margin-left:auto;flex-shrink:0;">${unread}</span>`
+                             font-weight:700;padding:1px 6px;min-width:18px;text-align:center;
+                             margin-left:auto;flex-shrink:0;">${unread}</span>`
             : '';
 
         div.innerHTML = `
@@ -839,6 +858,7 @@ async function openChatroom(room) {
         : (room.seller_nickname || `User #${room.seller_id}`);
     const otherId  = isCurrentUserSeller ? room.buyer_id : room.seller_id;
 
+    // 🌟 完美融合：隊友的 TradeBadge + 你的 Report 按鈕 + 點擊名字跳轉主頁！
     document.getElementById('hubChatHeader').innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;width:100%;">
             <div>
@@ -847,7 +867,13 @@ async function openChatroom(room) {
                    onmouseover="this.style.textDecoration='underline'"
                    onmouseout="this.style.textDecoration='none'">${nick}</a>
             </div>
-            <div id="chatHeaderTradeBadge"></div>
+            <div style="display:flex; align-items:center; gap: 10px;">
+                <div id="chatHeaderTradeBadge"></div>
+                <button onclick="openReportModal(${otherId})" 
+                        style="background:#ff4d4f; color:white; border:none; padding:6px 12px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:12px; transition:0.2s;">
+                    <i class="fas fa-exclamation-triangle"></i> Report
+                </button>
+            </div>
         </div>`;
 
     const token = localStorage.getItem('jwtToken');
@@ -954,10 +980,8 @@ function renderTradeArea(reserves, room) {
     }
 
     if (reserves.length === 1) {
-        // 只有一筆：不顯示徽章，直接展示卡片
         if (badge) badge.innerHTML = '';
     } else {
-        // 多筆：顯示徽章按鈕
         if (badge) {
             badge.innerHTML = `
                 <button onclick="toggleTradeDropdown()"
@@ -975,7 +999,6 @@ function renderTradeArea(reserves, room) {
         }
     }
 
-    // 預設顯示第一筆交易卡片
     noticeArea.appendChild(buildReserveCard(reserves[0], room));
 }
 
@@ -984,7 +1007,6 @@ window.toggleTradeDropdown = function() {
     const noticeArea = document.getElementById('hubReserveNotice');
     if (!noticeArea || !activeRoomData) return;
 
-    // 若下拉已開啟則關閉，恢復顯示第一筆卡片
     if (document.getElementById('tradeDropdown')) {
         noticeArea.innerHTML = '';
         if (activeReserves.length > 0) {
@@ -1034,7 +1056,6 @@ window.toggleTradeDropdown = function() {
     noticeArea.appendChild(dropdown);
 };
 
-// ── 從下拉清單選擇特定交易 ────────────────────────────────────
 window.selectTrade = function(idx) {
     if (!activeRoomData || !activeReserves[idx]) return;
     const noticeArea = document.getElementById('hubReserveNotice');
@@ -1101,16 +1122,27 @@ async function openOrCreateChatFromItem(context) {
 }
 
 function buildChatHeaderHtml(context) {
+    const targetUserId = context.seller_id;
+    // 🌟 完美融合：名字超連結 + TradeBadge + Report 按鈕！
     return `
         <div style="display:flex;justify-content:space-between;align-items:center;width:100%;">
             <div>
-                <strong>${context.seller_name || 'User'}</strong>
+                <a href="user_profile.html?id=${targetUserId}"
+                   style="font-weight:700;color:inherit;text-decoration:none;"
+                   onmouseover="this.style.textDecoration='underline'"
+                   onmouseout="this.style.textDecoration='none'">${context.seller_name || 'User'}</a>
                 <a href="item_detail.html?id=${context.item_id}&type=${context.item_type}"
                    style="display:block;font-size:11px;color:rgba(255,255,255,0.8);text-decoration:none;margin-top:2px;">
                     📦 ${context.item_title}${context.item_price ? '  ·  ' + context.item_price : ''}
                 </a>
             </div>
-            <div id="chatHeaderTradeBadge"></div>
+            <div style="display:flex; align-items:center; gap: 10px;">
+                <div id="chatHeaderTradeBadge"></div>
+                <button onclick="openReportModal(${targetUserId})" 
+                        style="background:#ff4d4f; color:white; border:none; padding:6px 12px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:12px; transition:0.2s;">
+                    <i class="fas fa-exclamation-triangle"></i> Report
+                </button>
+            </div>
         </div>`;
 }
 
@@ -1204,7 +1236,6 @@ function buildReserveCard(msg, room) {
         return card;
     }
 
-        // rental_started → 租借進行中卡片
     if (data.status === 'rental_started') {
         const card = document.createElement('div');
         card.id    = `reserve-card-${msg.message_id}`;
@@ -1246,7 +1277,7 @@ function buildReserveCard(msg, room) {
         withdrawn: '<span style="color:#828282;font-weight:700;">↩ Withdrawn</span>'
     }[status] || '';
 
-        let actions = '';
+    let actions = '';
     if (status === 'pending') {
         if (isISO) {
             actions = !isSeller
@@ -1364,7 +1395,6 @@ window.dismissCompleteCard = function(messageId) {
         dismissed.push(String(messageId));
         localStorage.setItem('dismissedCompleteCards', JSON.stringify(dismissed));
     }
-    // 從 activeReserves 移除這筆，重新渲染交易區
     activeReserves = activeReserves.filter(m => String(m.message_id) !== String(messageId));
     if (activeRoomData) renderTradeArea(activeReserves, activeRoomData);
 };
@@ -1412,7 +1442,7 @@ window.submitReview = async function() {
         const data = await res.json();
         if (!data.success) throw new Error(data.error || 'Failed');
         closeReviewModal();
-        await loadHistoryAndRatings(); // 重新載入，按鈕變成 "Reviewed"
+        await loadHistoryAndRatings(); 
     } catch (err) { alert('Failed to submit review: ' + err.message); }
 };
 
@@ -1440,7 +1470,7 @@ async function doRespondReserve(messageId, action) {
         if (!data.success) throw new Error(data.error);
         await reloadCurrentChat();
     } catch (err) { alert('Action failed: ' + err.message); }
-}
+};
 
 window.cancelTransaction = async function(messageId) {
     showConfirmModal('Are you sure you want to cancel this transaction?', async () => {
@@ -1509,3 +1539,164 @@ window.completeRental = async function(messageId) {
         } catch (err) { alert('Action failed: ' + err.message); }
     });
 };
+
+
+// ═══════════════════════════════════════════════════════════
+//  Report — 檢舉功能 (含多圖壓縮)  
+// ═══════════════════════════════════════════════════════════
+
+let currentReportTargetId = null;
+let reportBase64Images = []; 
+
+window.openReportModal = function(reportedUserId) {
+    currentReportTargetId = reportedUserId;
+    
+    // 初始化彈窗表單
+    if(document.getElementById('reportReason')) document.getElementById('reportReason').value = 'Malicious Non-payment/Non-pickup';
+    if(document.getElementById('reportComment')) document.getElementById('reportComment').value = '';
+    if(document.getElementById('reportImagesInput')) document.getElementById('reportImagesInput').value = '';
+    if(document.getElementById('reportImagePreview')) document.getElementById('reportImagePreview').innerHTML = '';
+    
+    reportBase64Images = [];
+    
+    const modal = document.getElementById('reportModal');
+    if(modal) modal.style.display = 'flex';
+};
+
+window.closeReportModal = function() {
+    const modal = document.getElementById('reportModal');
+    if(modal) modal.style.display = 'none';
+};
+
+const reportImgInput = document.getElementById('reportImagesInput');
+if (reportImgInput) {
+    reportImgInput.addEventListener('change', (e) => {
+        const files = Array.from(e.target.files).slice(0, 3); 
+        const previewContainer = document.getElementById('reportImagePreview');
+        previewContainer.innerHTML = '';
+        reportBase64Images = [];
+
+        files.forEach(file => {
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const MAX_WIDTH = 800;
+                    const scaleSize = img.width > MAX_WIDTH ? MAX_WIDTH / img.width : 1;
+                    canvas.width = img.width * scaleSize;
+                    canvas.height = img.height * scaleSize;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    
+                    const compressedBase64 = canvas.toDataURL('image/jpeg', 0.6);
+                    reportBase64Images.push(compressedBase64);
+                    
+                    const previewImg = document.createElement('img');
+                    previewImg.src = compressedBase64;
+                    previewImg.style.cssText = "width:60px; height:60px; object-fit:cover; border-radius:6px; border:1px solid #ccc;";
+                    previewContainer.appendChild(previewImg);
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+    });
+}
+
+window.submitReportData = async function() {
+    const reason = document.getElementById('reportReason').value;
+    const comment = document.getElementById('reportComment').value.trim();
+    
+    if (!comment) {
+        alert("Please provide details for your report.");
+        return;
+    }
+
+    const token = localStorage.getItem('jwtToken');
+    try {
+        const res = await fetch(`${BASE_USER_URL}/report`, {
+            method: 'POST',
+            headers: { 
+                'Content-Type': 'application/json',
+                'Authorization': `jwt ${token}` 
+            },
+            body: JSON.stringify({
+                reporter_id: currentUserId,
+                reported_user_id: currentReportTargetId,
+                transaction_id: null, 
+                reason: reason,
+                comment: comment,
+                images: reportBase64Images 
+            })
+        });
+        
+        const data = await res.json();
+        if (data.success) {
+            alert("✅ Report submitted! Admins will review it and the evidence soon.");
+            closeReportModal();
+        } else {
+            alert("❌ Failed to report: " + data.message);
+        }
+    } catch (e) {
+        console.error("Report error:", e);
+        alert("An error occurred while submitting the report.");
+    }
+};
+
+// ═══════════════════════════════════════════════════════════
+//  Credit Record — 信用與違規紀錄
+// ═══════════════════════════════════════════════════════════
+async function loadMyCreditRecord() {
+    const list = document.getElementById('myCreditHistoryList');
+    if (!list) return;
+
+    try {
+        const token = localStorage.getItem('jwtToken');
+        const res = await fetch(`${BASE_USER_URL}/${currentUserId}/violations`, {
+            headers: { 'Authorization': `jwt ${token}` }
+        });
+        const data = await res.json();
+
+        if (data.success) {
+            const violations = data.data;
+
+            if (violations.length === 0) {
+                list.innerHTML = `
+                    <div style="text-align:center; padding:40px; background:#f0edfa; border-radius:15px; margin-top:10px;">
+                        <div style="font-size:40px; margin-bottom:10px;">✨</div>
+                        <div style="font-size:18px; font-weight:900; color:var(--primary-purple);">Perfect Record!</div>
+                        <div style="color:#666; margin-top:5px; font-size:14px;">You follow all community guidelines and have an excellent credit history.</div>
+                    </div>`;
+                return;
+            }
+
+            const penaltyMap = {
+                'Prohibited Items': 10, 'Counterfeits & Infringement': 15,
+                'Misleading Descriptions': 10, 'Keyword Spamming': 10,
+                'Directing Offline Transactions': 15, 'Malicious Non-payment/Non-pickup': 20,
+                'Duplicate Listings': 10, 'Inaccurate Pricing': 20,
+                'Verbal Abuse': 20, 'Spammin': 15, 'Retaliatory Ratings': 15,
+                'Phishing Links': 25, 'Suspicious Accounts': 15, 'Other': 5
+            };
+
+            list.innerHTML = violations.map(v => {
+                const pts = penaltyMap[v.reason] || 10;
+                const dateStr = new Date(v.reported_time).toLocaleDateString();
+                return `
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:15px; border:1px solid #eee; border-radius:12px; margin-bottom:12px; background:#fff;">
+                        <div>
+                            <div style="font-weight:700; color:#333; margin-bottom:4px;">${v.reason}</div>
+                            <div style="font-size:12px; color:#888;"><i class="far fa-calendar-alt"></i> ${dateStr}</div>
+                        </div>
+                        <div style="color:#e74c3c; font-weight:900; background:#fdeded; padding:6px 12px; border-radius:8px;">
+                            -${pts} pts
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+    } catch (e) {
+        console.error("Credit Record Error:", e);
+        list.innerHTML = '<p style="color:red;">Failed to load credit history.</p>';
+    }
+}
