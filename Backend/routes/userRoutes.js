@@ -92,7 +92,7 @@ router.get('/:id/items', passport.authenticate("jwt", { session: false }), async
       SELECT
         wi.item_id, wi.title, wi.price_max AS display_price,
         wi.price_min AS p_min, wi.price_max AS p_max, NULL AS p3_min, NULL AS p3_max,
-        'wanted' AS item_type, 'Open' AS status, wi.create_date,
+        'wanted' AS item_type, wi.status, wi.create_date,
         NULL AS image_url
       FROM wanted_item wi WHERE wi.user_id = ?
       UNION ALL
@@ -100,7 +100,7 @@ router.get('/:id/items', passport.authenticate("jwt", { session: false }), async
         wri.item_id, wri.title, wri.daily_rent_max AS display_price,
         wri.daily_rent_min AS p_min, wri.daily_rent_max AS p_max,
         wri.deposit_min AS p3_min, wri.deposit_max AS p3_max,
-        'wanted_rent' AS item_type, 'Open' AS status, wri.create_date,
+        'wanted_rent' AS item_type, wri.status, wri.create_date,
         NULL AS image_url
       FROM wanted_rent_item wri WHERE wri.user_id = ?
       ORDER BY create_date DESC

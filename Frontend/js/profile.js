@@ -24,6 +24,7 @@ const currentUser   = JSON.parse(localStorage.getItem('currentUser')) || {};
 const currentUserId = currentUser.id || currentUser.user_id || currentUser._id;
 
 // ── Chat state
+let loadedBuckets = { active: [], renting: [], reserved: [], iso: [] };
 let activeChatroomId  = null; 
 let activeRoomData    = null; 
 let loadedRooms       = [];  
@@ -33,6 +34,13 @@ let pendingImageFile  = null;
 
 // ————— DOMContentLoaded —————
 document.addEventListener('DOMContentLoaded', async () => {
+    const searchInput = document.getElementById('profileSearch');
+    if (searchInput) {
+        searchInput.placeholder = 'Search my listings...';
+        searchInput.disabled    = false;
+        searchInput.style.opacity = '1';
+    }
+
     try { await loadUserProfile();       } catch (e) { console.error('Profile load failed:', e); }
     try { await loadMyListings();        } catch (e) { console.error('Listings load failed:', e); }
     try { await loadHistoryAndRatings(); } catch (e) { console.error('History load failed:', e); }
@@ -115,19 +123,50 @@ document.addEventListener('DOMContentLoaded', async () => {
         const target = loadedRooms.find(r => String(r.chatroom_id) === openRoomId);
         if (target) await openChatroom(target);
     }
+
+    const profileSearchInput = document.getElementById('profileSearch');
+    if (profileSearchInput) {
+        profileSearchInput.addEventListener('input', (e) => {
+            const val     = e.target.value;
+            const activeTabEl = document.querySelector('.tab-content.active');
+            const activeTab   = activeTabEl ? activeTabEl.id : '';
+
+            if (activeTab === 'chat') {
+                renderChatList();  
+            } else if (activeTab === 'listings') {
+                renderListings(val);
+            }
+        });
+    }
 });
 
 window.switchTab = function(evt, tabName) {
     document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
     document.querySelectorAll('.tab-btn').forEach(t => t.classList.remove('active'));
-    
+
     const targetTab = document.getElementById(tabName);
     if (targetTab) targetTab.classList.add('active');
-    
+
     if (evt) evt.currentTarget.classList.add('active');
     else {
         const btn = document.querySelector(`.tab-btn[onclick*="${tabName}"]`);
         if (btn) btn.classList.add('active');
+    }
+
+    // ── 根據 tab 更新搜尋框狀態 ──
+    const searchInput = document.getElementById('profileSearch');
+    if (searchInput) {
+        searchInput.value = '';
+        const searchableTabs = { listings: 'Search my listings...', chat: 'Search conversations...' };
+        if (searchableTabs[tabName]) {
+            searchInput.placeholder   = searchableTabs[tabName];
+            searchInput.style.opacity = '1';
+            searchInput.disabled      = false;
+        } else {
+            searchInput.placeholder   = '';
+            searchInput.style.opacity = '0.35';
+            searchInput.disabled      = true;
+        }
     }
 };
 
@@ -168,8 +207,8 @@ async function loadMyListings() {
     const rentingGrid  = document.getElementById('myRentingGrid');
     const reservedGrid = document.getElementById('myReservedGrid');
     const isoGrid      = document.getElementById('myISOGrid');
-    
     if (!activeGrid) return;
+
     activeGrid.innerHTML = rentingGrid.innerHTML = reservedGrid.innerHTML = isoGrid.innerHTML = '<p>Loading...</p>';
 
     try {
@@ -179,113 +218,128 @@ async function loadMyListings() {
         });
         if (!res.ok) throw new Error("Unauthorized");
         const items = (await res.json()).data || [];
-        activeGrid.innerHTML = rentingGrid.innerHTML = reservedGrid.innerHTML = isoGrid.innerHTML = '';
 
-        const buckets = { active: [], renting: [], reserved: [], iso: [] };
-
+        // 分類後存入全域，供搜尋重新渲染使用
+        loadedBuckets = { active: [], renting: [], reserved: [], iso: [] };
         items.forEach(item => {
             if (item.item_type === 'wanted' || item.item_type === 'wanted_rent') {
-                buckets.iso.push(item);
+                if ((item.status || '').toLowerCase() === 'completed') return;
+                loadedBuckets.iso.push(item);
                 return;
             }
             const s = (item.status || '').toLowerCase();
             if (s === 'completed') return;
-            if (s === 'renting')        buckets.renting.push(item);
-            else if (s === 'reserved')  buckets.reserved.push(item);
-            else                        buckets.active.push(item);
+            if (s === 'renting')       loadedBuckets.renting.push(item);
+            else if (s === 'reserved') loadedBuckets.reserved.push(item);
+            else                       loadedBuckets.active.push(item);
         });
 
-        const EMPTY = '<p style="grid-column:1/-1;color:#888;">No items in this section.</p>';
-
-        [[buckets.active, activeGrid], [buckets.renting, rentingGrid], [buckets.reserved, reservedGrid]]
-            .forEach(([list, grid]) => {
-                if (list.length === 0) { grid.innerHTML = EMPTY; return; }
-                list.forEach(item => {
-                    const badge  = item.item_type === 'sale' ? 'sale' : 'rent';
-                    
-                    let imgSrc = 'https://via.placeholder.com/300x300?text=No+Image';
-                    const targetImage = item.image_url || item.first_image; 
-                    
-                    if (targetImage) {
-                        imgSrc = targetImage.startsWith('http') 
-                            ? targetImage 
-                            : `http://127.0.0.1:3000/uploads/${targetImage.replace(/^\//, '')}`;
-                    }
-
-                    grid.innerHTML += `
-                        <div style="border:1px solid #eee;padding:15px;border-radius:15px;background:#fff;
-                                    position:relative;display:flex;flex-direction:column;">
-                            <span class="type-badge ${badge}">${item.item_type}</span>
-                            <div style="height:150px;background:#f5f5f7;border-radius:10px;margin-bottom:12px;overflow:hidden;">
-                                <img src="${imgSrc}" style="width:100%;height:100%;object-fit:cover;"
-                                     onerror="this.onerror=null; this.src='https://via.placeholder.com/300x300?text=No+Image';">
-                            </div>
-                            <strong style="display:block;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                                ${item.title}
-                            </strong>
-                            <span style="color:var(--primary-purple);font-weight:900;margin-bottom:10px;">
-                                $${item.display_price || 0}
-                            </span>
-                            <a href="edit-item.html?id=${item.item_id}&type=${item.item_type}"
-                               style="display:block;margin-top:auto;text-align:center;padding:8px 0;
-                                      background:var(--primary-purple);color:white;border-radius:8px;
-                                      text-decoration:none;font-weight:700;font-size:13px;">
-                                Edit
-                            </a>
-                        </div>`;
-                });
-            });
-
-        if (buckets.iso.length === 0) {
-            isoGrid.innerHTML = EMPTY;
-        } else {
-            buckets.iso.forEach(item => {
-                const isRentReq = item.item_type === 'wanted_rent';
-                const typeLabel = isRentReq ? 'RENT REQUEST' : 'BUY REQUEST';
-                const headerCls = isRentReq ? 'iso-card-header wanted-rent' : 'iso-card-header';
-                const icon      = isRentReq ? 'fa-rotate' : 'fa-magnifying-glass';
-
-                let priceHtml = '';
-                if (isRentReq) {
-                    priceHtml = `
-                        <div class="iso-price-row">
-                            <span class="iso-price-label">Daily Rent</span>
-                            <span class="iso-price-value">$${item.p_min || 0} – $${item.p_max || 0}</span>
-                        </div>
-                        <div class="iso-price-row">
-                            <span class="iso-price-label">Deposit</span>
-                            <span class="iso-price-value">$${item.p3_min || 0} – $${item.p3_max || 0}</span>
-                        </div>`;
-                } else {
-                    priceHtml = `
-                        <div class="iso-price-row">
-                            <span class="iso-price-label">Budget</span>
-                            <span class="iso-price-value">$${item.p_min || 0} – $${item.p_max || 0}</span>
-                        </div>`;
-                }
-
-                isoGrid.innerHTML += `
-                    <div class="iso-card">
-                        <div class="${headerCls}">
-                            <div class="iso-card-icon"><i class="fas ${icon}"></i></div>
-                            <span class="iso-card-type">${typeLabel}</span>
-                        </div>
-                        <div class="iso-card-body">
-                            <div class="iso-card-title">${item.title}</div>
-                            ${priceHtml}
-                        </div>
-                        <div class="iso-card-footer">
-                            <a href="edit-item.html?id=${item.item_id}&type=${item.item_type}" class="iso-card-edit">
-                                Edit
-                            </a>
-                        </div>
-                    </div>`;
-            });
-        }
-
+        renderListings('');
     } catch (e) {
         console.error(e);
-        if(activeGrid) activeGrid.innerHTML = '<p style="color:red;grid-column:1/-1">Failed to load listings.</p>';
+        if (activeGrid) activeGrid.innerHTML = '<p style="color:red;grid-column:1/-1">Failed to load listings.</p>';
+    }
+}
+
+function renderListings(searchQuery) {
+    const q            = (searchQuery || '').toLowerCase().trim();
+    const activeGrid   = document.getElementById('myListingsGrid');
+    const rentingGrid  = document.getElementById('myRentingGrid');
+    const reservedGrid = document.getElementById('myReservedGrid');
+    const isoGrid      = document.getElementById('myISOGrid');
+    if (!activeGrid) return;
+
+    const EMPTY = '<p style="grid-column:1/-1;color:#888;">No items in this section.</p>';
+
+    // ── 一般商品（active / renting / reserved）──
+    [[loadedBuckets.active, activeGrid], [loadedBuckets.renting, rentingGrid], [loadedBuckets.reserved, reservedGrid]]
+        .forEach(([list, grid]) => {
+            const filtered = q ? list.filter(item => item.title.toLowerCase().includes(q)) : list;
+            if (filtered.length === 0) { grid.innerHTML = EMPTY; return; }
+
+            grid.innerHTML = '';
+            filtered.forEach(item => {
+                const badge  = item.item_type === 'sale' ? 'sale' : 'rent';
+                let imgSrc   = 'https://via.placeholder.com/300x300?text=No+Image';
+                const target = item.image_url || item.first_image;
+                if (target) {
+                    imgSrc = target.startsWith('http')
+                        ? target
+                        : `http://127.0.0.1:3000/uploads/${target.replace(/^\//, '')}`;
+                }
+                grid.innerHTML += `
+                    <div style="border:1px solid #eee;padding:15px;border-radius:15px;background:#fff;
+                                position:relative;display:flex;flex-direction:column;">
+                        <span class="type-badge ${badge}">${item.item_type}</span>
+                        <div style="height:150px;background:#f5f5f7;border-radius:10px;margin-bottom:12px;overflow:hidden;">
+                            <img src="${imgSrc}" style="width:100%;height:100%;object-fit:cover;"
+                                 onerror="this.onerror=null;this.src='https://via.placeholder.com/300x300?text=No+Image';">
+                        </div>
+                        <strong style="display:block;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                            ${item.title}
+                        </strong>
+                        <span style="color:var(--primary-purple);font-weight:900;margin-bottom:10px;">
+                            $${item.display_price || 0}
+                        </span>
+                        <a href="edit-item.html?id=${item.item_id}&type=${item.item_type}"
+                           style="display:block;margin-top:auto;text-align:center;padding:8px 0;
+                                  background:var(--primary-purple);color:white;border-radius:8px;
+                                  text-decoration:none;font-weight:700;font-size:13px;">
+                            Edit
+                        </a>
+                    </div>`;
+            });
+        });
+
+    // ── ISO 商品 ──
+    const filteredISO = q
+        ? loadedBuckets.iso.filter(item => item.title.toLowerCase().includes(q))
+        : loadedBuckets.iso;
+
+    if (filteredISO.length === 0) {
+        isoGrid.innerHTML = EMPTY;
+    } else {
+        isoGrid.innerHTML = '';
+        filteredISO.forEach(item => {
+            const isRentReq = item.item_type === 'wanted_rent';
+            const typeLabel = isRentReq ? 'RENT REQUEST' : 'BUY REQUEST';
+            const headerCls = isRentReq ? 'iso-card-header wanted-rent' : 'iso-card-header';
+            const icon      = isRentReq ? 'fa-rotate' : 'fa-magnifying-glass';
+
+            let priceHtml = '';
+            if (isRentReq) {
+                priceHtml = `
+                    <div class="iso-price-row">
+                        <span class="iso-price-label">Daily Rent</span>
+                        <span class="iso-price-value">$${item.p_min || 0} – $${item.p_max || 0}</span>
+                    </div>
+                    <div class="iso-price-row">
+                        <span class="iso-price-label">Deposit</span>
+                        <span class="iso-price-value">$${item.p3_min || 0} – $${item.p3_max || 0}</span>
+                    </div>`;
+            } else {
+                priceHtml = `
+                    <div class="iso-price-row">
+                        <span class="iso-price-label">Budget</span>
+                        <span class="iso-price-value">$${item.p_min || 0} – $${item.p_max || 0}</span>
+                    </div>`;
+            }
+
+            isoGrid.innerHTML += `
+                <div class="iso-card">
+                    <div class="${headerCls}">
+                        <div class="iso-card-icon"><i class="fas ${icon}"></i></div>
+                        <span class="iso-card-type">${typeLabel}</span>
+                    </div>
+                    <div class="iso-card-body">
+                        <div class="iso-card-title">${item.title}</div>
+                        ${priceHtml}
+                    </div>
+                    <div class="iso-card-footer">
+                        <a href="edit-item.html?id=${item.item_id}&type=${item.item_type}" class="iso-card-edit">Edit</a>
+                    </div>
+                </div>`;
+        });
     }
 }
 
@@ -522,7 +576,7 @@ window.saveSettings = async function() {
 async function reloadCurrentChat() {
     if (!activeChatroomId || !activeRoomData) return;
     const token = localStorage.getItem('jwtToken');
-    const res   = await fetch(`${BASE_URL}/chatroom/${activeChatroomId}/messages`, {
+    const res   = await fetch(`${BASE_URL}/chatroom/${activeChatroomId}/messages?userId=${currentUserId}`, {
         headers: { 'Authorization': `jwt ${token}` }
     });
     const data = await res.json();
@@ -659,38 +713,96 @@ function openImageLightbox(src) {
 
 async function loadChatrooms() {
     const token = localStorage.getItem('jwtToken');
-    const res   = await fetch(`${BASE_URL}/chatroom/list/${currentUserId}`, {
-        headers: { 'Authorization': `jwt ${token}` }
-    });
-    if (!res.ok) throw new Error("Unauthorized");
-    const data  = await res.json();
-    loadedRooms = Array.isArray(data) ? data : (data.data || []);
 
+    // fetch chatrooms and unread counts in parallel
+    const [roomsRes, unreadRes] = await Promise.all([
+        fetch(`${BASE_URL}/chatroom/list/${currentUserId}`, {
+            headers: { 'Authorization': `jwt ${token}` }
+        }),
+        fetch(`${BASE_URL}/message/unread/${currentUserId}`, {
+            headers: { 'Authorization': `jwt ${token}` }
+        })
+    ]);
+
+    if (!roomsRes.ok) throw new Error("Unauthorized");
+    const roomsData = await roomsRes.json();
+    loadedRooms = Array.isArray(roomsData) ? roomsData : (roomsData.data || []);
+
+    // build unread map: { chatroom_id → count }
+    const unreadMap = {};
+    if (unreadRes.ok) {
+        const unreadData = await unreadRes.json();
+        const list = Array.isArray(unreadData) ? unreadData : (unreadData.data || []);
+        list.forEach(r => { unreadMap[r.chatroom_id] = r.unread_count; });
+    }
+
+    renderChatList(unreadMap);
+}
+
+function renderChatList(unreadMap = {}) {
     const chatList = document.getElementById('chatList');
     chatList.innerHTML = '';
     if (loadedRooms.length === 0) {
         chatList.innerHTML = '<p style="padding:15px;color:#888;font-size:13px;">No conversations yet.</p>';
         return;
     }
-    loadedRooms.forEach(room => {
+
+    const searchVal = (document.getElementById('profileSearch')?.value || '').toLowerCase();
+
+    const filtered = searchVal
+        ? loadedRooms.filter(room => {
+            const nick = room.seller_id == currentUserId
+                ? (room.buyer_nickname  || '')
+                : (room.seller_nickname || '');
+            return nick.toLowerCase().includes(searchVal);
+        })
+        : loadedRooms;
+
+    filtered.forEach(room => {
         const nick = room.seller_id == currentUserId
             ? (room.buyer_nickname  || `User #${room.buyer_id}`)
             : (room.seller_nickname || `User #${room.seller_id}`);
+        const avatar = room.seller_id == currentUserId
+            ? room.buyer_avatar
+            : room.seller_avatar;
+
+        const unread = unreadMap[room.chatroom_id] || 0;
 
         const div = document.createElement('div');
         div.className          = 'chat-user';
         div.dataset.chatroomId = room.chatroom_id;
+
+        const avatarHtml = avatar
+            ? `<img src="${avatar}" alt="${nick}"
+                    style="width:40px;height:40px;border-radius:50%;object-fit:cover;
+                           margin-right:10px;flex-shrink:0;"
+                    onerror="this.onerror=null;this.style.display='none';this.nextElementSibling.style.display='flex';">
+               <div style="display:none;width:40px;height:40px;border-radius:50%;background:#8367C7;
+                           color:white;align-items:center;justify-content:center;font-weight:bold;
+                           margin-right:10px;flex-shrink:0;">
+                   ${nick.charAt(0).toUpperCase()}
+               </div>`
+            : `<div style="width:40px;height:40px;border-radius:50%;background:#8367C7;color:white;
+                           display:flex;align-items:center;justify-content:center;font-weight:bold;
+                           margin-right:10px;flex-shrink:0;">
+                   ${nick.charAt(0).toUpperCase()}
+               </div>`;
+
+        const unreadBadge = unread > 0
+            ? `<span style="background:#e74c3c;color:white;border-radius:50%;font-size:11px;
+                            font-weight:700;padding:1px 6px;min-width:18px;text-align:center;
+                            margin-left:auto;flex-shrink:0;">${unread}</span>`
+            : '';
+
         div.innerHTML = `
-            <div style="width:40px;height:40px;border-radius:50%;background:#8367C7;color:white;
-                display:flex;align-items:center;justify-content:center;font-weight:bold;
-                margin-right:10px;flex-shrink:0;">
-                ${nick.charAt(0).toUpperCase()}
-            </div>
-            <div style="overflow:hidden;">
+            ${avatarHtml}
+            <div style="overflow:hidden;flex:1;min-width:0;">
                 <div style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                     ${nick}
                 </div>
-            </div>`;
+            </div>
+            ${unreadBadge}`;
+
         div.addEventListener('click', () => openChatroom(room));
         chatList.appendChild(div);
     });
@@ -706,17 +818,37 @@ async function openChatroom(room) {
     document.querySelectorAll('.chat-user').forEach(el =>
         el.classList.toggle('active', el.dataset.chatroomId == room.chatroom_id));
 
-    const nick = room.seller_id == currentUserId
+    const isCurrentUserSeller = room.seller_id == currentUserId;
+    const nick     = isCurrentUserSeller
         ? (room.buyer_nickname  || `User #${room.buyer_id}`)
         : (room.seller_nickname || `User #${room.seller_id}`);
-    document.getElementById('hubChatHeader').innerHTML = `<div><strong>${nick}</strong></div>`;
+    const otherId  = isCurrentUserSeller ? room.buyer_id : room.seller_id;
+
+    document.getElementById('hubChatHeader').innerHTML =
+        `<div><a href="user_profile.html?id=${otherId}"
+                  style="font-weight:700;color:inherit;text-decoration:none;"
+                  onmouseover="this.style.textDecoration='underline'"
+                  onmouseout="this.style.textDecoration='none'">${nick}</a></div>`;
 
     const token = localStorage.getItem('jwtToken');
-    const res   = await fetch(`${BASE_URL}/chatroom/${room.chatroom_id}/messages`, {
+    const res   = await fetch(`${BASE_URL}/chatroom/${room.chatroom_id}/messages?userId=${currentUserId}`, {
         headers: { 'Authorization': `jwt ${token}` }
     });
     const data = await res.json();
     renderMessages(Array.isArray(data) ? data : (data.data || []), room);
+
+    try {
+        const unreadRes = await fetch(`${BASE_URL}/message/unread/${currentUserId}`, {
+            headers: { 'Authorization': `jwt ${token}` }
+        });
+        if (unreadRes.ok) {
+            const unreadData = await unreadRes.json();
+            const list = Array.isArray(unreadData) ? unreadData : (unreadData.data || []);
+            const unreadMap = {};
+            list.forEach(r => { unreadMap[r.chatroom_id] = r.unread_count; });
+            renderChatList(unreadMap);
+        }
+    } catch (e) { /* non-critical */ }
 }
 
 function renderMessages(msgs, room) {
@@ -926,8 +1058,11 @@ function buildReserveStatusMessage(data) {
 }
 
 function buildReserveCard(msg, room) {
-    const data     = JSON.parse(msg.message_content || '{}');
-    const isSeller = String(currentUserId) !== String(data.buyer_id);
+    const data    = JSON.parse(msg.message_content || '{}');
+    const isISO   = data.item_type === 'wanted' || data.item_type === 'wanted_rent';
+    const isSeller = isISO
+        ? String(currentUserId) !== String(data.iso_poster_id)
+        : String(currentUserId) !== String(data.buyer_id);
     if (data.status === 'transaction_completed') {
         const card = document.createElement('div');
         card.id    = `reserve-card-${msg.message_id}`;
@@ -945,6 +1080,41 @@ function buildReserveCard(msg, room) {
             </button>`;
         return card;
     }
+
+        // rental_started → 租借進行中卡片
+    if (data.status === 'rental_started') {
+        const card = document.createElement('div');
+        card.id    = `reserve-card-${msg.message_id}`;
+        card.style.cssText = 'background:#e8f4fd;border-bottom:2px solid #93c5fd;padding:10px 20px;width:100%;';
+        card.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:12px;color:#2563eb;font-weight:700;">🔑 Rental in Progress</span>
+                <button type="button" onclick="toggleReserveCard(this)"
+                        style="background:none;border:none;cursor:pointer;color:#aaa;font-size:16px;">▲</button>
+            </div>
+            <div class="reserve-card-body">
+                <div style="font-weight:700;margin:6px 0;font-size:14px;">
+                    <a href="item_detail.html?id=${data.item_id}&type=${data.item_type}"
+                       style="color:#333;text-decoration:none;">${data.item_title}</a>
+                </div>
+                <div style="font-size:12px;color:#555;margin-top:4px;line-height:1.6;">
+                    ${isSeller
+                        ? `Item is being rented. Click <strong>"Rental Complete"</strong> once the item is returned.`
+                        : `Item is being rented. Remember to return it on time.<br>
+                           <span style="color:#888;">The seller will confirm once the item is returned.</span>`}
+                </div>
+                ${isSeller ? `
+                <div style="margin-top:10px;">
+                    <button type="button" onclick="completeRental(${msg.message_id})"
+                        style="width:100%;padding:8px;border:none;border-radius:8px;
+                               background:#27AE60;color:white;cursor:pointer;font-weight:700;">
+                        Rental Complete ✓
+                    </button>
+                </div>` : ''}
+            </div>`;
+        return card;
+    }
+
     const status   = data.status || 'pending';
 
     const badge = {
@@ -955,50 +1125,58 @@ function buildReserveCard(msg, room) {
 
         let actions = '';
     if (status === 'pending') {
-        actions = isSeller
-            ? `<div style="display:flex;gap:8px;margin-top:10px;">
-                   <button type="button" onclick="respondReserve(${msg.message_id},'decline')"
-                       style="flex:1;padding:8px;border:1px solid #ccc;border-radius:8px;background:white;cursor:pointer;font-weight:700;color:#666;">
-                       Decline
-                   </button>
-                   <button type="button" onclick="respondReserve(${msg.message_id},'accept')"
-                       style="flex:1;padding:8px;border:none;border-radius:8px;background:var(--primary-purple);color:white;cursor:pointer;font-weight:700;">
-                       Accept ✓
-                   </button>
-               </div>`
-            : `<button type="button" onclick="respondReserve(${msg.message_id},'withdraw')"
-                   style="width:100%;margin-top:10px;padding:8px;border:1px solid #ccc;border-radius:8px;background:white;cursor:pointer;color:#666;font-weight:700;">
-                   ↩ Withdraw Request
-               </button>`;
+        if (isISO) {
+            actions = !isSeller
+                ? `<div style="display:flex;gap:8px;margin-top:10px;">
+                       <button type="button" onclick="respondReserve(${msg.message_id},'decline')"
+                           style="flex:1;padding:8px;border:1px solid #ccc;border-radius:8px;background:white;cursor:pointer;font-weight:700;color:#666;">
+                           Decline
+                       </button>
+                       <button type="button" onclick="respondReserve(${msg.message_id},'accept')"
+                           style="flex:1;padding:8px;border:none;border-radius:8px;background:var(--primary-purple);color:white;cursor:pointer;font-weight:700;">
+                           Accept ✓
+                       </button>
+                   </div>`
+                : `<button type="button" onclick="respondReserve(${msg.message_id},'withdraw')"
+                       style="width:100%;margin-top:10px;padding:8px;border:1px solid #ccc;border-radius:8px;background:white;cursor:pointer;color:#666;font-weight:700;">
+                       ↩ Withdraw Offer
+                   </button>`;
+        } else {
+            actions = isSeller
+                ? `<div style="display:flex;gap:8px;margin-top:10px;">
+                       <button type="button" onclick="respondReserve(${msg.message_id},'decline')"
+                           style="flex:1;padding:8px;border:1px solid #ccc;border-radius:8px;background:white;cursor:pointer;font-weight:700;color:#666;">
+                           Decline
+                       </button>
+                       <button type="button" onclick="respondReserve(${msg.message_id},'accept')"
+                           style="flex:1;padding:8px;border:none;border-radius:8px;background:var(--primary-purple);color:white;cursor:pointer;font-weight:700;">
+                           Accept ✓
+                       </button>
+                   </div>`
+                : `<button type="button" onclick="respondReserve(${msg.message_id},'withdraw')"
+                       style="width:100%;margin-top:10px;padding:8px;border:1px solid #ccc;border-radius:8px;background:white;cursor:pointer;color:#666;font-weight:700;">
+                       ↩ Withdraw Request
+                   </button>`;
+        }
     } else if (status === 'accepted') {
+        const isRentType = data.item_type === 'rent' || data.item_type === 'wanted_rent';
+        const primaryBtn = isRentType
+            ? `<button type="button" onclick="confirmRentalStart(${msg.message_id})"
+                   style="flex:1;padding:8px;border:none;border-radius:8px;background:var(--primary-purple);color:white;cursor:pointer;font-weight:700;">
+                   Confirm Rental ✓
+               </button>`
+            : `<button type="button" onclick="completeTransaction(${msg.message_id})"
+                   style="flex:1;padding:8px;border:none;border-radius:8px;background:#27AE60;color:white;cursor:pointer;font-weight:700;">
+                   Mark as Complete ✓
+               </button>`;
+
         actions = `<div style="display:flex;gap:8px;margin-top:10px;">
             <button type="button" onclick="cancelTransaction(${msg.message_id})"
                 style="flex:1;padding:8px;border:1px solid #ccc;border-radius:8px;background:white;cursor:pointer;color:#666;font-weight:700;">
                 Cancel Transaction
             </button>
-            ${!isSeller
-                ? `<button type="button" onclick="completeTransaction(${msg.message_id})"
-                    style="flex:1;padding:8px;border:none;border-radius:8px;background:#27AE60;color:white;cursor:pointer;font-weight:700;">
-                    Mark as Complete ✓
-                  </button>`
-                : ''}
+            ${!isSeller ? primaryBtn : ''}
         </div>`;
-    } else if (status === 'transaction_completed') {
-        const card = document.createElement('div');
-        card.id    = `reserve-card-${msg.message_id}`;
-        card.style.cssText = 'background:#f0faf4;border-bottom:2px solid #b7eacb;padding:14px 20px;width:100%;text-align:center;';
-        card.innerHTML = `
-            <div style="font-size:22px;margin-bottom:6px;">✅</div>
-            <div style="font-weight:700;font-size:14px;color:#219150;margin-bottom:4px;">Transaction Complete!</div>
-            <div style="font-size:12px;color:#555;margin-bottom:12px;">
-                Head to your <strong>transaction history</strong> to leave a review for the other party.
-            </div>
-            <button type="button" onclick="dismissCompleteCard(${msg.message_id})"
-                style="padding:8px 24px;border:none;border-radius:10px;
-                       background:var(--primary-purple);color:white;cursor:pointer;font-weight:700;font-size:13px;">
-                Got it
-            </button>`;
-        return card;
     }
 
     const card = document.createElement('div');
@@ -1017,15 +1195,32 @@ function buildReserveCard(msg, room) {
             </div>
             <div style="font-size:12px;color:#555;margin-top:4px;">
                 ${status === 'accepted'
-                    ? (isSeller
-                        ? `Reserve accepted! Meet up on campus to complete the transaction.<br>
-                           <span style="color:#888;">The buyer will click "Mark as Complete" once done.
-                           Use "Cancel Transaction" only if the deal falls through.</span>`
-                        : `Reserve accepted! Meet up on campus to complete the transaction.
-                           Once done, click <strong>"Mark as Complete"</strong> to confirm.`)
-                    : (isSeller
-                        ? `<strong>${data.buyer_name}</strong> wants to reserve this item.`
-                        : `You sent a reserve request for this item.`)}
+                    ? (isISO
+                        ? (!isSeller
+                            ? (data.item_type === 'wanted_rent'
+                                ? `Offer accepted! Meet up to receive the item. Click <strong>"Confirm Rental"</strong> once received.`
+                                : `Offer accepted! Meet up on campus. Click <strong>"Mark as Complete"</strong> when done.`)
+                            : (data.item_type === 'wanted_rent'
+                                ? `Offer accepted! Hand over the item on campus. The renter will confirm receipt to start the rental.<br>
+                                   <span style="color:#888;">Use "Cancel Transaction" if the deal falls through.</span>`
+                                : `Offer accepted! Meet up on campus to complete the transaction.<br>
+                                   <span style="color:#888;">The buyer will mark complete when done. Use "Cancel Transaction" if needed.</span>`))
+                        : (data.item_type === 'rent'
+                            ? (isSeller
+                                ? `Reserve accepted! Hand over the item on campus to start the rental.<br>
+                                   <span style="color:#888;">The renter will click "Confirm Rental" upon receipt. Use "Cancel Transaction" if the deal falls through.</span>`
+                                : `Reserve accepted! Meet up on campus to receive the item. Once received, click <strong>"Confirm Rental"</strong> to begin the rental.`)
+                            : (isSeller
+                                ? `Reserve accepted! Meet up on campus to complete the transaction.<br>
+                                   <span style="color:#888;">The buyer will click "Mark as Complete" once done. Use "Cancel Transaction" if the deal falls through.</span>`
+                                : `Reserve accepted! Meet up on campus to complete the transaction. Once done, click <strong>"Mark as Complete"</strong> to confirm.`)))
+                    : (isISO
+                        ? (isSeller
+                            ? `You offered to ${data.item_type === 'wanted_rent' ? 'rent out' : 'sell'} this item.`
+                            : `<strong>${data.responder_name}</strong> can ${data.item_type === 'wanted_rent' ? 'rent' : 'sell'} the item you're looking for.`)
+                        : (isSeller
+                            ? `<strong>${data.buyer_name}</strong> wants to ${data.item_type === 'rent' ? 'rent' : 'reserve'} this item.`
+                            : `You sent a ${data.item_type === 'rent' ? 'rent' : 'reserve'} request for this item.`))}
             </div>
             <div style="margin-top:6px;">${badge}</div>
             ${actions}
@@ -1151,6 +1346,38 @@ window.completeTransaction = async function(messageId) {
                 method:  'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `jwt ${token}` },
                 body:    JSON.stringify({ message_id: messageId, buyer_id: currentUserId })
+            });
+            const data = await res.json();
+            if (!data.success) throw new Error(data.error);
+            await reloadCurrentChat();
+        } catch (err) { alert('Action failed: ' + err.message); }
+    });
+};
+
+window.confirmRentalStart = async function(messageId) {
+    showConfirmModal('Confirm that you have received the item and the rental has started?', async () => {
+        const token = localStorage.getItem('jwtToken');
+        try {
+            const res  = await fetch(`${BASE_URL}/chatroom/rental/confirm`, {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `jwt ${token}` },
+                body:    JSON.stringify({ message_id: messageId, buyer_id: currentUserId })
+            });
+            const data = await res.json();
+            if (!data.success) throw new Error(data.error);
+            await reloadCurrentChat();
+        } catch (err) { alert('Action failed: ' + err.message); }
+    });
+};
+
+window.completeRental = async function(messageId) {
+    showConfirmModal('Confirm that the item has been returned and the rental is complete?', async () => {
+        const token = localStorage.getItem('jwtToken');
+        try {
+            const res  = await fetch(`${BASE_URL}/chatroom/rental/complete`, {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `jwt ${token}` },
+                body:    JSON.stringify({ message_id: messageId, seller_id: currentUserId })
             });
             const data = await res.json();
             if (!data.success) throw new Error(data.error);

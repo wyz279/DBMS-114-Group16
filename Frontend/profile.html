@@ -13,7 +13,7 @@
 <header>
     <a href="index.html" class="logo">CampuShare</a>
     <div class="search-container">
-        <input type="text" placeholder="Search for items, users, or chats...">
+        <input type="text" id="profileSearch" placeholder="Search my listings...">
         <i class="fas fa-search" style="position:absolute;right:15px;top:50%;transform:translateY(-50%);color:#AAA"></i>
     </div>
     <div id="header-auth-area"></div>
@@ -90,7 +90,9 @@
 
         <div id="chat" class="tab-content">
             <div class="chat-hub">
-                <div class="chat-list" id="chatList"></div>
+                <div class="chat-sidebar">
+                    <div class="chat-list" id="chatList"></div>
+                </div>
                 <div class="chat-window">
                     <div class="chat-header" id="hubChatHeader">Select a conversation</div>
                     <div id="hubReserveNotice"></div>
@@ -104,7 +106,6 @@
                             <span id="chatImgPreviewName"></span>
                             <i id="chatImgCancelBtn" class="fas fa-times"></i>
                         </div>
-
                         <button type="button" id="chatSendBtn"
                                 style="border:none;background:none;color:var(--primary-purple);font-size:20px;cursor:pointer;">
                             <i class="fas fa-paper-plane"></i>

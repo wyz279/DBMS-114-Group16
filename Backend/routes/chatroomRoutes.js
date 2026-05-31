@@ -5,9 +5,12 @@ import {
     getMessages,
     findOrCreateChatroom,
     sendReserveRequest,
+    sendISOResponse,
     respondReserve,
     cancelTransaction,
-    completeTransaction
+    completeTransaction,
+    confirmRentalStart,
+    completeRental
 } from "../controllers/chatroomController.js";
 import passport from "passport";
 
@@ -21,5 +24,8 @@ router.post("/transaction/cancel",   passport.authenticate("jwt", { session: fal
 router.post("/transaction/complete",  passport.authenticate("jwt", { session: false }), completeTransaction);
 router.get("/list/:userId",         passport.authenticate("jwt", { session: false }), getChatrooms);
 router.get("/:chatroomId/messages", passport.authenticate("jwt", { session: false }), getMessages);
+router.post("/rental/confirm",   passport.authenticate("jwt", { session: false }), confirmRentalStart);
+router.post("/rental/complete",  passport.authenticate("jwt", { session: false }), completeRental);
+router.post("/iso/respond", passport.authenticate("jwt", { session: false }), sendISOResponse);
 
 export default router;

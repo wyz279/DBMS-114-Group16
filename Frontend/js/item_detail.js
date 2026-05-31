@@ -58,6 +58,8 @@ function renderAll(item) {
     renderDescription(item);
     renderSeller(item);
     renderActionButton(item);
+    const container = document.getElementById('itemContainer');
+    if (container) container.style.visibility = 'visible';
 }
 
 // 圖片輪播
@@ -95,7 +97,8 @@ function renderCarousel(images) {
         return;
     }
 
-    imgEl.src = `${BASE_BACKEND}/uploads/${images[0]}`;
+        imgEl.src = `${BASE_BACKEND}/uploads/${images[0]}`;
+        imgEl.style.display = '';
 
     dotsEl.innerHTML = images.map((_, i) =>
         `<span class="dot ${i === 0 ? 'active' : ''}" style="cursor:pointer" onclick="goToImg(${i})"></span>`
@@ -164,20 +167,35 @@ function renderDescription(item) {
 }
 
 function renderSeller(item) {
-    const isISO = item.item_type === 'wanted' || item.item_type === 'wanted_rent';
+    const isISO     = item.item_type === 'wanted' || item.item_type === 'wanted_rent';
+    const avatar    = item.seller_avatar || 'https://via.placeholder.com/50';
+    const name      = item.seller_name   || 'Unknown';
+    const rating    = item.seller_rating || '0.0';
+    const reviewCnt = item.seller_review_count || 0;
 
-    document.querySelector('.seller-name').innerText    = item.seller_name || 'Unknown';
-    document.querySelector('.seller-avatar-s img').src  = item.seller_avatar || 'https://via.placeholder.com/50';
-    document.querySelector('.seller-rating').innerHTML  =
-        `<i class="fas fa-star"></i> ${item.seller_rating} (${item.seller_review_count} Reviews)`;
-    document.querySelector('.seller-profile-link').onclick =
-        () => location.href = `user_profile.html?user=${item.seller_id}`;
+    const sellerBox = document.getElementById('sellerBox');
+    sellerBox.innerHTML = `
+        <div class="seller-profile-link" style="cursor:pointer;">
+            <div class="seller-avatar-s">
+                <img src="${avatar}" alt="Avatar"
+                     onerror="this.src='https://via.placeholder.com/50'">
+            </div>
+            <div class="seller-text">
+                <div class="seller-name">${name}</div>
+                <div class="seller-rating">
+                    <i class="fas fa-star"></i> ${rating} (${reviewCnt} Reviews)
+                </div>
+            </div>
+        </div>
+        <button class="chat-btn-purple">
+            <i class="fas fa-comment-dots"></i> ${isISO ? 'Contact' : 'Chat'}
+        </button>`;
 
-    const chatBtn = document.querySelector('.chat-btn-purple');
-    chatBtn.innerHTML = isISO
-        ? '<i class="fas fa-comment-dots"></i> Contact'
-        : '<i class="fas fa-comment-dots"></i> Chat';
-    chatBtn.onclick = () => handleChatClick(item);
+    sellerBox.querySelector('.seller-profile-link').onclick =
+        () => location.href = `user_profile.html?id=${item.seller_id}`;
+
+    sellerBox.querySelector('.chat-btn-purple').onclick =
+        () => handleChatClick(item);
 }
 
 async function handleChatClick(item) {
@@ -212,6 +230,43 @@ async function handleChatClick(item) {
     location.href = 'profile.html#chat';
 }
 
+async function handleISOResponse(item) {
+    const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+    if (!currentUser) { alert("Please log in."); location.href = 'auth.html'; return; }
+
+    const myId   = String(currentUser.user_id || currentUser.id);
+    const myName = currentUser.nickname || currentUser.username || 'User';
+
+    if (myId === String(item.seller_id)) {
+        alert("This is your own listing.");
+        return;
+    }
+
+    try {
+        const token = localStorage.getItem('jwtToken');
+        const res   = await fetch(`http://localhost:3000/chatroom/iso/respond`, {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `jwt ${token}` },
+            body:    JSON.stringify({
+                iso_poster_id:  item.seller_id,
+                responder_id:   myId,
+                responder_name: myName,
+                item_id:        item.item_id,
+                item_type:      item.item_type,
+                item_title:     item.title
+            })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error);
+
+        sessionStorage.setItem('openChatroomId', String(data.chatroom_id));
+        location.href = 'profile.html#chat';
+    } catch (err) {
+        console.error("ISO response failed:", err);
+        alert("Failed to send response. Please try again.");
+    }
+}
+
 function renderActionButton(item) {
     const btn   = document.getElementById('mainActionBtn');
     const isISO = item.item_type === 'wanted' || item.item_type === 'wanted_rent';
@@ -221,7 +276,7 @@ function renderActionButton(item) {
         btn.disabled      = false;
         btn.style.backgroundColor = '';
         btn.innerText = item.item_type === 'wanted' ? 'I can sell' : 'I can rent';
-        btn.onclick   = () => handleChatClick(item);
+        btn.onclick   = () => handleISOResponse(item);
         return;
     }
     
@@ -285,6 +340,9 @@ window.onclick = e => {
 };
 
 function showError(msg) {
-    document.querySelector('.item-container').innerHTML =
-        `<p style="color:#e74c3c;padding:40px;font-size:18px;">${msg}</p>`;
+    const container = document.getElementById('itemContainer');
+    if (container) {
+        container.innerHTML = `<p style="color:#e74c3c;padding:40px;font-size:18px;">${msg}</p>`;
+        container.style.visibility = 'visible';
+    }
 }

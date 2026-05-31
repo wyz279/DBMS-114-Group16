@@ -143,39 +143,71 @@ function handleTypeChange() {
     const isoRentDepositGroup = document.getElementById('isoRentDepositGroup');
     const priceLabel          = document.getElementById('priceLabel');
     const priceVal            = document.getElementById('priceVal');
+    const isoMin              = document.getElementById('isoMin');
+    const isoMax              = document.getElementById('isoMax');
+    const depositVal          = document.getElementById('depositVal');
+    const isoDepositMin       = document.getElementById('isoDepositMin');
+    const isoDepositMax       = document.getElementById('isoDepositMax');
 
+    // ── Reset all ──
     depositGroup.style.display        = 'none';
     normalPriceInput.style.display    = 'block';
     isoPriceInput.style.display       = 'none';
     isoRentDepositGroup.style.display = 'none';
-    priceLabel.innerText              = 'Price (TWD)';
     priceVal.readOnly                 = false;
     priceVal.style.backgroundColor    = '';
 
+    // Clear all required flags first
+    [priceVal, isoMin, isoMax, depositVal, isoDepositMin, isoDepositMax]
+        .forEach(el => { if (el) el.required = false; });
+
+    // ── Per-type config ──
+    const REQ = '<span style="color:red;">*</span>';
+
     switch (type) {
+        case 'buy':
+            priceLabel.innerHTML = `Price (TWD) ${REQ}`;
+            priceVal.required = true;
+            break;
+
+        case 'giveaway':
+            priceLabel.innerHTML = 'Price (Free)';
+            priceVal.value = 0;
+            priceVal.readOnly = true;
+            priceVal.style.backgroundColor = '#eee';
+            // price is auto 0 — no required
+            break;
+
         case 'rent':
             depositGroup.style.display = 'block';
-            priceLabel.innerText = 'Daily Rent Fee (TWD)';
+            priceLabel.innerHTML = `Daily Rent Fee (TWD) ${REQ}`;
+            priceVal.required = true;
+            depositVal.required = true;
+            document.getElementById('depositLabel').innerHTML = `Deposit (TWD) ${REQ}`;
             break;
+
         case 'iso_buy':
             normalPriceInput.style.display = 'none';
             isoPriceInput.style.display    = 'flex';
-            priceLabel.innerText = 'Budget Range (TWD)';
+            priceLabel.innerHTML = `Budget Range (TWD) ${REQ}`;
+            isoMin.required = true;
+            isoMax.required = true;
             break;
+
         case 'iso_rent':
             normalPriceInput.style.display    = 'none';
             isoPriceInput.style.display       = 'flex';
             isoRentDepositGroup.style.display = 'block';
-            priceLabel.innerText = 'Daily Rent Budget (TWD)';
-            break;
-        case 'giveaway':
-            priceLabel.innerText           = 'Price (Free)';
-            priceVal.value                 = 0;
-            priceVal.readOnly              = true;
-            priceVal.style.backgroundColor = '#eee';
+            priceLabel.innerHTML = `Daily Rent Budget (TWD) ${REQ}`;
+            isoMin.required = true;
+            isoMax.required = true;
+            isoDepositMin.required = true;
+            isoDepositMax.required = true;
+            document.getElementById('isoDepositLabel').innerHTML = `Deposit Range (TWD) ${REQ}`;
             break;
     }
 }
+
 window.handleTypeChange = handleTypeChange;
 
 // ── Submit ────────────────────────────────────────────────────
@@ -219,34 +251,23 @@ async function handleSubmit(e) {
             formData.append('price', 0);
             break;
         case 'rent': {
-            const dailyRent = document.getElementById('priceVal').value;
-            const deposit   = document.getElementById('depositVal').value;
-            if (!dailyRent) { alert('Please enter a daily rent fee.'); return; }
             formData.append('item_type',  'rent');
-            formData.append('daily_rent', dailyRent);
-            formData.append('deposit',    deposit || 0);
+            formData.append('daily_rent', document.getElementById('priceVal').value || 0);
+            formData.append('deposit',    document.getElementById('depositVal').value || 0);
             break;
         }
         case 'iso_buy': {
-            const min = document.getElementById('isoMin').value;
-            const max = document.getElementById('isoMax').value;
-            if (!min || !max) { alert('Please enter a budget range.'); return; }
             formData.append('item_type', 'wanted');
-            formData.append('price_min', min);
-            formData.append('price_max', max);
+            formData.append('price_min', document.getElementById('isoMin').value);
+            formData.append('price_max', document.getElementById('isoMax').value);
             break;
         }
         case 'iso_rent': {
-            const rentMin = document.getElementById('isoMin').value;
-            const rentMax = document.getElementById('isoMax').value;
-            const depMin  = document.getElementById('isoDepositMin').value;
-            const depMax  = document.getElementById('isoDepositMax').value;
-            if (!rentMin || !rentMax) { alert('Please enter a daily rent budget range.'); return; }
             formData.append('item_type',      'wanted_rent');
-            formData.append('daily_rent_min', rentMin);
-            formData.append('daily_rent_max', rentMax);
-            formData.append('deposit_min',    depMin || 0);
-            formData.append('deposit_max',    depMax || 0);
+            formData.append('daily_rent_min', document.getElementById('isoMin').value);
+            formData.append('daily_rent_max', document.getElementById('isoMax').value);
+            formData.append('deposit_min',    document.getElementById('isoDepositMin').value || 0);
+            formData.append('deposit_max',    document.getElementById('isoDepositMax').value || 0);
             break;
         }
         default:
