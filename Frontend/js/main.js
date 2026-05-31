@@ -341,7 +341,8 @@ window.renderNotifications = function(notifs) {
 
     list.innerHTML = notifs.map(n => `
         <div style="padding:12px; border-bottom:1px solid #f5f5f7; background:${n.is_read ? 'white' : '#f0edfa'}; cursor:pointer; border-radius:8px; transition:0.3s; text-align:left;" 
-             onclick="markAsRead(${n.notification_id})"
+             // 讓它點擊後，先標記已讀，然後跳轉到聊天室！
+             onclick="markAsRead(${n.notification_id}); window.location.href='profile.html#chat'; window.switchTab(null, 'chat');"
              onmouseover="this.style.filter='brightness(0.95)'"
              onmouseout="this.style.filter='brightness(1)'">
             <div style="font-weight:900; font-size:13px; color:var(--deep-purple);">${n.title}</div>

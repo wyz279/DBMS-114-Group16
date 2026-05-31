@@ -191,10 +191,16 @@
             <div class="tab-btn" onclick="switchTab(event, 'reviews')">Reviews</div>
         </div>
 
-        <!-- 💰 出售與租借中 (僅過濾出上架中的商品) -->
+        <!-- 💰 出售與租借中 -->
         <div id="listings" class="tab-content active">
-            <h3 style="margin-bottom:20px; font-weight:900;">Items for Sale & Rent</h3>
-            <div class="item-grid" id="userItems"></div>
+            <h3 style="margin-bottom:20px; font-weight:900;">Active Listings</h3>
+            <div class="item-grid" id="userActiveGrid"></div>
+
+            <h3 style="margin:30px 0 20px; font-weight:900;">Renting Listings</h3>
+            <div class="item-grid" id="userRentingGrid"></div>
+
+            <h3 style="margin:30px 0 20px; font-weight:900;">Reserved Listings</h3>
+            <div class="item-grid" id="userReservedGrid"></div>
         </div>
 
         <!-- 🔍 願望清單 (ISO 區) -->
