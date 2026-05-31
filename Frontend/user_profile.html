@@ -5,159 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>User Profile - CampuShare</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <style>
-        /* 沿用 profile.html 的核心變數 */
-        :root {
-            --deep-purple: #6F42C1;
-            --primary-purple: #8367C7;
-            --primary-purple-hover: #9373D4;
-            --light-gray: #F5F5F7;
-            --text-dark: #333;
-            --text-muted: #888;
-            --white: #FFFFFF;
-            --border-color: #E0E0E0;
-            --shadow-md: 0 4px 15px rgba(0,0,0,0.1);
-        }
-
-        /* 套用 profile.html 的字體設定 */
-        * { margin: 0; padding: 0; box-sizing: border-box; font-family: "Segoe UI", "Segoe UI Black", sans-serif; }
-        body { background-color: #fcfcfc; color: var(--text-dark); }
-
-        /* --- Header (同步 profile.html 的設計) --- */
-        header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 10px 5%;
-            background: var(--white);
-            border-bottom: 1px solid var(--border-color);
-            position: sticky;
-            top: 0;
-            z-index: 1000;
-            height: 70px; 
-        }
-
-        .logo {
-            font-size: 32px;
-            font-family: "Segoe UI Black", sans-serif;
-            font-weight: 900;
-            color: var(--primary-purple);
-            text-decoration: none;
-            letter-spacing: -0.5px;
-        }
-
-        /* 新增：搜尋欄樣式 */
-        .search-container {
-            flex-grow: 1;
-            margin: 0 30px;
-            position: relative;
-            max-width: 600px;
-        }
-
-        .search-container input {
-            width: 100%;
-            padding: 12px 45px 12px 15px;
-            background-color: var(--light-gray);
-            border: none;
-            border-radius: 8px;
-            outline: none;
-            font-size: 14px;
-        }
-
-        #headerActions { 
-            display: flex; 
-            align-items: center; 
-            gap: 15px;
-            flex-shrink: 0;
-        }
-
-        /* --- Profile Layout --- */
-        .profile-container {
-            max-width: 1200px;
-            margin: 30px auto;
-            display: grid;
-            grid-template-columns: 300px 1fr;
-            gap: 30px;
-            padding: 0 20px;
-        }
-
-        .profile-sidebar {
-            background: var(--white);
-            border-radius: 20px;
-            padding: 30px;
-            box-shadow: var(--shadow-md);
-            height: fit-content;
-            text-align: center;
-        }
-
-        .profile-avatar {
-            width: 140px; 
-            height: 140px;
-            border-radius: 50%;
-            margin-bottom: 20px;
-            border: 5px solid #f0edfa;
-            object-fit: cover;
-            display: inline-block;
-        }
-
-        .user-name { font-size: 24px; font-weight: 900; color: var(--deep-purple); margin-bottom: 5px; }
-        .user-bio { font-size: 14px; color: var(--text-muted); margin-bottom: 25px; line-height: 1.6; }
-
-        .stats-box { background: var(--light-gray); border-radius: 15px; padding: 20px; margin-bottom: 20px; text-align: left; }
-        .stat-group-title { font-size: 11px; text-transform: uppercase; color: #999; font-weight: 900; margin-bottom: 12px; letter-spacing: 0.5px; }
-        .stat-item { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 14px; font-weight: 600; }
-        .stat-value { color: var(--primary-purple); font-weight: 900; }
-
-        .btn-message {
-            background: var(--primary-purple); color: white;
-            width: 100%; padding: 15px; border-radius: 12px;
-            border: none; font-weight: 900; cursor: pointer;
-            transition: 0.3s; display: flex; align-items: center; justify-content: center; gap: 8px;
-        }
-        .btn-message:hover { background: var(--primary-purple-hover); transform: translateY(-2px); }
-
-        /* --- 主內容區與分頁設計 --- */
-        .profile-main {
-            background: var(--white);
-            border-radius: 20px;
-            box-shadow: var(--shadow-md);
-            overflow: hidden;
-            min-height: 700px;
-        }
-
-        .tabs { display: flex; background: var(--light-gray); padding: 10px 20px 0; }
-        .tab-btn {
-            padding: 15px 25px;
-            cursor: pointer;
-            font-weight: 900;
-            color: var(--text-muted);
-            border-radius: 12px 12px 0 0;
-            transition: 0.3s;
-        }
-        .tab-btn.active { background: var(--white); color: var(--primary-purple); }
-
-        .tab-content { padding: 35px; display: none; }
-        .tab-content.active { display: block; }
-
-        /* 商品網格 */
-        .item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px; }
-        .item-card { border: 1px solid var(--border-color); border-radius: 15px; overflow: hidden; transition: 0.3s; }
-        .item-card:hover { transform: translateY(-5px); box-shadow: var(--shadow-md); }
-        .item-info { padding: 15px; }
-
-        /* Reviews 子分頁 */
-        .sub-tabs { display: flex; gap: 10px; margin-bottom: 25px; background: var(--light-gray); padding: 8px; border-radius: 12px; width: fit-content; }
-        .sub-tab-btn { padding: 10px 20px; border: none; background: none; cursor: pointer; font-weight: 700; font-size: 14px; color: var(--text-muted); border-radius: 8px; transition: 0.3s; }
-        .sub-tab-btn.active { background: var(--white); color: var(--primary-purple); box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
-
-        .sub-content { display: none; }
-        .sub-content.active { display: block; }
-
-        .review-item { padding: 20px 0; border-bottom: 1px solid var(--border-color); }
-        .rev-user { font-weight: 900; margin-bottom: 5px; color: var(--deep-purple); }
-        .rev-stars { color: #f1c40f; font-size: 14px; margin-bottom: 8px; }
-        .report-user { text-align: center; margin-top: 25px; font-size: 12px; color: #999; cursor: pointer; font-weight: 600; }
-    </style>
+    <link rel="stylesheet" href="css/global.css">
+    <link rel="stylesheet" href="css/profile.css">
 </head>
 <body>
 
@@ -165,75 +14,66 @@
     <a href="index.html" class="logo">CampuShare</a>
     <div class="search-container">
         <input type="text" placeholder="Search for items, users, or chats...">
-        <i class="fas fa-search" style="position:absolute; right:15px; top:50%; transform:translateY(-50%); color:#AAA"></i>
+        <i class="fas fa-search" style="position:absolute;right:15px;top:50%;transform:translateY(-50%);color:#AAA"></i>
     </div>
-    <div id="headerActions"></div>
+    <div id="header-auth-area"></div>
 </header>
 
 <div class="profile-container">
     <aside class="profile-sidebar">
         <img id="userAvatar" src="https://via.placeholder.com/140" class="profile-avatar">
-        <h2 class="user-name" id="userName">Justin Liu</h2>
-        <p class="user-bio" id="userBio">Senior in NCCU. Love trading textbooks!</p>
+        <h2 class="user-name" id="userName">Loading...</h2>
+        <p class="user-bio" id="userBio">...</p>
         
         <div class="stats-box">
             <div class="stat-group-title">Trading Performance</div>
-            <div class="stat-item"><span>As a Seller</span><span class="stat-value" id="sellerRating">⭐ 4.9 (10)</span></div>
-            <div class="stat-item"><span>As a Buyer</span><span class="stat-value" id="buyerRating">⭐ 5.0 (2)</span></div>
+            <div class="stat-item"><span>Trading Rating</span><span class="stat-value" id="userRating">⭐ 0.0</span></div>
             <hr style="border: none; border-top: 1px solid #E0E0E0; margin: 15px 0;">
             <div class="stat-group-title">Account Trust</div>
             <div class="stat-item"><span>Credit Score</span><span class="stat-value" id="userCreditScore">--/100</span></div>
         </div>
 
-        <button class="btn-message" onclick="alert('Redirecting to Chat...')">
+        <button class="btn-message" id="btnMessageUser" style="width:100%; margin-bottom: 10px;">
             <i class="fas fa-comment-dots"></i> Message User
         </button>
-        <div class="report-user">Report this user</div>
+        <div class="report-user" id="btnReportUser" style="text-align:center; color:#999; cursor:pointer; font-size:12px; font-weight:700;">Report this user</div>
     </aside>
 
     <main class="profile-main">
         <div class="tabs">
-            <div class="tab-btn active" onclick="switchTab(event, 'listings')">Active Listings</div>
+            <div class="tab-btn active" onclick="switchTab(event, 'listings')">For Sale &amp; Rent</div>
+            <div class="tab-btn" onclick="switchTab(event, 'iso')">ISO Listings</div>
             <div class="tab-btn" onclick="switchTab(event, 'reviews')">Reviews</div>
-            <div class="tab-btn" onclick="switchTab(event, 'credit')">Credit Record</div> </div>
-
+            <div class="tab-btn" onclick="switchTab(event, 'credit')">Credit Record</div>
         </div>
 
         <div id="listings" class="tab-content active">
-            <h3 style="margin-bottom:20px; font-weight:900;">Items for Sale</h3>
-            <div class="item-grid" id="userItems">
-                <div class="item-card">
-                    <div style="width:100%; aspect-ratio:1/1; background:#f5f5f7;"></div>
-                    <div class="item-info">
-                        <p style="font-weight:900; margin-bottom:5px;">Calculus Textbook</p>
-                        <p style="color:var(--primary-purple); font-weight:900;">$ 350</p>
-                    </div>
-                </div>
-            </div>
+            <h3 style="margin-bottom:20px; font-weight:900;">Active Listings</h3>
+            <div id="targetActiveGrid"
+                 style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;min-width:0;"></div>
+
+            <h3 style="margin:30px 0 20px; font-weight:900;">Renting Listings</h3>
+            <div id="targetRentingGrid"
+                 style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;min-width:0;"></div>
+
+            <h3 style="margin:30px 0 20px; font-weight:900;">Reserved Listings</h3>
+            <div id="targetReservedGrid"
+                 style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;min-width:0;"></div>
+        </div>
+
+        <div id="iso" class="tab-content">
+            <h3 style="margin-bottom:20px; font-weight:900;">Buy Requests</h3>
+            <div id="targetBuyReqGrid"
+                 style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;min-width:0;"></div>
+
+            <h3 style="margin:30px 0 20px; font-weight:900;">Rent Requests</h3>
+            <div id="targetRentReqGrid"
+                 style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;min-width:0;"></div>
         </div>
 
         <div id="reviews" class="tab-content">
             <h3 style="margin-bottom:20px; font-weight:900;">User Reviews</h3>
-            <div class="sub-tabs">
-                <button class="sub-tab-btn active" onclick="switchSubTab(event, 'seller-reviews')">As a Seller</button>
-                <button class="sub-tab-btn" onclick="switchSubTab(event, 'buyer-reviews')">As a Buyer</button>
-            </div>
-
-            <div id="seller-reviews" class="sub-content active">
-                <div class="review-item">
-                    <div class="rev-user">User_B (Buyer)</div>
-                    <div class="rev-stars">⭐⭐⭐⭐⭐</div>
-                    <p>Great seller! The textbook is in perfect condition.</p>
-                </div>
-            </div>
-
-            <div id="buyer-reviews" class="sub-content">
-                <div class="review-item">
-                    <div class="rev-user">Seller_Z</div>
-                    <div class="rev-stars">⭐⭐⭐⭐⭐</div>
-                    <p>Very punctual buyer. Highly recommend!</p>
-                </div>
-            </div>
+            <div id="reviewsList"></div>
         </div>
 
         <div id="credit" class="tab-content">
@@ -245,23 +85,6 @@
     </main>
 </div>
 
-<script src="js/main.js"></script>
-<script>
-    function switchTab(evt, tabName) {
-        document.querySelectorAll(".tab-content").forEach(c => c.style.display = "none");
-        document.querySelectorAll(".tab-btn").forEach(t => t.classList.remove("active"));
-        document.getElementById(tabName).style.display = "block";
-        if(evt) evt.currentTarget.classList.add("active");
-    }
-
-    function switchSubTab(evt, subName) {
-        document.querySelectorAll(".sub-content").forEach(c => c.style.display = "none");
-        document.querySelectorAll(".sub-tab-btn").forEach(t => t.classList.remove("active"));
-        document.getElementById(subName).style.display = "block";
-        if(evt) evt.currentTarget.classList.add("active");
-    }
-</script>
-
 <div id="reportModal" class="modal-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:2000; align-items:center; justify-content:center; backdrop-filter:blur(4px);">
     <div class="modal-box" style="background:white; padding:30px; border-radius:16px; width:450px; max-width:90%; box-shadow: 0 10px 30px rgba(0,0,0,0.3);">
         <div class="modal-header" style="display:flex; justify-content:space-between; margin-bottom:15px; border-bottom: 1px solid #eee; padding-bottom: 15px;">
@@ -270,45 +93,318 @@
         </div>
         
         <label style="font-weight:700; display:block; margin-bottom:5px;">Reason</label>
-        <select id="reportReason" style="width:100%; padding:10px; margin-bottom:15px; border-radius:8px; border:1px solid #ccc;">
-            <option value="Suspicious Accounts">Suspicious Account / Fake Profile</option>
+        <select id="reportReason" style="width:100%; padding:10px; margin-bottom:15px; border-radius:8px; border:1px solid #ccc; font-family:sans-serif;">
+            <option value="Malicious Non-payment/Non-pickup">Malicious Non-payment/Non-pickup</option>
             <option value="Prohibited Items">Selling Prohibited Items</option>
-            <option value="Phishing Links">Phishing Links / Scam</option>
+            <option value="Counterfeits & Infringement">Counterfeits & Infringement</option>
             <option value="Verbal Abuse">Verbal Abuse / Harassment</option>
+            <option value="Phishing Links">Phishing Links / Scam</option>
             <option value="Other">Other</option>
         </select>
 
         <label style="font-weight:700; display:block; margin-bottom:5px;">Details (Required)</label>
-        <textarea id="reportComment" rows="4" placeholder="Provide details here..." style="width:100%; padding:10px; border-radius:8px; border:1px solid #ccc; resize:none; margin-bottom:15px;"></textarea>
+        <textarea id="reportComment" rows="4" placeholder="Provide details about the incident here..." style="width:100%; padding:10px; border-radius:8px; border:1px solid #ccc; resize:none; margin-bottom:15px; font-family:sans-serif;"></textarea>
 
         <label style="font-weight:700; display:block; margin-bottom:5px;">Upload Evidence (Up to 3 Images)</label>
         <input type="file" id="reportImagesInput" accept="image/*" multiple style="margin-bottom:10px; font-size:12px;">
         <div id="reportImagePreview" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px; min-height:60px; background:#f9f9f9; padding:10px; border-radius:8px;"></div>
 
-        <button onclick="submitProfileReport()" style="width:100%; background:#e74c3c; color:white; border:none; padding:12px; border-radius:8px; font-weight:900; cursor:pointer; font-size:15px;">
+        <button onclick="submitReportData()" style="width:100%; background:#e74c3c; color:white; border:none; padding:12px; border-radius:8px; font-weight:900; cursor:pointer; font-size:15px;">
             Submit Report
         </button>
     </div>
 </div>
 
-<script>
-    let reportBase64Images = []; 
+<script type="module" src="js/main.js"></script>
 
-    // 點擊左側欄的 Report this user 開啟彈窗
-    document.querySelector('.report-user').addEventListener('click', () => {
-        document.getElementById('reportReason').value = 'Suspicious Accounts';
-        document.getElementById('reportComment').value = '';
-        document.getElementById('reportImagesInput').value = '';
-        document.getElementById('reportImagePreview').innerHTML = '';
-        reportBase64Images = [];
-        document.getElementById('reportModal').style.display = 'flex';
+<script type="module">
+    const urlParams = new URLSearchParams(window.location.search);
+    const targetUserId = urlParams.get('user') || urlParams.get('id') || urlParams.get('user_id') || '1';
+
+    window.targetUserId = targetUserId;
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        await loadTargetUserProfile();
+        await loadTargetUserItems();
+        await loadTargetUserReviews();
+        
+        // 綁定私訊按鈕邏輯
+        document.getElementById('btnMessageUser').addEventListener('click', () => {
+            const userName = document.getElementById('userName').innerText;
+            const context = {
+                seller_id: targetUserId,
+                seller_name: userName,
+                item_id: 0,
+                item_type: 'chat_direct',
+                item_title: `Direct Chat with ${userName}`,
+                item_price: ''
+            };
+            sessionStorage.setItem('chatItemContext', JSON.stringify(context));
+            window.location.href = 'profile.html#chat';
+        });
+
+        // 綁定檢舉按鈕邏輯
+        const reportBtn = document.getElementById('btnReportUser');
+        if (reportBtn) {
+            reportBtn.addEventListener('click', () => {
+                document.getElementById('reportModal').style.display = 'flex';
+            });
+        }
     });
 
-    function closeReportModal() {
+    async function loadTargetUserProfile() {
+        try {
+            const token = localStorage.getItem('jwtToken');
+            const res = await fetch(`http://127.0.0.1:3000/api/user/${targetUserId}`, {
+                headers: { 'Authorization': `jwt ${token}` }
+            });
+            if (!res.ok) throw new Error("User not found");
+            const u = await res.json();
+
+            document.getElementById('userName').innerText = u.nickname || u.username || 'User';
+            document.getElementById('userBio').innerText = u.bio || 'This user has no bio yet.';
+            document.getElementById('userAvatar').src = u.avatar_url || 'https://via.placeholder.com/140';
+            document.getElementById('userRating').innerText = `⭐ ${parseFloat(u.avg_rating || 0).toFixed(1)} (${u.rating_count || 0})`;
+            
+            // 🌟 處理信用分數與動態變色
+            const creditEl = document.getElementById('userCreditScore');
+            const score = u.credit_score !== null && u.credit_score !== undefined ? u.credit_score : 100;
+            if (creditEl) {
+                creditEl.innerText = `${score}/100`;
+                creditEl.style.color = score >= 90 ? '#28A745' : (score >= 60 ? '#F2994A' : '#e74c3c');
+            }
+
+            // 🌟 順便載入違規紀錄
+            loadCreditRecord();
+
+        } catch (e) {
+            console.error(e);
+            document.getElementById('userName').innerText = "User Not Found";
+            document.getElementById('userBio').innerText = "This account does not exist or has been removed.";
+        }
+    }
+
+    async function loadTargetUserItems() {
+        const activeGrid   = document.getElementById('targetActiveGrid');
+        const rentingGrid  = document.getElementById('targetRentingGrid');
+        const reservedGrid = document.getElementById('targetReservedGrid');
+        const buyReqGrid   = document.getElementById('targetBuyReqGrid');
+        const rentReqGrid  = document.getElementById('targetRentReqGrid');
+
+        [activeGrid, rentingGrid, reservedGrid, buyReqGrid, rentReqGrid]
+            .forEach(g => { if (g) g.innerHTML = '<p>Loading...</p>'; });
+
+        try {
+            const token = localStorage.getItem('jwtToken');
+            const res = await fetch(`http://127.0.0.1:3000/api/user/${targetUserId}/items`, {
+                headers: { 'Authorization': `jwt ${token}` }
+            });
+            const result = await res.json();
+            const items = result.data || [];
+
+            [activeGrid, rentingGrid, reservedGrid, buyReqGrid, rentReqGrid]
+                .forEach(g => { if (g) g.innerHTML = ''; });
+
+            const buckets = { active: [], renting: [], reserved: [], buyReq: [], rentReq: [] };
+
+            items.forEach(item => {
+                if (item.item_type === 'wanted') {
+                    if ((item.status || '').toLowerCase() !== 'completed') buckets.buyReq.push(item);
+                    return;
+                }
+                if (item.item_type === 'wanted_rent') {
+                    if ((item.status || '').toLowerCase() !== 'completed') buckets.rentReq.push(item);
+                    return;
+                }
+                const s = (item.status || '').toLowerCase();
+                if (s === 'completed') return;
+                if (s === 'renting')       buckets.renting.push(item);
+                else if (s === 'reserved') buckets.reserved.push(item);
+                else                       buckets.active.push(item);
+            });
+
+            const EMPTY = '<p style="grid-column:1/-1;color:#888;">No items in this section.</p>';
+
+            // ── 一般商品卡片 ──
+            [[buckets.active, activeGrid], [buckets.renting, rentingGrid], [buckets.reserved, reservedGrid]]
+                .forEach(([list, grid]) => {
+                    if (!grid) return;
+                    if (list.length === 0) { grid.innerHTML = EMPTY; return; }
+                    list.forEach(item => {
+                        const badge = item.item_type === 'sale' ? 'sale' : 'rent';
+                        let imgSrc  = 'https://via.placeholder.com/300x300?text=No+Image';
+                        const tImg  = item.image_url || item.first_image;
+                        if (tImg) {
+                            imgSrc = tImg.startsWith('http')
+                                ? tImg
+                                : `http://127.0.0.1:3000/uploads/${tImg.replace(/^\//, '')}`;
+                        }
+                        grid.innerHTML += `
+                            <div style="border:1px solid #eee;padding:15px;border-radius:15px;background:#fff;
+                                        position:relative;display:flex;flex-direction:column;cursor:pointer;min-width:0;"
+                                 onclick="location.href='item_detail.html?id=${item.item_id}&type=${item.item_type}'">
+                                <span class="type-badge ${badge}">${item.item_type}</span>
+                                <div style="height:150px;background:#f5f5f7;border-radius:10px;margin-bottom:12px;overflow:hidden;">
+                                    <img src="${imgSrc}" style="width:100%;height:100%;object-fit:cover;"
+                                         onerror="this.onerror=null;this.src='https://via.placeholder.com/300x300?text=No+Image';">
+                                </div>
+                                <strong style="display:block;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                                    ${item.title}
+                                </strong>
+                                <span style="color:var(--primary-purple);font-weight:900;margin-bottom:10px;">
+                                    $${item.display_price || item.p1 || 0}
+                                </span>
+                            </div>`;
+                    });
+                });
+
+            // ── ISO 卡片（分 Buy / Rent Request） ──
+            function renderISOCards(list, grid) {
+                if (!grid) return;
+                if (list.length === 0) { grid.innerHTML = EMPTY; return; }
+                list.forEach(item => {
+                    const isRentReq = item.item_type === 'wanted_rent';
+                    const headerCls = isRentReq ? 'iso-card-header wanted-rent' : 'iso-card-header';
+                    const icon      = isRentReq ? 'fa-rotate' : 'fa-magnifying-glass';
+                    const typeLabel = isRentReq ? 'RENT REQUEST' : 'BUY REQUEST';
+                    const priceHtml = isRentReq
+                        ? `<div class="iso-price-row">
+                               <span class="iso-price-label">Daily Rent</span>
+                               <span class="iso-price-value">$${item.p_min || 0} – $${item.p_max || 0}</span>
+                           </div>`
+                        : `<div class="iso-price-row">
+                               <span class="iso-price-label">Budget</span>
+                               <span class="iso-price-value">$${item.p_min || 0} – $${item.p_max || 0}</span>
+                           </div>`;
+                    grid.innerHTML += `
+                        <div class="iso-card" style="cursor:pointer;min-width:0;"
+                             onclick="location.href='item_detail.html?id=${item.item_id}&type=${item.item_type}'">
+                            <div class="${headerCls}">
+                                <div class="iso-card-icon"><i class="fas ${icon}"></i></div>
+                                <span class="iso-card-type">${typeLabel}</span>
+                            </div>
+                            <div class="iso-card-body">
+                                <div class="iso-card-title">${item.title}</div>
+                                ${priceHtml}
+                            </div>
+                        </div>`;
+                });
+            }
+
+            renderISOCards(buckets.buyReq,  buyReqGrid);
+            renderISOCards(buckets.rentReq, rentReqGrid);
+
+        } catch (e) {
+            console.error(e);
+            if (activeGrid) activeGrid.innerHTML = '<p style="color:red;grid-column:1/-1">Failed to load listings.</p>';
+        }
+    }
+
+    async function loadTargetUserReviews() {
+        const list = document.getElementById('reviewsList');
+        list.innerHTML = '<p style="color:#888;">Loading reviews...</p>';
+        try {
+            const token = localStorage.getItem('jwtToken');
+            const res = await fetch(`http://127.0.0.1:3000/api/user/${targetUserId}/ratings`, {
+                headers: { 'Authorization': `jwt ${token}` }
+            });
+            const result = await res.json();
+            const ratings = result.data || [];
+
+            list.innerHTML = '';
+            if (ratings.length === 0) {
+                list.innerHTML = '<p style="color:#aaa; padding:10px 0;">No reviews received yet.</p>';
+                return;
+            }
+
+            ratings.forEach(r => {
+                const stars = '⭐'.repeat(r.score) + '☆'.repeat(5 - r.score);
+                list.innerHTML += `
+                    <div class="review-item" style="padding: 20px 0; border-bottom: 1px solid #E0E0E0;">
+                        <div class="rev-user" style="font-weight: 900; margin-bottom: 5px; color: #6F42C1;">${r.rater_name || 'Anonymous User'}</div>
+                        <div class="rev-stars" style="color: #f1c40f; font-size: 14px; margin-bottom: 8px;">${stars}</div>
+                        <p style="font-size:14px; color:#555; line-height:1.5;">"${r.comment || 'No comment provided.'}"</p>
+                        <div style="font-size:11px; color:#aaa; margin-top:5px;">${r.rating_time ? new Date(r.rating_time).toLocaleDateString() : ''}</div>
+                    </div>
+                `;
+            });
+        } catch (e) {
+            console.error(e);
+            list.innerHTML = '<p style="color:red;">Failed to load reviews.</p>';
+        }
+    }
+
+    async function loadCreditRecord() {
+        const list = document.getElementById('creditHistoryList');
+        if (!list) return;
+
+        try {
+            const token = localStorage.getItem('jwtToken');
+            const res = await fetch(`http://127.0.0.1:3000/api/user/${targetUserId}/violations`, {
+                headers: { 'Authorization': `jwt ${token}` }
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                const violations = data.data;
+
+                if (violations.length === 0) {
+                    list.innerHTML = `
+                        <div style="text-align:center; padding:40px; background:#f0edfa; border-radius:15px; margin-top:10px;">
+                            <div style="font-size:40px; margin-bottom:10px;">✨</div>
+                            <div style="font-size:18px; font-weight:900; color:var(--primary-purple);">Perfect Record!</div>
+                            <div style="color:#666; margin-top:5px; font-size:14px;">This user follows all community guidelines and has an excellent credit history.</div>
+                        </div>`;
+                    return;
+                }
+
+                const penaltyMap = {
+                    'Prohibited Items': 10, 'Counterfeits & Infringement': 15,
+                    'Misleading Descriptions': 10, 'Keyword Spamming': 10,
+                    'Directing Offline Transactions': 15, 'Malicious Non-payment/Non-pickup': 20,
+                    'Duplicate Listings': 10, 'Inaccurate Pricing': 20,
+                    'Verbal Abuse': 20, 'Spammin': 15, 'Retaliatory Ratings': 15,
+                    'Phishing Links': 25, 'Suspicious Accounts': 15, 'Other': 5
+                };
+
+                list.innerHTML = violations.map(v => {
+                    const pts = penaltyMap[v.reason] || 10;
+                    const dateStr = new Date(v.reported_time).toLocaleDateString();
+                    return `
+                        <div style="display:flex; justify-content:space-between; align-items:center; padding:15px; border:1px solid #eee; border-radius:12px; margin-bottom:12px; background:#fff;">
+                            <div>
+                                <div style="font-weight:700; color:#333; margin-bottom:4px;">${v.reason}</div>
+                                <div style="font-size:12px; color:#888;"><i class="far fa-calendar-alt"></i> ${dateStr}</div>
+                            </div>
+                            <div style="color:#e74c3c; font-weight:900; background:#fdeded; padding:6px 12px; border-radius:8px;">
+                                -${pts} pts
+                            </div>
+                        </div>`;
+                }).join('');
+            }
+        } catch (e) {
+            console.error("Credit Record Error:", e);
+            list.innerHTML = '<p style="color:red;">Failed to load credit history.</p>';
+        }
+    }
+</script>
+
+<script>
+    // 切換分頁邏輯
+    window.switchTab = function(evt, tabName) {
+        document.querySelectorAll(".tab-content").forEach(c => c.style.display = "none");
+        document.querySelectorAll(".tab-btn").forEach(t => t.classList.remove("active"));
+        document.getElementById(tabName).style.display = "block";
+        if(evt) evt.currentTarget.classList.add("active");
+    }
+
+    // ── 檢舉功能邏輯 ──
+    let reportBase64Images = []; 
+
+    window.closeReportModal = function() {
         document.getElementById('reportModal').style.display = 'none';
     }
 
-    // 處理圖片壓縮預覽
     document.getElementById('reportImagesInput').addEventListener('change', (e) => {
         const files = Array.from(e.target.files).slice(0, 3); 
         const previewContainer = document.getElementById('reportImagePreview');
@@ -342,8 +438,7 @@
         });
     });
 
-    // 傳送檢舉資料給後端
-    async function submitProfileReport() {
+    window.submitReportData = async function() {
         const reason = document.getElementById('reportReason').value;
         const comment = document.getElementById('reportComment').value.trim();
         
@@ -352,10 +447,6 @@
             return;
         }
 
-        // 假設從網址取得目標 User ID (例如 user_profile.html?id=5)
-        const urlParams = new URLSearchParams(window.location.search);
-        const targetUserId = urlParams.get('id') || 2; 
-        
         const token = localStorage.getItem('jwtToken');
         if (!token) {
             alert("Please log in to report users.");
@@ -366,7 +457,6 @@
         const reporterId = currentUser.id || currentUser.user_id || currentUser._id;
 
         try {
-            // 注意這裡 API 的路徑，統一打向 /api/user/report
             const res = await fetch(`http://127.0.0.1:3000/api/user/report`, {
                 method: 'POST',
                 headers: { 
@@ -375,7 +465,7 @@
                 },
                 body: JSON.stringify({
                     reporter_id: reporterId,
-                    reported_user_id: targetUserId,
+                    reported_user_id: window.targetUserId,
                     transaction_id: null, 
                     reason: reason,
                     comment: comment,
@@ -393,106 +483,6 @@
         } catch (e) {
             console.error("Report error:", e);
         }
-    }
-
-    // 頁面載入時，抓取這個使用者的真實資料與信用紀錄
-    document.addEventListener('DOMContentLoaded', async () => {
-        const urlParams = new URLSearchParams(window.location.search);
-        const targetUserId = urlParams.get('id'); 
-
-        // 🚨 嚴謹邏輯 1：如果網址沒給 ID，代表來源無效，直接擋下並踢回首頁
-        if (!targetUserId) {
-            alert("Invalid user profile link.");
-            window.location.href = "index.html";
-            return;
-        }
-
-        const token = localStorage.getItem('jwtToken');
-
-        try {
-            // 1. 抓取基本資料與信用分數
-            const userRes = await fetch(`http://127.0.0.1:3000/api/user/${targetUserId}`, {
-                headers: { 'Authorization': `jwt ${token}` }
-            });
-            
-            // 🚨 嚴謹邏輯 2：如果資料庫裡根本沒有這個人 (例如帳號被刪除)，顯示 Not Found 並終止
-            if (!userRes.ok) {
-                document.getElementById('userName').innerText = "User Not Found";
-                document.getElementById('userBio').innerText = "This account does not exist or has been removed.";
-                const csEl = document.getElementById('userCreditScore');
-                if (csEl) {
-                    csEl.innerText = "N/A";
-                    csEl.style.color = "#888";
-                }
-                return;
-            }
-
-            const u = await userRes.json();
-            document.getElementById('userName').innerText = u.nickname || u.username;
-            document.getElementById('userBio').innerText = u.bio || 'No bio yet.';
-            document.getElementById('userAvatar').src = u.avatar_url || 'https://via.placeholder.com/140';
-            
-            if (document.getElementById('sellerRating')) document.getElementById('sellerRating').innerText = `⭐ ${u.avg_rating || '0.0'}`;
-            
-            // 🚨 嚴謹邏輯 3：信用分數基準值 (Baseline) 處理
-            // 確保有資料時才顯示，若為 null 則給予系統初始值 100
-            const score = (u.credit_score !== null && u.credit_score !== undefined) ? u.credit_score : 100;
-            const csEl = document.getElementById('userCreditScore');
-            if (csEl) {
-                csEl.innerText = `${score}/100`;
-                csEl.style.color = score >= 90 ? '#28A745' : (score >= 60 ? '#F2994A' : '#e74c3c');
-            }
-
-            // 2. 抓取扣分紀錄
-            const vioRes = await fetch(`http://127.0.0.1:3000/api/user/${targetUserId}/violations`, {
-                headers: { 'Authorization': `jwt ${token}` }
-            });
-            const vioData = await vioRes.json();
-            renderCreditRecord('creditHistoryList', vioData.success ? vioData.data : []);
-
-        } catch(e) {
-            console.error('Failed to load user profile', e);
-        }
-    });
-
-    // 渲染信用紀錄畫面的共用函數
-    function renderCreditRecord(containerId, violations) {
-        const list = document.getElementById(containerId);
-        if (!list) return;
-
-        if (violations.length === 0) {
-            list.innerHTML = `
-                <div style="text-align:center; padding:40px; background:#f0edfa; border-radius:15px; margin-top:10px;">
-                    <div style="font-size:40px; margin-bottom:10px;">✨</div>
-                    <div style="font-size:18px; font-weight:900; color:var(--primary-purple);">Perfect Record!</div>
-                    <div style="color:#666; margin-top:5px; font-size:14px;">This user follows all community guidelines and has an excellent credit history.</div>
-                </div>`;
-            return;
-        }
-
-        const penaltyMap = {
-            'Prohibited Items': 10, 'Counterfeits & Infringement': 15,
-            'Misleading Descriptions': 10, 'Keyword Spamming': 10,
-            'Directing Offline Transactions': 15, 'Malicious Non-payment/Non-pickup': 20,
-            'Duplicate Listings': 10, 'Inaccurate Pricing': 20,
-            'Verbal Abuse': 20, 'Spammin': 15, 'Retaliatory Ratings': 15,
-            'Phishing Links': 25, 'Suspicious Accounts': 15, 'Other': 5
-        };
-
-        list.innerHTML = violations.map(v => {
-            const pts = penaltyMap[v.reason] || 10;
-            const dateStr = new Date(v.reported_time).toLocaleDateString();
-            return `
-                <div style="display:flex; justify-content:space-between; align-items:center; padding:15px; border:1px solid #eee; border-radius:12px; margin-bottom:12px; background:#fff;">
-                    <div>
-                        <div style="font-weight:700; color:#333; margin-bottom:4px;">${v.reason}</div>
-                        <div style="font-size:12px; color:#888;"><i class="far fa-calendar-alt"></i> ${dateStr}</div>
-                    </div>
-                    <div style="color:#e74c3c; font-weight:900; background:#fdeded; padding:6px 12px; border-radius:8px;">
-                        -${pts} pts
-                    </div>
-                </div>`;
-        }).join('');
     }
 </script>
 

@@ -14,9 +14,10 @@ export const signup = async (req, res) => {
             return res.status(400).json({ success: false, message: "Missing required fields" });
         }
 
+        // 安全升級：使用 bcrypt 對密碼進行 10 次鹽值加密
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        // 預設給予 100 分信用分數與 user 權限
+        // 🌟 預設給予 100 分信用分數與 user 權限 (保留我們的新邏輯)
         const sql = "INSERT INTO user (username, nickname, email, password, role, credit_score) VALUES (?, ?, ?, ?, ?, ?)";
         await db.query(sql, [username, nickname, campusEmail, hashedPassword, "user", 100]);
         
@@ -33,19 +34,21 @@ export const signup = async (req, res) => {
 export const login = async (req, res) => {
     console.log("收到的登入 req.body:", req.body);
     try {
+        // 欄位對齊：配合前端發送的 { email, password }，解構出對應的 key
         const { email, password } = req.body;
 
         if (!email || !password) {
             return res.status(400).json({ success: false, message: "Email and password are required" });
         }
 
+        // 異步寫法：改用 await 撈取資料庫
         const sql = "SELECT * FROM user WHERE email = ?";
         const [results] = await db.query(sql, [email]);
 
         if (results.length > 0) {
             const user = results[0];
 
-            // 🌟 1. 檢查信用分數 (停權機制)
+            // 🌟 1. 檢查信用分數 (停權機制 - 保留我們的新邏輯)
             if (user.credit_score !== null && user.credit_score < 60) {
                 return res.status(403).json({ 
                     success: false, 
@@ -53,7 +56,7 @@ export const login = async (req, res) => {
                 });
             }
 
-            // 🌟 2. 驗證密碼
+            // 🌟 2. 驗證密碼 (結合隊友的註解)
             const match = await bcrypt.compare(password, user.password);
             if (!match) {
                 return res.status(401).json({ success: false, message: "Invalid email or password" });

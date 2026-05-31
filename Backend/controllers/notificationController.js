@@ -53,21 +53,21 @@ const notificationController = {
             const [result] = await db.execute(sql, [notificationId]);
 
             if (result.affectedRows === 0) {
-                return res.status(404).json({ success: false, message: "找不到該通知" });
+                return res.status(404).json({ success: false, message: "Notification not found" }); 
             }
-            res.json({ success: true, message: "通知已標記為已讀" });
+            res.json({ success: true, message: "Notification marked as read" });
         } catch (error) {
             res.status(500).json({ success: false, error: error.message });
         }
     },
 
-    // [PUT] 一鍵全讀！
+    // [PUT] 一鍵全讀
     markAllAsRead: async (req, res) => {
         try {
             const userId = req.params.user_id;
             const sql = `UPDATE notification SET is_read = TRUE WHERE user_id = ? AND is_read = FALSE`;
             await db.execute(sql, [userId]);
-            res.json({ success: true, message: "所有通知已標記為已讀" });
+            res.json({ success: true, message: "All notifications marked as read" }); 
         } catch (error) {
             res.status(500).json({ success: false, error: error.message });
         }

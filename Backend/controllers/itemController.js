@@ -78,10 +78,29 @@ export const createItem = async (req, res) => {
         let values = [title, category_id || null, description || "", user_id];
 
         switch(item_type) {
-            case 'sale': tableName = 'sale_item'; columns += ", price"; placeholders += ", ?"; values.push(prices.price || 0); break;
-            case 'wanted': tableName = 'wanted_item'; columns += ", price_min, price_max"; placeholders += ", ?, ?"; values.push(prices.price_min || 0, prices.price_max || 0); break;
-            case 'rent': tableName = 'rent_item'; columns += ", daily_rent, deposit"; placeholders += ", ?, ?"; values.push(prices.daily_rent || 0, prices.deposit || 0); break;
-            case 'wanted_rent': tableName = 'wanted_rent_item'; columns += ", daily_rent_min, daily_rent_max, deposit_min, deposit_max"; placeholders += ", ?, ?, ?, ?"; values.push(prices.daily_rent_min || 0, prices.daily_rent_max || 0, prices.deposit_min || 0, prices.deposit_max || 0); break;
+            case 'sale': tableName = 'sale_item';
+                columns += ", price"; 
+                placeholders += ", ?";
+                values.push(prices.price || 0); 
+                break;
+            case 'wanted':
+                tableName = 'wanted_item';
+                columns += ", price_min, price_max, status";
+                placeholders += ", ?, ?, ?";
+                values.push(prices.price_min || 0, prices.price_max || 0, 'Open');
+                break;
+            case 'rent':
+                tableName = 'rent_item';
+                columns += ", daily_rent, deposit";
+                placeholders += ", ?, ?";
+                values.push(prices.daily_rent || 0, prices.deposit || 0);
+                break;
+            case 'wanted_rent':
+                tableName = 'wanted_rent_item';
+                columns += ", daily_rent_min, daily_rent_max, deposit_min, deposit_max, status";
+                placeholders += ", ?, ?, ?, ?, ?";
+                values.push(prices.daily_rent_min || 0, prices.daily_rent_max || 0, prices.deposit_min || 0, prices.deposit_max || 0, 'Open');
+            break;
             default: throw new Error("Invalid item type");
         }
 
@@ -234,16 +253,13 @@ export const getCategories = async (req, res) => {
     }
 };
 
-// [根據前端需求新增] 功能：首頁陳列、關鍵字搜尋 (LIKE)、分類篩選
-// 功能：首頁公開商品陳列 (不限制 user_id)
-// itemController.js 內的 getDisplayItems 函式
-// itemController.js 內的 getDisplayItems 函式
+// 功能：首頁陳列、關鍵字搜尋 (LIKE)、分類篩選
 export const getDisplayItems = async (req, res) => {
     try {
         const { search, category_id, item_type, sort, min_price, max_price } = req.query;
 
         // 1. 處理子查詢 (UNION 部分) 的篩選條件與參數
-        let subWhere = "WHERE 1=1";
+        let subWhere = "WHERE (status IS NULL OR status != 'Completed')";
         let subParams = [];
 
         if (search) {
@@ -265,7 +281,7 @@ export const getDisplayItems = async (req, res) => {
             finalWhereParams.push(item_type);
         }
 
-        // 價格區間篩選[cite: 26]
+        // 價格區間篩選
         if (min_price) {
             finalWhere += " AND all_items.p1 >= ?";
             finalWhereParams.push(Number(min_price));
@@ -292,7 +308,7 @@ export const getDisplayItems = async (req, res) => {
             case 'price_low': orderByClause = "ORDER BY p1 ASC"; break;
         }
 
-        // 5. 組合最終 SQL 語句 (確保沒有非程式碼標記)[cite: 26]
+        // 5. 組合最終 SQL 語句 
         const sql = `
             SELECT 
                 all_items.item_id,

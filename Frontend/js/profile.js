@@ -1,22 +1,51 @@
+function showConfirmModal(message, onConfirm) {
+    const modal      = document.getElementById('confirmModal');
+    const msg        = document.getElementById('confirmModalMsg');
+    const okBtn      = document.getElementById('confirmModalOk');
+    const cancelBtn  = document.getElementById('confirmModalCancel');
+
+    msg.textContent      = message;
+    modal.style.display  = 'flex';
+
+    const close = () => { modal.style.display = 'none'; };
+
+    const handleOk = () => { close(); onConfirm(); okBtn.removeEventListener('click', handleOk); cancelBtn.removeEventListener('click', handleCancel); };
+    const handleCancel = () => { close(); okBtn.removeEventListener('click', handleOk); cancelBtn.removeEventListener('click', handleCancel); };
+
+    okBtn.addEventListener('click', handleOk);
+    cancelBtn.addEventListener('click', handleCancel);
+    modal.addEventListener('click', e => { if (e.target === modal) handleCancel(); }, { once: true });
+}
+
 const BASE_USER_URL = 'http://127.0.0.1:3000/api/user';
-const BASE_URL      = 'http://127.0.0.1:3000'; // 🌟 修正1：拔掉多餘的 /api，讓聊天室歷史紀錄重見天日！
+const BASE_URL      = 'http://127.0.0.1:3000';
 
 const currentUser   = JSON.parse(localStorage.getItem('currentUser')) || {};
 const currentUserId = currentUser.id || currentUser.user_id || currentUser._id;
 
 // ── Chat state
-let activeChatroomId  = null; 
-let activeRoomData    = null; 
-let loadedRooms       = [];  
-let pendingChatInfo   = null;  
-let pendingItemContext = null; 
+let loadedBuckets = { active: [], renting: [], reserved: [], iso: [] };
+let activeChatroomId  = null;
+let activeRoomData    = null;
+let loadedRooms       = [];
+let pendingChatInfo   = null;
+let pendingItemContext = null;
 let pendingImageFile  = null;
+let activeReserves    = [];   // 所有進行中的交易訊息
 
 // ————— DOMContentLoaded —————
 document.addEventListener('DOMContentLoaded', async () => {
+    const searchInput = document.getElementById('profileSearch');
+    if (searchInput) {
+        searchInput.placeholder = 'Search my listings...';
+        searchInput.disabled    = false;
+        searchInput.style.opacity = '1';
+    }
+
     try { await loadUserProfile();       } catch (e) { console.error('Profile load failed:', e); }
     try { await loadMyListings();        } catch (e) { console.error('Listings load failed:', e); }
     try { await loadHistoryAndRatings(); } catch (e) { console.error('History load failed:', e); }
+    try { await loadReviews();           } catch (e) { console.error('Reviews load failed:', e); }
     try { await loadChatrooms();         } catch (e) { console.error('Chatrooms load failed:', e); }
 
     const chatPhotoIcon = document.getElementById('chatPhotoIcon');
@@ -88,27 +117,75 @@ document.addEventListener('DOMContentLoaded', async () => {
             await openOrCreateChatFromItem(context);
         } catch (e) { console.error('Open chat from item failed:', e); }
     }
+
+    const openRoomId = sessionStorage.getItem('openChatroomId');
+    if (openRoomId && window.location.hash === '#chat') {
+        sessionStorage.removeItem('openChatroomId');
+        const target = loadedRooms.find(r => String(r.chatroom_id) === openRoomId);
+        if (target) await openChatroom(target);
+    }
+
+    window.jumpToChatroom = async function(chatroomId) {
+        switchTab(null, 'chat');
+        const target = loadedRooms.find(r => String(r.chatroom_id) === String(chatroomId));
+        if (target) {
+            await openChatroom(target);
+        } else {
+            await loadChatrooms();
+            const t2 = loadedRooms.find(r => String(r.chatroom_id) === String(chatroomId));
+            if (t2) await openChatroom(t2);
+        }
+    };
+
+    const profileSearchInput = document.getElementById('profileSearch');
+    if (profileSearchInput) {
+        profileSearchInput.addEventListener('input', (e) => {
+            const val      = e.target.value;
+            const activeTabEl = document.querySelector('.tab-content.active');
+            const activeTab   = activeTabEl ? activeTabEl.id : '';
+
+            if (activeTab === 'chat') {
+                renderChatList();  
+            } else if (activeTab === 'listings') {
+                renderListings(val);
+            }
+        });
+    }
 });
 
-// ————— Tab switching —————
 window.switchTab = function(evt, tabName) {
     document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
     document.querySelectorAll('.tab-btn').forEach(t => t.classList.remove('active'));
-    
+
     const targetTab = document.getElementById(tabName);
     if (targetTab) targetTab.classList.add('active');
-    
+
     if (evt) evt.currentTarget.classList.add('active');
     else {
         const btn = document.querySelector(`.tab-btn[onclick*="${tabName}"]`);
         if (btn) btn.classList.add('active');
+    }
+
+    // ── 根據 tab 更新搜尋框狀態 ──
+    const searchInput = document.getElementById('profileSearch');
+    if (searchInput) {
+        searchInput.value = '';
+        const searchableTabs = { listings: 'Search my listings...', chat: 'Search conversations...' };
+        if (searchableTabs[tabName]) {
+            searchInput.placeholder   = searchableTabs[tabName];
+            searchInput.style.opacity = '1';
+            searchInput.disabled      = false;
+        } else {
+            searchInput.placeholder   = '';
+            searchInput.style.opacity = '0.35';
+            searchInput.disabled      = true;
+        }
     }
 };
 
 // —————  Profile — 載入個人資料 —————
 async function loadUserProfile() {
     try {
-        // 🚨 嚴謹邏輯 1：如果發現沒有自己的 ID，代表登入狀態異常，踢回登入頁
         if (!currentUserId) {
             alert("Login session expired. Please log in again.");
             window.location.href = "auth.html";
@@ -129,7 +206,7 @@ async function loadUserProfile() {
         if (document.getElementById('sideBio')) document.getElementById('sideBio').innerText = u.bio || 'This user has no bio yet.';
         if (document.getElementById('sideRating')) document.getElementById('sideRating').innerText = `⭐ ${u.avg_rating || '0.0'}`;
 
-        
+        // 🌟 嚴謹的信用分數更新邏輯
         const score = (u.credit_score !== null && u.credit_score !== undefined) ? u.credit_score : 100;
         const csEl = document.getElementById('sideCredit');
         if (csEl) {
@@ -148,6 +225,7 @@ async function loadUserProfile() {
         window.currentUserEmail = u.email;
         window.currentUserPhone = u.phone;
 
+        // 載入信用紀錄
         loadMyCreditRecord();
 
     } catch (error) {
@@ -160,14 +238,14 @@ async function loadUserProfile() {
     }
 }
 
-// ————— Listings — 我的刊登 —————
+// ————— Listings  —————
 async function loadMyListings() {
     const activeGrid   = document.getElementById('myListingsGrid');
     const rentingGrid  = document.getElementById('myRentingGrid');
     const reservedGrid = document.getElementById('myReservedGrid');
     const isoGrid      = document.getElementById('myISOGrid');
     if (!activeGrid) return;
-    
+
     activeGrid.innerHTML = rentingGrid.innerHTML = reservedGrid.innerHTML = isoGrid.innerHTML = '<p>Loading...</p>';
 
     try {
@@ -175,171 +253,304 @@ async function loadMyListings() {
         const res   = await fetch(`${BASE_USER_URL}/${currentUserId}/items`, {
             headers: { 'Authorization': `jwt ${token}` }
         });
+        if (!res.ok) throw new Error("Unauthorized");
         const items = (await res.json()).data || [];
-        activeGrid.innerHTML = rentingGrid.innerHTML = reservedGrid.innerHTML = isoGrid.innerHTML = '';
 
-        const buckets = { active: [], renting: [], reserved: [], iso: [] };
-
+        loadedBuckets = { active: [], renting: [], reserved: [], iso: [] };
         items.forEach(item => {
             if (item.item_type === 'wanted' || item.item_type === 'wanted_rent') {
-                buckets.iso.push(item);
+                if ((item.status || '').toLowerCase() === 'completed') return;
+                loadedBuckets.iso.push(item);
                 return;
             }
             const s = (item.status || '').toLowerCase();
             if (s === 'completed') return;
-            if (s === 'renting')        buckets.renting.push(item);
-            else if (s === 'reserved')  buckets.reserved.push(item);
-            else                        buckets.active.push(item);
+            if (s === 'renting')       loadedBuckets.renting.push(item);
+            else if (s === 'reserved') loadedBuckets.reserved.push(item);
+            else                       loadedBuckets.active.push(item);
         });
 
-        const EMPTY = '<p style="grid-column:1/-1;color:#888;">No items in this section.</p>';
-
-        [[buckets.active, activeGrid], [buckets.renting, rentingGrid], [buckets.reserved, reservedGrid]]
-            .forEach(([list, grid]) => {
-                if (list.length === 0) { grid.innerHTML = EMPTY; return; }
-                list.forEach(item => {
-                    const badge  = item.item_type === 'sale' ? 'sale' : 'rent';
-                    
-                    let imgSrc = 'https://via.placeholder.com/300x300?text=No+Image';
-                    if (item.image_url) {
-                        imgSrc = item.image_url.startsWith('http') ? item.image_url : `http://127.0.0.1:3000/uploads/${item.image_url.replace(/^\//, '')}`;
-                    }
-
-                    grid.innerHTML += `
-                        <div style="border:1px solid #eee;padding:15px;border-radius:15px;background:#fff;
-                                    position:relative;display:flex;flex-direction:column;">
-                            <span class="type-badge ${badge}">${item.item_type}</span>
-                            <div style="height:150px;background:#f5f5f7;border-radius:10px;margin-bottom:12px;overflow:hidden;">
-                                <img src="${imgSrc}" style="width:100%;height:100%;object-fit:cover;"
-                                     onerror="this.src='https://via.placeholder.com/300x300?text=No+Image'">
-                            </div>
-                            <strong style="display:block;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                                ${item.title}
-                            </strong>
-                            <span style="color:var(--primary-purple);font-weight:900;margin-bottom:10px;">
-                                $${item.display_price || 0}
-                            </span>
-                            <a href="edit-item.html?id=${item.item_id}&type=${item.item_type}"
-                               style="display:block;margin-top:auto;text-align:center;padding:8px 0;
-                                      background:var(--primary-purple);color:white;border-radius:8px;
-                                      text-decoration:none;font-weight:700;font-size:13px;">
-                                Edit
-                            </a>
-                        </div>`;
-                });
-            });
-
-        if (buckets.iso.length === 0) {
-            isoGrid.innerHTML = EMPTY;
-        } else {
-            buckets.iso.forEach(item => {
-                const isRentReq = item.item_type === 'wanted_rent';
-                const typeLabel = isRentReq ? 'RENT REQUEST' : 'BUY REQUEST';
-                const headerCls = isRentReq ? 'iso-card-header wanted-rent' : 'iso-card-header';
-                const icon      = isRentReq ? 'fa-rotate' : 'fa-magnifying-glass';
-
-                let priceHtml = '';
-                if (isRentReq) {
-                    priceHtml = `
-                        <div class="iso-price-row">
-                            <span class="iso-price-label">Daily Rent</span>
-                            <span class="iso-price-value">$${item.p_min || 0} – $${item.p_max || 0}</span>
-                        </div>
-                        <div class="iso-price-row">
-                            <span class="iso-price-label">Deposit</span>
-                            <span class="iso-price-value">$${item.p3_min || 0} – $${item.p3_max || 0}</span>
-                        </div>`;
-                } else {
-                    priceHtml = `
-                        <div class="iso-price-row">
-                            <span class="iso-price-label">Budget</span>
-                            <span class="iso-price-value">$${item.p_min || 0} – $${item.p_max || 0}</span>
-                        </div>`;
-                }
-
-                isoGrid.innerHTML += `
-                    <div class="iso-card">
-                        <div class="${headerCls}">
-                            <div class="iso-card-icon"><i class="fas ${icon}"></i></div>
-                            <span class="iso-card-type">${typeLabel}</span>
-                        </div>
-                        <div class="iso-card-body">
-                            <div class="iso-card-title">${item.title}</div>
-                            ${priceHtml}
-                        </div>
-                        <div class="iso-card-footer">
-                            <a href="edit-item.html?id=${item.item_id}&type=${item.item_type}" class="iso-card-edit">
-                                Edit
-                            </a>
-                        </div>
-                    </div>`;
-            });
-        }
-
+        renderListings('');
     } catch (e) {
         console.error(e);
         if (activeGrid) activeGrid.innerHTML = '<p style="color:red;grid-column:1/-1">Failed to load listings.</p>';
     }
 }
 
-// ═══════════════════════════════════════════════════════════
-//  History — 交易紀錄 
-// ═══════════════════════════════════════════════════════════
+function renderListings(searchQuery) {
+    const q            = (searchQuery || '').toLowerCase().trim();
+    const activeGrid   = document.getElementById('myListingsGrid');
+    const rentingGrid  = document.getElementById('myRentingGrid');
+    const reservedGrid = document.getElementById('myReservedGrid');
+    const isoGrid      = document.getElementById('myISOGrid');
+    if (!activeGrid) return;
+
+    const EMPTY = '<p style="grid-column:1/-1;color:#888;">No items in this section.</p>';
+
+    // ── 一般商品（active / renting / reserved）──
+    [[loadedBuckets.active, activeGrid], [loadedBuckets.renting, rentingGrid], [loadedBuckets.reserved, reservedGrid]]
+        .forEach(([list, grid]) => {
+            const filtered = q ? list.filter(item => item.title.toLowerCase().includes(q)) : list;
+            if (filtered.length === 0) { grid.innerHTML = EMPTY; return; }
+
+            grid.innerHTML = '';
+            filtered.forEach(item => {
+                const badge  = item.item_type === 'sale' ? 'sale' : 'rent';
+                let imgSrc   = 'https://via.placeholder.com/300x300?text=No+Image';
+                const target = item.image_url || item.first_image;
+                if (target) {
+                    imgSrc = target.startsWith('http')
+                        ? target
+                        : `http://127.0.0.1:3000/uploads/${target.replace(/^\//, '')}`;
+                }
+                grid.innerHTML += `
+                    <div style="border:1px solid #eee;padding:15px;border-radius:15px;background:#fff;
+                                position:relative;display:flex;flex-direction:column;">
+                        <span class="type-badge ${badge}">${item.item_type}</span>
+                        <div style="height:150px;background:#f5f5f7;border-radius:10px;margin-bottom:12px;overflow:hidden;">
+                            <img src="${imgSrc}" style="width:100%;height:100%;object-fit:cover;"
+                                 onerror="this.onerror=null;this.src='https://via.placeholder.com/300x300?text=No+Image';">
+                        </div>
+                        <strong style="display:block;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                            ${item.title}
+                        </strong>
+                        <span style="color:var(--primary-purple);font-weight:900;margin-bottom:10px;">
+                            $${item.display_price || 0}
+                        </span>
+                        <a href="edit-item.html?id=${item.item_id}&type=${item.item_type}"
+                           style="display:block;margin-top:auto;text-align:center;padding:8px 0;
+                                  background:var(--primary-purple);color:white;border-radius:8px;
+                                  text-decoration:none;font-weight:700;font-size:13px;">
+                            Edit
+                        </a>
+                    </div>`;
+            });
+        });
+
+    // ── ISO 商品 ──
+    const filteredISO = q
+        ? loadedBuckets.iso.filter(item => item.title.toLowerCase().includes(q))
+        : loadedBuckets.iso;
+
+    if (filteredISO.length === 0) {
+        isoGrid.innerHTML = EMPTY;
+    } else {
+        isoGrid.innerHTML = '';
+        filteredISO.forEach(item => {
+            const isRentReq = item.item_type === 'wanted_rent';
+            const typeLabel = isRentReq ? 'RENT REQUEST' : 'BUY REQUEST';
+            const headerCls = isRentReq ? 'iso-card-header wanted-rent' : 'iso-card-header';
+            const icon      = isRentReq ? 'fa-rotate' : 'fa-magnifying-glass';
+
+            let priceHtml = '';
+            if (isRentReq) {
+                priceHtml = `
+                    <div class="iso-price-row">
+                        <span class="iso-price-label">Daily Rent</span>
+                        <span class="iso-price-value">$${item.p_min || 0} – $${item.p_max || 0}</span>
+                    </div>
+                    <div class="iso-price-row">
+                        <span class="iso-price-label">Deposit</span>
+                        <span class="iso-price-value">$${item.p3_min || 0} – $${item.p3_max || 0}</span>
+                    </div>`;
+            } else {
+                priceHtml = `
+                    <div class="iso-price-row">
+                        <span class="iso-price-label">Budget</span>
+                        <span class="iso-price-value">$${item.p_min || 0} – $${item.p_max || 0}</span>
+                    </div>`;
+            }
+
+            isoGrid.innerHTML += `
+                <div class="iso-card">
+                    <div class="${headerCls}">
+                        <div class="iso-card-icon"><i class="fas ${icon}"></i></div>
+                        <span class="iso-card-type">${typeLabel}</span>
+                    </div>
+                    <div class="iso-card-body">
+                        <div class="iso-card-title">${item.title}</div>
+                        ${priceHtml}
+                    </div>
+                    <div class="iso-card-footer">
+                        <a href="edit-item.html?id=${item.item_id}&type=${item.item_type}" class="iso-card-edit">Edit</a>
+                    </div>
+                </div>`;
+        });
+    }
+}
+
+// ————— History —————
+
+let allTransactions = [];
+let currentHistoryRole = 'buyer';
 
 async function loadHistoryAndRatings() {
     const list = document.getElementById('historyList');
     if (!list) return;
-    
-    list.innerHTML = '<p>Loading history...</p>';
+    list.innerHTML = '<p>Loading...</p>';
     try {
-        const token   = localStorage.getItem('jwtToken');
-        const res     = await fetch(`${BASE_USER_URL}/${currentUserId}/ratings`, {
+        const token = localStorage.getItem('jwtToken');
+        const res   = await fetch(`${BASE_USER_URL}/${currentUserId}/transactions`, {
             headers: { 'Authorization': `jwt ${token}` }
         });
-        
-        const responseData = await res.json();
-        const ratings = responseData.data || []; 
-        
-        list.innerHTML = '';
-
-        if (ratings.length === 0) {
-            list.innerHTML = '<p style="color:#888;">No transaction history yet.</p>';
-            return;
-        }
-        
-        ratings.forEach(r => {
-            const stars = '⭐'.repeat(r.score) + '☆'.repeat(5 - r.score);
-            list.insertAdjacentHTML('beforeend', `
-                <div style="background:#fff;border:1px solid #eee;border-radius:12px;
-                            padding:20px;margin-bottom:15px;box-shadow:0 2px 8px rgba(0,0,0,0.03);">
-                    <div style="display:flex;justify-content:space-between;align-items:center;
-                                border-bottom:1px solid #f5f5f5;padding-bottom:10px;margin-bottom:10px;">
-                        <div style="display:flex;align-items:center;gap:10px;">
-                            <div style="width:35px;height:35px;background:#8367C7;color:white;border-radius:50%;
-                                        display:flex;align-items:center;justify-content:center;font-weight:bold;">
-                                ${r.rater_name ? r.rater_name.charAt(0).toUpperCase() : 'U'}
-                            </div>
-                            <div>
-                                <div style="font-weight:900;color:#333;font-size:14px;">${r.rater_name || 'Anonymous User'}</div>
-                                <div style="font-size:12px;color:#888;">${r.rating_time ? new Date(r.rating_time).toLocaleDateString() : ''}</div>
-                            </div>
-                        </div>
-                        <div style="color:#FF9800;font-size:16px;letter-spacing:2px;">${stars}</div>
-                    </div>
-                    <div style="color:#555;font-size:14px;line-height:1.5;padding:5px 0;">
-                        "${r.comment || 'No comment provided.'}"
-                    </div>
-                </div>`);
-        });
+        if (!res.ok) throw new Error("Unauthorized");
+        allTransactions = (await res.json()).data || [];
+        renderHistory('buyer');
     } catch (e) {
-        list.innerHTML = '<p style="color:red;">Failed to load history.</p>';
         console.error(e);
+        if (list) list.innerHTML = '<p style="color:red;">Failed to load history.</p>';
     }
 }
 
-// ═══════════════════════════════════════════════════════════
-//  Settings — 儲存設定
-// ═══════════════════════════════════════════════════════════
+window.switchHistoryRole = function(role) {
+    currentHistoryRole = role;
+    const active   = 'background:var(--primary-purple);color:white;border:none;';
+    const inactive = 'background:white;color:#666;border:1px solid #ccc;';
+    document.getElementById('historyBuyerBtn').style.cssText  += role === 'buyer'  ? active : inactive;
+    document.getElementById('historySellerBtn').style.cssText += role === 'seller' ? active : inactive;
+    renderHistory(role);
+};
+
+function renderHistory(role) {
+    const list = document.getElementById('historyList');
+    const filtered = allTransactions.filter(t =>
+        role === 'buyer' ? String(t.buyer_id) === String(currentUserId)
+                         : String(t.seller_id) === String(currentUserId)
+    );
+
+    if (filtered.length === 0) {
+        list.innerHTML = '<p style="color:#888;">No transactions in this category.</p>';
+        return;
+    }
+
+    const typeBadge = {
+        sale:     { label: 'BUY',      bg: '#7c3aed', color: '#fff' },
+        giveaway: { label: 'GIVEAWAY', bg: '#16a34a', color: '#fff' },
+        rent:     { label: 'RENT',     bg: '#2563eb', color: '#fff' },
+        wanted:   { label: 'ISO',      bg: '#ea580c', color: '#fff' }
+    };
+    const statusBadge = {
+        pending:   { label: 'Pending',   color: '#888'   },
+        confirmed: { label: 'Confirmed', color: '#2563eb' },
+        completed: { label: 'Completed', color: '#16a34a' },
+        cancelled: { label: 'Cancelled', color: '#dc2626' }
+    };
+
+    list.innerHTML = filtered.map(t => {
+        const tb  = typeBadge[t.transaction_type]  || { label: t.transaction_type, bg: '#aaa', color: '#fff' };
+        const sb  = statusBadge[t.status] || { label: t.status, color: '#888' };
+        const otherName = role === 'buyer' ? t.seller_name : t.buyer_name;
+        const otherLabel = role === 'buyer' ? 'Seller' : 'Buyer';
+        const date = t.created_at ? new Date(t.created_at).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' }) : '';
+        const price = Number(t.final_price) > 0 ? `$${Number(t.final_price).toLocaleString()}` : (t.transaction_type === 'giveaway' ? 'FREE' : '—');
+
+        const canReview = t.status === 'completed' && !t.has_reviewed;
+        const otherUserId = role === 'buyer' ? t.seller_id : t.buyer_id;
+
+        return `
+        <div style="background:#fff;border:1px solid #eee;border-radius:14px;padding:18px 20px;
+                    margin-bottom:14px;box-shadow:0 2px 8px rgba(0,0,0,0.04);">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;">
+                <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;">
+                    <span style="background:${tb.bg};color:${tb.color};font-size:11px;font-weight:800;
+                                 padding:3px 10px;border-radius:20px;white-space:nowrap;">${tb.label}</span>
+                    <span style="font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                        ${t.item_name || 'Unknown Item'}
+                    </span>
+                </div>
+                <span style="color:${sb.color};font-weight:700;font-size:13px;white-space:nowrap;">● ${sb.label}</span>
+            </div>
+            <div style="margin-top:8px;font-size:13px;color:#666;display:flex;gap:20px;flex-wrap:wrap;">
+                <span>${otherLabel}: <strong>${otherName || 'Unknown'}</strong></span>
+                <span>${price}</span>
+                <span style="margin-left:auto;color:#aaa;">${date}</span>
+            </div>
+            ${canReview ? `
+            <div style="margin-top:12px;text-align:right;">
+                <button onclick="openReviewModal(${t.transaction_id}, ${otherUserId}, '${(otherName||'').replace(/'/g,"\\'")}', '${(t.item_name||'').replace(/'/g,"\\'")}', '${role}')"
+                    style="padding:7px 18px;background:var(--primary-purple);color:white;border:none;
+                           border-radius:8px;cursor:pointer;font-weight:700;font-size:13px;">
+                    Leave a Review
+                </button>
+            </div>` : (t.status === 'completed' ? `
+            <div style="margin-top:10px;text-align:right;">
+                <span style="font-size:12px;color:#27ae60;font-weight:700;">✓ Reviewed</span>
+            </div>` : '')}
+        </div>`;
+    }).join('');
+}
+
+// ————— Reviews —————
+
+let allReviews = [];
+
+async function loadReviews() {
+    const list = document.getElementById('reviewsList');
+    if (!list) return;
+    list.innerHTML = '<p>Loading...</p>';
+    try {
+        const token = localStorage.getItem('jwtToken');
+        const res   = await fetch(`${BASE_USER_URL}/${currentUserId}/reviews`, {
+            headers: { 'Authorization': `jwt ${token}` }
+        });
+        if (!res.ok) throw new Error("Unauthorized");
+        allReviews = (await res.json()).data || [];
+        renderReviews('buyer');
+    } catch (e) {
+        console.error(e);
+        if (list) list.innerHTML = '<p style="color:red;">Failed to load reviews.</p>';
+    }
+}
+
+window.switchReviewRole = function(role) {
+    const active   = 'background:var(--primary-purple);color:white;border:none;';
+    const inactive = 'background:white;color:#666;border:1px solid #ccc;';
+    document.getElementById('reviewBuyerBtn').style.cssText  += role === 'buyer'  ? active : inactive;
+    document.getElementById('reviewSellerBtn').style.cssText += role === 'seller' ? active : inactive;
+    renderReviews(role);
+};
+
+function renderReviews(role) {
+    const list = document.getElementById('reviewsList');
+    const filtered = allReviews.filter(r => r.my_role === role);
+
+    if (filtered.length === 0) {
+        list.innerHTML = '<p style="color:#888;">No reviews in this category yet.</p>';
+        return;
+    }
+
+    list.innerHTML = filtered.map(r => {
+        const stars = Array.from({length: 5}, (_, i) =>
+            `<span style="color:${i < r.score ? '#FF9800' : '#ddd'};font-size:18px;">★</span>`
+        ).join('');
+        const date  = r.rating_time ? new Date(r.rating_time).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' }) : '';
+        const initial = (r.rater_name || 'U').charAt(0).toUpperCase();
+
+        return `
+        <div style="background:#fff;border:1px solid #eee;border-radius:14px;padding:18px 20px;
+                    margin-bottom:14px;box-shadow:0 2px 8px rgba(0,0,0,0.04);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <div style="width:36px;height:36px;background:#8367C7;color:white;border-radius:50%;
+                                display:flex;align-items:center;justify-content:center;font-weight:bold;flex-shrink:0;">
+                        ${initial}
+                    </div>
+                    <div>
+                        <div style="font-weight:800;font-size:14px;">${r.rater_name || 'Anonymous'}</div>
+                        <div style="font-size:11px;color:#aaa;">${r.item_name || ''} · ${date}</div>
+                    </div>
+                </div>
+                <div>${stars}</div>
+            </div>
+            <div style="font-size:13px;color:#555;line-height:1.6;padding:8px 10px;
+                        background:#fafafa;border-radius:8px;font-style:italic;">
+                "${r.comment || 'No comment provided.'}"
+            </div>
+        </div>`;
+    }).join('');
+}
+
+// ————— Settings —————
 
 window.saveSettings = async function() {
     const nickname = document.getElementById('setNickname') ? document.getElementById('setNickname').value : '';
@@ -396,14 +607,12 @@ window.saveSettings = async function() {
     }
 }
 
-// ═══════════════════════════════════════════════════════════
-//  Chat — 內部 helpers
-// ═══════════════════════════════════════════════════════════
+// ————— Chat —————
 
 async function reloadCurrentChat() {
     if (!activeChatroomId || !activeRoomData) return;
     const token = localStorage.getItem('jwtToken');
-    const res   = await fetch(`${BASE_URL}/chatroom/${activeChatroomId}/messages`, {
+    const res   = await fetch(`${BASE_URL}/chatroom/${activeChatroomId}/messages?userId=${currentUserId}`, {
         headers: { 'Authorization': `jwt ${token}` }
     });
     const data = await res.json();
@@ -538,51 +747,100 @@ function openImageLightbox(src) {
     document.getElementById('imgLightbox').style.display = 'flex';
 }
 
-// ═══════════════════════════════════════════════════════════
-//  Chat — 載入聊天室列表
-// ═══════════════════════════════════════════════════════════
-
 async function loadChatrooms() {
     const token = localStorage.getItem('jwtToken');
-    const res   = await fetch(`${BASE_URL}/chatroom/list/${currentUserId}`, {
-        headers: { 'Authorization': `jwt ${token}` }
-    });
-    const data  = await res.json();
-    loadedRooms = Array.isArray(data) ? data : (data.data || []);
 
+    const [roomsRes, unreadRes] = await Promise.all([
+        fetch(`${BASE_URL}/chatroom/list/${currentUserId}`, {
+            headers: { 'Authorization': `jwt ${token}` }
+        }),
+        fetch(`${BASE_URL}/message/unread/${currentUserId}`, {
+            headers: { 'Authorization': `jwt ${token}` }
+        })
+    ]);
+
+    if (!roomsRes.ok) throw new Error("Unauthorized");
+    const roomsData = await roomsRes.json();
+    loadedRooms = Array.isArray(roomsData) ? roomsData : (roomsData.data || []);
+
+    const unreadMap = {};
+    if (unreadRes.ok) {
+        const unreadData = await unreadRes.json();
+        const list = Array.isArray(unreadData) ? unreadData : (unreadData.data || []);
+        list.forEach(r => { unreadMap[r.chatroom_id] = r.unread_count; });
+    }
+
+    renderChatList(unreadMap);
+}
+
+function renderChatList(unreadMap = {}) {
     const chatList = document.getElementById('chatList');
     chatList.innerHTML = '';
     if (loadedRooms.length === 0) {
         chatList.innerHTML = '<p style="padding:15px;color:#888;font-size:13px;">No conversations yet.</p>';
         return;
     }
-    loadedRooms.forEach(room => {
+
+    const searchVal = (document.getElementById('profileSearch')?.value || '').toLowerCase();
+
+    const filtered = searchVal
+        ? loadedRooms.filter(room => {
+            const nick = room.seller_id == currentUserId
+                ? (room.buyer_nickname  || '')
+                : (room.seller_nickname || '');
+            return nick.toLowerCase().includes(searchVal);
+        })
+        : loadedRooms;
+
+    filtered.forEach(room => {
         const nick = room.seller_id == currentUserId
             ? (room.buyer_nickname  || `User #${room.buyer_id}`)
             : (room.seller_nickname || `User #${room.seller_id}`);
+        const avatar = room.seller_id == currentUserId
+            ? room.buyer_avatar
+            : room.seller_avatar;
+
+        const unread = unreadMap[room.chatroom_id] || 0;
 
         const div = document.createElement('div');
         div.className          = 'chat-user';
         div.dataset.chatroomId = room.chatroom_id;
+
+        const avatarHtml = avatar
+            ? `<img src="${avatar}" alt="${nick}"
+                    style="width:40px;height:40px;border-radius:50%;object-fit:cover;
+                           margin-right:10px;flex-shrink:0;"
+                    onerror="this.onerror=null;this.style.display='none';this.nextElementSibling.style.display='flex';">
+               <div style="display:none;width:40px;height:40px;border-radius:50%;background:#8367C7;
+                           color:white;align-items:center;justify-content:center;font-weight:bold;
+                           margin-right:10px;flex-shrink:0;">
+                   ${nick.charAt(0).toUpperCase()}
+               </div>`
+            : `<div style="width:40px;height:40px;border-radius:50%;background:#8367C7;color:white;
+                           display:flex;align-items:center;justify-content:center;font-weight:bold;
+                           margin-right:10px;flex-shrink:0;">
+                   ${nick.charAt(0).toUpperCase()}
+               </div>`;
+
+        const unreadBadge = unread > 0
+            ? `<span style="background:#e74c3c;color:white;border-radius:50%;font-size:11px;
+                             font-weight:700;padding:1px 6px;min-width:18px;text-align:center;
+                             margin-left:auto;flex-shrink:0;">${unread}</span>`
+            : '';
+
         div.innerHTML = `
-            <div style="width:40px;height:40px;border-radius:50%;background:#8367C7;color:white;
-                display:flex;align-items:center;justify-content:center;font-weight:bold;
-                margin-right:10px;flex-shrink:0;">
-                ${nick.charAt(0).toUpperCase()}
-            </div>
-            <div style="overflow:hidden;">
+            ${avatarHtml}
+            <div style="overflow:hidden;flex:1;min-width:0;">
                 <div style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                     ${nick}
                 </div>
-            </div>`;
+            </div>
+            ${unreadBadge}`;
+
         div.addEventListener('click', () => openChatroom(room));
         chatList.appendChild(div);
     });
 }
-
-// ═══════════════════════════════════════════════════════════
-//  Chat — 開啟聊天室
-// ═══════════════════════════════════════════════════════════
 
 async function openChatroom(room) {
     removeVirtualChatroomEntry();
@@ -594,34 +852,50 @@ async function openChatroom(room) {
     document.querySelectorAll('.chat-user').forEach(el =>
         el.classList.toggle('active', el.dataset.chatroomId == room.chatroom_id));
 
-    // 判斷對方是誰 (要檢舉的對象)
-    const isSeller = room.seller_id == currentUserId;
-    const targetUserId = isSeller ? room.buyer_id : room.seller_id;
-    const nick = isSeller
+    const isCurrentUserSeller = room.seller_id == currentUserId;
+    const nick     = isCurrentUserSeller
         ? (room.buyer_nickname  || `User #${room.buyer_id}`)
         : (room.seller_nickname || `User #${room.seller_id}`);
-        
-    // 🌟 修正2：呼叫 openReportModal，並且傳入對方 ID
+    const otherId  = isCurrentUserSeller ? room.buyer_id : room.seller_id;
+
+    // 🌟 完美融合：隊友的 TradeBadge + 你的 Report 按鈕 + 點擊名字跳轉主頁！
     document.getElementById('hubChatHeader').innerHTML = `
-        <div style="display:flex; justify-content:space-between; width:100%; align-items:center;">
-            <div><strong>${nick}</strong></div>
-            <button onclick="openReportModal(${targetUserId})" 
-                    style="background:#ff4d4f; color:white; border:none; padding:6px 12px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:12px; transition:0.2s;">
-                <i class="fas fa-exclamation-triangle"></i> Report
-            </button>
+        <div style="display:flex;justify-content:space-between;align-items:center;width:100%;">
+            <div>
+                <a href="user_profile.html?id=${otherId}"
+                   style="font-weight:700;color:inherit;text-decoration:none;"
+                   onmouseover="this.style.textDecoration='underline'"
+                   onmouseout="this.style.textDecoration='none'">${nick}</a>
+            </div>
+            <div style="display:flex; align-items:center; gap: 10px;">
+                <div id="chatHeaderTradeBadge"></div>
+                <button onclick="openReportModal(${otherId})" 
+                        style="background:#ff4d4f; color:white; border:none; padding:6px 12px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:12px; transition:0.2s;">
+                    <i class="fas fa-exclamation-triangle"></i> Report
+                </button>
+            </div>
         </div>`;
 
     const token = localStorage.getItem('jwtToken');
-    const res   = await fetch(`${BASE_URL}/chatroom/${room.chatroom_id}/messages`, {
+    const res   = await fetch(`${BASE_URL}/chatroom/${room.chatroom_id}/messages?userId=${currentUserId}`, {
         headers: { 'Authorization': `jwt ${token}` }
     });
     const data = await res.json();
     renderMessages(Array.isArray(data) ? data : (data.data || []), room);
-}
 
-// ═══════════════════════════════════════════════════════════
-//  Chat — 渲染訊息
-// ═══════════════════════════════════════════════════════════
+    try {
+        const unreadRes = await fetch(`${BASE_URL}/message/unread/${currentUserId}`, {
+            headers: { 'Authorization': `jwt ${token}` }
+        });
+        if (unreadRes.ok) {
+            const unreadData = await unreadRes.json();
+            const list = Array.isArray(unreadData) ? unreadData : (unreadData.data || []);
+            const unreadMap = {};
+            list.forEach(r => { unreadMap[r.chatroom_id] = r.unread_count; });
+            renderChatList(unreadMap);
+        }
+    } catch (e) { /* non-critical */ }
+}
 
 function renderMessages(msgs, room) {
     const body       = document.getElementById('hubChatBody');
@@ -629,7 +903,7 @@ function renderMessages(msgs, room) {
     body.innerHTML = '';
     if (noticeArea) noticeArea.innerHTML = '';
 
-    let latestReserve = null;
+    activeReserves = [];   // 重置進行中交易清單
 
     msgs.forEach(msg => {
         const isMe = msg.sender_id == currentUserId;
@@ -640,7 +914,21 @@ function renderMessages(msgs, room) {
             return;
         }
 
-        if (msg.message_type === 'reserve_request') { latestReserve = msg; return; }
+        if (msg.message_type === 'reserve_request') {
+            const d = JSON.parse(msg.message_content || '{}');
+            const terminated = ['withdrawn', 'declined', 'transaction_cancelled'];
+            if (terminated.includes(d.status)) {
+                body.appendChild(buildReserveStatusMessage(d));
+            } else if (d.status === 'transaction_completed') {
+                const dismissed = JSON.parse(localStorage.getItem('dismissedCompleteCards') || '[]');
+                if (!dismissed.includes(String(msg.message_id))) {
+                    activeReserves.push(msg);
+                }
+            } else {
+                activeReserves.push(msg);
+            }
+            return;
+        }
 
         const wrapper = document.createElement('div');
         wrapper.className = `msg-wrapper ${isMe ? 'me' : 'other'}`;
@@ -649,8 +937,17 @@ function renderMessages(msgs, room) {
 
         if (msg.message_type === 'image') {
             const img = document.createElement('img');
-            img.src = msg.message_content;
-            img.alt = 'image';
+            let imgSrc = msg.message_content;
+            if (imgSrc && !imgSrc.startsWith('http')) {
+                imgSrc = `http://127.0.0.1:3000/uploads/${imgSrc.replace(/^\/?(uploads\/)?/, '')}`;
+            }
+            img.src = imgSrc;
+            img.alt = 'Shared Image';
+            img.style.maxWidth   = '100%';
+            img.style.maxHeight  = '200px';
+            img.style.borderRadius = '8px';
+            img.style.cursor     = 'zoom-in';
+            img.style.marginTop  = '5px';
             img.addEventListener('click', () => openImageLightbox(img.src));
             bubble.appendChild(img);
         } else {
@@ -664,10 +961,108 @@ function renderMessages(msgs, room) {
         body.appendChild(buildItemContextCard(pendingItemContext));
     }
 
-    if (latestReserve && noticeArea) noticeArea.appendChild(buildReserveCard(latestReserve, room));
+    renderTradeArea(activeReserves, room);
 
     body.scrollTop = body.scrollHeight;
 }
+
+// ── 渲染交易區（徽章 + 卡片）────────────────────────────────
+function renderTradeArea(reserves, room) {
+    const noticeArea = document.getElementById('hubReserveNotice');
+    const badge      = document.getElementById('chatHeaderTradeBadge');
+    if (!noticeArea) return;
+
+    noticeArea.innerHTML = '';
+
+    if (reserves.length === 0) {
+        if (badge) badge.innerHTML = '';
+        return;
+    }
+
+    if (reserves.length === 1) {
+        if (badge) badge.innerHTML = '';
+    } else {
+        if (badge) {
+            badge.innerHTML = `
+                <button onclick="toggleTradeDropdown()"
+                    style="background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.5);
+                           color:white;padding:4px 12px;border-radius:20px;cursor:pointer;
+                           font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;
+                           white-space:nowrap;">
+                    <span style="background:white;color:var(--primary-purple);border-radius:50%;
+                                 width:18px;height:18px;display:inline-flex;align-items:center;
+                                 justify-content:center;font-size:11px;font-weight:900;flex-shrink:0;">
+                        ${reserves.length}
+                    </span>
+                    Active Trades ▾
+                </button>`;
+        }
+    }
+
+    noticeArea.appendChild(buildReserveCard(reserves[0], room));
+}
+
+// ── 切換下拉清單 ──────────────────────────────────────────────
+window.toggleTradeDropdown = function() {
+    const noticeArea = document.getElementById('hubReserveNotice');
+    if (!noticeArea || !activeRoomData) return;
+
+    if (document.getElementById('tradeDropdown')) {
+        noticeArea.innerHTML = '';
+        if (activeReserves.length > 0) {
+            noticeArea.appendChild(buildReserveCard(activeReserves[0], activeRoomData));
+        }
+        return;
+    }
+
+    const statusMeta = {
+        pending:              { icon: '⏳', label: 'Pending',    color: '#F2994A' },
+        accepted:             { icon: '✅', label: 'Accepted',   color: '#27AE60' },
+        rental_started:       { icon: '🔑', label: 'Renting',    color: '#2F80ED' },
+        transaction_completed:{ icon: '🎉', label: 'Completed',  color: '#27AE60' }
+    };
+
+    const dropdown = document.createElement('div');
+    dropdown.id = 'tradeDropdown';
+    dropdown.style.cssText = `
+        background:white;border-bottom:2px solid #e0d7f5;
+        box-shadow:0 4px 12px rgba(131,103,199,0.1);`;
+
+    dropdown.innerHTML = `
+        <div style="padding:10px 16px 6px;font-size:11px;color:#aaa;font-weight:700;letter-spacing:0.8px;">
+            SELECT A TRADE TO MANAGE
+        </div>
+        ${activeReserves.map((msg, i) => {
+            const d = JSON.parse(msg.message_content || '{}');
+            const s = statusMeta[d.status] || { icon: '📋', label: d.status || '—', color: '#888' };
+            return `
+                <div onclick="selectTrade(${i})"
+                     style="padding:11px 16px;cursor:pointer;display:flex;justify-content:space-between;
+                            align-items:center;border-top:1px solid #f5f0ff;transition:background 0.15s;"
+                     onmouseover="this.style.background='#f5f0ff'"
+                     onmouseout="this.style.background=''">
+                    <span style="font-weight:700;font-size:13px;color:#333;
+                                 overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px;">
+                        ${d.item_title || 'Unknown Item'}
+                    </span>
+                    <span style="font-size:12px;color:${s.color};font-weight:700;
+                                 white-space:nowrap;margin-left:10px;">
+                        ${s.icon} ${s.label}
+                    </span>
+                </div>`;
+        }).join('')}`;
+
+    noticeArea.innerHTML = '';
+    noticeArea.appendChild(dropdown);
+};
+
+window.selectTrade = function(idx) {
+    if (!activeRoomData || !activeReserves[idx]) return;
+    const noticeArea = document.getElementById('hubReserveNotice');
+    if (!noticeArea) return;
+    noticeArea.innerHTML = '';
+    noticeArea.appendChild(buildReserveCard(activeReserves[idx], activeRoomData));
+};
 
 function buildItemContextCard(d) {
     const div = document.createElement('div');
@@ -685,10 +1080,6 @@ function buildItemContextCard(d) {
         </a>`;
     return div;
 }
-
-// ═══════════════════════════════════════════════════════════
-//  Chat — 從商品頁跳轉時開啟聊天室
-// ═══════════════════════════════════════════════════════════
 
 async function openOrCreateChatFromItem(context) {
     const existing = loadedRooms.find(r =>
@@ -731,27 +1122,29 @@ async function openOrCreateChatFromItem(context) {
 }
 
 function buildChatHeaderHtml(context) {
-    // 🌟 修正3：抓取正確的目標 ID，讓跳轉過來的虛擬聊天室也能打開 Report 視窗！
     const targetUserId = context.seller_id;
+    // 🌟 完美融合：名字超連結 + TradeBadge + Report 按鈕！
     return `
-        <div style="display:flex; justify-content:space-between; width:100%; align-items:center;">
+        <div style="display:flex;justify-content:space-between;align-items:center;width:100%;">
             <div>
-                <strong>${context.seller_name || 'User'}</strong>
+                <a href="user_profile.html?id=${targetUserId}"
+                   style="font-weight:700;color:inherit;text-decoration:none;"
+                   onmouseover="this.style.textDecoration='underline'"
+                   onmouseout="this.style.textDecoration='none'">${context.seller_name || 'User'}</a>
                 <a href="item_detail.html?id=${context.item_id}&type=${context.item_type}"
-                   style="display:block;font-size:11px;color:var(--primary-purple);text-decoration:none;margin-top:2px;">
+                   style="display:block;font-size:11px;color:rgba(255,255,255,0.8);text-decoration:none;margin-top:2px;">
                     📦 ${context.item_title}${context.item_price ? '  ·  ' + context.item_price : ''}
                 </a>
             </div>
-            <button onclick="openReportModal(${targetUserId})" 
-                    style="background:#ff4d4f; color:white; border:none; padding:6px 12px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:12px; transition:0.2s;">
-                <i class="fas fa-exclamation-triangle"></i> Report
-            </button>
+            <div style="display:flex; align-items:center; gap: 10px;">
+                <div id="chatHeaderTradeBadge"></div>
+                <button onclick="openReportModal(${targetUserId})" 
+                        style="background:#ff4d4f; color:white; border:none; padding:6px 12px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:12px; transition:0.2s;">
+                    <i class="fas fa-exclamation-triangle"></i> Report
+                </button>
+            </div>
         </div>`;
 }
-
-// ═══════════════════════════════════════════════════════════
-//  Chat — 發送訊息
-// ═══════════════════════════════════════════════════════════
 
 window.sendChatMessage = async function() {
     if (pendingImageFile) { await sendPendingImage(); return; }
@@ -802,39 +1195,142 @@ window.uploadChatPhoto = async function(input) {
     } catch (err) { console.error('uploadChatPhoto error:', err); }
 };
 
-// ═══════════════════════════════════════════════════════════
-//  Reserve — 申請卡片 & 回應
-// ═══════════════════════════════════════════════════════════
+function buildReserveStatusMessage(data) {
+    const textMap = {
+        withdrawn:              'Reserve request was withdrawn.',
+        declined:               'Reserve request was declined.',
+        transaction_cancelled:  `Transaction was cancelled by ${data.cancelled_by_name || 'a party'}.`,
+        transaction_completed:  'Transaction completed ✓'
+    };
+    const text = textMap[data.status] || data.status;
+
+    const div = document.createElement('div');
+    div.style.cssText = 'text-align:center;padding:6px 0;margin:6px 0;';
+    div.innerHTML = `
+        <span style="display:inline-block;background:#f0f0f0;border-radius:20px;
+                     padding:7px 16px;font-size:12px;color:#888;">${text}</span>`;
+    return div;
+}
 
 function buildReserveCard(msg, room) {
-    const data     = JSON.parse(msg.message_content || '{}');
-    const isSeller = currentUserId == room.seller_id;
+    const data    = JSON.parse(msg.message_content || '{}');
+    const isISO   = data.item_type === 'wanted' || data.item_type === 'wanted_rent';
+    const isSeller = isISO
+        ? String(currentUserId) !== String(data.iso_poster_id)
+        : String(currentUserId) !== String(data.buyer_id);
+    if (data.status === 'transaction_completed') {
+        const card = document.createElement('div');
+        card.id    = `reserve-card-${msg.message_id}`;
+        card.style.cssText = 'background:#f0faf4;border-bottom:2px solid #b7eacb;padding:14px 20px;width:100%;text-align:center;';
+        card.innerHTML = `
+            <div style="font-size:22px;margin-bottom:6px;">✅</div>
+            <div style="font-weight:700;font-size:14px;color:#219150;margin-bottom:4px;">Transaction Complete!</div>
+            <div style="font-size:12px;color:#555;margin-bottom:12px;">
+                Head to your <strong>transaction history</strong> to leave a review for the other party.
+            </div>
+            <button type="button" onclick="dismissCompleteCard(${msg.message_id})"
+                style="padding:8px 24px;border:none;border-radius:10px;
+                       background:var(--primary-purple);color:white;cursor:pointer;font-weight:700;font-size:13px;">
+                Got it
+            </button>`;
+        return card;
+    }
+
+    if (data.status === 'rental_started') {
+        const card = document.createElement('div');
+        card.id    = `reserve-card-${msg.message_id}`;
+        card.style.cssText = 'background:#e8f4fd;border-bottom:2px solid #93c5fd;padding:10px 20px;width:100%;';
+        card.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:12px;color:#2563eb;font-weight:700;">🔑 Rental in Progress</span>
+                <button type="button" onclick="toggleReserveCard(this)"
+                        style="background:none;border:none;cursor:pointer;color:#aaa;font-size:16px;">▲</button>
+            </div>
+            <div class="reserve-card-body">
+                <div style="font-weight:700;margin:6px 0;font-size:14px;">
+                    <a href="item_detail.html?id=${data.item_id}&type=${data.item_type}"
+                       style="color:#333;text-decoration:none;">${data.item_title}</a>
+                </div>
+                <div style="font-size:12px;color:#555;margin-top:4px;line-height:1.6;">
+                    ${isSeller
+                        ? `Item is being rented. Click <strong>"Rental Complete"</strong> once the item is returned.`
+                        : `Item is being rented. Remember to return it on time.<br>
+                           <span style="color:#888;">The seller will confirm once the item is returned.</span>`}
+                </div>
+                ${isSeller ? `
+                <div style="margin-top:10px;">
+                    <button type="button" onclick="completeRental(${msg.message_id})"
+                        style="width:100%;padding:8px;border:none;border-radius:8px;
+                               background:#27AE60;color:white;cursor:pointer;font-weight:700;">
+                        Rental Complete ✓
+                    </button>
+                </div>` : ''}
+            </div>`;
+        return card;
+    }
+
     const status   = data.status || 'pending';
 
     const badge = {
         pending:   '<span style="color:#F2994A;font-weight:700;">⏳ Pending</span>',
-        accepted:  '<span style="color:#27AE60;font-weight:700;">✅ Accepted</span>',
         declined:  '<span style="color:#828282;font-weight:700;">❌ Declined</span>',
         withdrawn: '<span style="color:#828282;font-weight:700;">↩ Withdrawn</span>'
     }[status] || '';
 
     let actions = '';
     if (status === 'pending') {
-        actions = isSeller
-            ? `<div style="display:flex;gap:8px;margin-top:10px;">
-                   <button type="button" onclick="respondReserve(${msg.message_id},'decline')"
-                       style="flex:1;padding:8px;border:1px solid #ccc;border-radius:8px;background:white;cursor:pointer;font-weight:700;color:#666;">
-                       Decline
-                   </button>
-                   <button type="button" onclick="respondReserve(${msg.message_id},'accept')"
-                       style="flex:1;padding:8px;border:none;border-radius:8px;background:var(--primary-purple);color:white;cursor:pointer;font-weight:700;">
-                       Accept ✓
-                   </button>
-               </div>`
-            : `<button type="button" onclick="respondReserve(${msg.message_id},'withdraw')"
-                   style="width:100%;margin-top:10px;padding:8px;border:1px solid #ccc;border-radius:8px;background:white;cursor:pointer;color:#666;font-weight:700;">
-                   ↩ Withdraw Request
+        if (isISO) {
+            actions = !isSeller
+                ? `<div style="display:flex;gap:8px;margin-top:10px;">
+                       <button type="button" onclick="respondReserve(${msg.message_id},'decline')"
+                           style="flex:1;padding:8px;border:1px solid #ccc;border-radius:8px;background:white;cursor:pointer;font-weight:700;color:#666;">
+                           Decline
+                       </button>
+                       <button type="button" onclick="respondReserve(${msg.message_id},'accept')"
+                           style="flex:1;padding:8px;border:none;border-radius:8px;background:var(--primary-purple);color:white;cursor:pointer;font-weight:700;">
+                           Accept ✓
+                       </button>
+                   </div>`
+                : `<button type="button" onclick="respondReserve(${msg.message_id},'withdraw')"
+                       style="width:100%;margin-top:10px;padding:8px;border:1px solid #ccc;border-radius:8px;background:white;cursor:pointer;color:#666;font-weight:700;">
+                       ↩ Withdraw Offer
+                   </button>`;
+        } else {
+            actions = isSeller
+                ? `<div style="display:flex;gap:8px;margin-top:10px;">
+                       <button type="button" onclick="respondReserve(${msg.message_id},'decline')"
+                           style="flex:1;padding:8px;border:1px solid #ccc;border-radius:8px;background:white;cursor:pointer;font-weight:700;color:#666;">
+                           Decline
+                       </button>
+                       <button type="button" onclick="respondReserve(${msg.message_id},'accept')"
+                           style="flex:1;padding:8px;border:none;border-radius:8px;background:var(--primary-purple);color:white;cursor:pointer;font-weight:700;">
+                           Accept ✓
+                       </button>
+                   </div>`
+                : `<button type="button" onclick="respondReserve(${msg.message_id},'withdraw')"
+                       style="width:100%;margin-top:10px;padding:8px;border:1px solid #ccc;border-radius:8px;background:white;cursor:pointer;color:#666;font-weight:700;">
+                       ↩ Withdraw Request
+                   </button>`;
+        }
+    } else if (status === 'accepted') {
+        const isRentType = data.item_type === 'rent' || data.item_type === 'wanted_rent';
+        const primaryBtn = isRentType
+            ? `<button type="button" onclick="confirmRentalStart(${msg.message_id})"
+                   style="flex:1;padding:8px;border:none;border-radius:8px;background:var(--primary-purple);color:white;cursor:pointer;font-weight:700;">
+                   Confirm Rental ✓
+               </button>`
+            : `<button type="button" onclick="completeTransaction(${msg.message_id})"
+                   style="flex:1;padding:8px;border:none;border-radius:8px;background:#27AE60;color:white;cursor:pointer;font-weight:700;">
+                   Mark as Complete ✓
                </button>`;
+
+        actions = `<div style="display:flex;gap:8px;margin-top:10px;">
+            <button type="button" onclick="cancelTransaction(${msg.message_id})"
+                style="flex:1;padding:8px;border:1px solid #ccc;border-radius:8px;background:white;cursor:pointer;color:#666;font-weight:700;">
+                Cancel Transaction
+            </button>
+            ${!isSeller ? primaryBtn : ''}
+        </div>`;
     }
 
     const card = document.createElement('div');
@@ -842,7 +1338,7 @@ function buildReserveCard(msg, room) {
     card.style.cssText = 'background:#faf8ff;border-bottom:2px solid #e0d7f5;padding:10px 20px;width:100%;';
     card.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-size:12px;color:#888;">📦 Reserve Request</span>
+            <span style="font-size:12px;color:#888;">Reserve Request</span>
             <button type="button" onclick="toggleReserveCard(this)"
                     style="background:none;border:none;cursor:pointer;color:#aaa;font-size:16px;">▲</button>
         </div>
@@ -851,9 +1347,34 @@ function buildReserveCard(msg, room) {
                 <a href="item_detail.html?id=${data.item_id}&type=${data.item_type}"
                    style="color:#333;text-decoration:none;">${data.item_title}</a>
             </div>
-            <div style="font-size:12px;color:#555;">
-                ${isSeller ? `<strong>${data.buyer_name}</strong> wants to reserve this item.`
-                           : `You sent a reserve request for this item.`}
+            <div style="font-size:12px;color:#555;margin-top:4px;">
+                ${status === 'accepted'
+                    ? (isISO
+                        ? (!isSeller
+                            ? (data.item_type === 'wanted_rent'
+                                ? `Offer accepted! Meet up to receive the item. Click <strong>"Confirm Rental"</strong> once received.`
+                                : `Offer accepted! Meet up on campus. Click <strong>"Mark as Complete"</strong> when done.`)
+                            : (data.item_type === 'wanted_rent'
+                                ? `Offer accepted! Hand over the item on campus. The renter will confirm receipt to start the rental.<br>
+                                   <span style="color:#888;">Use "Cancel Transaction" if the deal falls through.</span>`
+                                : `Offer accepted! Meet up on campus to complete the transaction.<br>
+                                   <span style="color:#888;">The buyer will mark complete when done. Use "Cancel Transaction" if needed.</span>`))
+                        : (data.item_type === 'rent'
+                            ? (isSeller
+                                ? `Reserve accepted! Hand over the item on campus to start the rental.<br>
+                                   <span style="color:#888;">The renter will click "Confirm Rental" upon receipt. Use "Cancel Transaction" if the deal falls through.</span>`
+                                : `Reserve accepted! Meet up on campus to receive the item. Once received, click <strong>"Confirm Rental"</strong> to begin the rental.`)
+                            : (isSeller
+                                ? `Reserve accepted! Meet up on campus to complete the transaction.<br>
+                                   <span style="color:#888;">The buyer will click "Mark as Complete" once done. Use "Cancel Transaction" if the deal falls through.</span>`
+                                : `Reserve accepted! Meet up on campus to complete the transaction. Once done, click <strong>"Mark as Complete"</strong> to confirm.`)))
+                    : (isISO
+                        ? (isSeller
+                            ? `You offered to ${data.item_type === 'wanted_rent' ? 'rent out' : 'sell'} this item.`
+                            : `<strong>${data.responder_name}</strong> can ${data.item_type === 'wanted_rent' ? 'rent' : 'sell'} the item you're looking for.`)
+                        : (isSeller
+                            ? `<strong>${data.buyer_name}</strong> wants to ${data.item_type === 'rent' ? 'rent' : 'reserve'} this item.`
+                            : `You sent a ${data.item_type === 'rent' ? 'rent' : 'reserve'} request for this item.`))}
             </div>
             <div style="margin-top:6px;">${badge}</div>
             ${actions}
@@ -868,7 +1389,76 @@ window.toggleReserveCard = function(btn) {
     btn.textContent    = collapsed ? '▲' : '▼';
 };
 
+window.dismissCompleteCard = function(messageId) {
+    const dismissed = JSON.parse(localStorage.getItem('dismissedCompleteCards') || '[]');
+    if (!dismissed.includes(String(messageId))) {
+        dismissed.push(String(messageId));
+        localStorage.setItem('dismissedCompleteCards', JSON.stringify(dismissed));
+    }
+    activeReserves = activeReserves.filter(m => String(m.message_id) !== String(messageId));
+    if (activeRoomData) renderTradeArea(activeReserves, activeRoomData);
+};
+
+let reviewTarget = {};
+let reviewScore  = 0;
+
+window.openReviewModal = function(transactionId, rateeId, rateeName, itemName, myRole) {
+    reviewTarget = { transactionId, rateeId, rateeName, itemName, myRole };
+    reviewScore  = 0;
+    document.getElementById('reviewModalSubtitle').textContent =
+        `${itemName} · reviewing ${rateeName} as ${myRole}`;
+    document.querySelectorAll('.review-star').forEach(s => s.style.color = '#ddd');
+    document.getElementById('reviewComment').value = '';
+    document.getElementById('reviewModal').style.display = 'flex';
+};
+
+window.closeReviewModal = function() {
+    document.getElementById('reviewModal').style.display = 'none';
+};
+
+window.setReviewStar = function(val) {
+    reviewScore = val;
+    document.querySelectorAll('.review-star').forEach(s => {
+        s.style.color = Number(s.dataset.val) <= val ? '#FF9800' : '#ddd';
+    });
+};
+
+window.submitReview = async function() {
+    if (!reviewScore) { alert('Please select a star rating.'); return; }
+    const comment = document.getElementById('reviewComment').value.trim();
+    const token   = localStorage.getItem('jwtToken');
+    try {
+        const res  = await fetch(`${BASE_USER_URL}/rating`, {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `jwt ${token}` },
+            body:    JSON.stringify({
+                transaction_id: reviewTarget.transactionId,
+                rater_id:       currentUserId,
+                ratee_id:       reviewTarget.rateeId,
+                score:          reviewScore,
+                comment:        comment
+            })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || 'Failed');
+        closeReviewModal();
+        await loadHistoryAndRatings(); 
+    } catch (err) { alert('Failed to submit review: ' + err.message); }
+};
+
 window.respondReserve = async function(messageId, action) {
+    const confirmMessages = {
+        withdraw: 'Are you sure you want to withdraw this reserve request?',
+        decline:  'Are you sure you want to decline this reserve request?'
+    };
+    if (confirmMessages[action]) {
+        showConfirmModal(confirmMessages[action], () => doRespondReserve(messageId, action));
+    } else {
+        await doRespondReserve(messageId, action);
+    }
+};
+
+async function doRespondReserve(messageId, action) {
     const token = localStorage.getItem('jwtToken');
     try {
         const res  = await fetch(`${BASE_URL}/chatroom/reserve/respond`, {
@@ -882,8 +1472,77 @@ window.respondReserve = async function(messageId, action) {
     } catch (err) { alert('Action failed: ' + err.message); }
 };
 
+window.cancelTransaction = async function(messageId) {
+    showConfirmModal('Are you sure you want to cancel this transaction?', async () => {
+        const token = localStorage.getItem('jwtToken');
+        try {
+            const res  = await fetch(`${BASE_URL}/chatroom/transaction/cancel`, {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `jwt ${token}` },
+                body:    JSON.stringify({
+                    message_id:        messageId,
+                    cancelled_by_id:   currentUserId,
+                    cancelled_by_name: currentUser.nickname || 'User'
+                })
+            });
+            const data = await res.json();
+            if (!data.success) throw new Error(data.error);
+            await reloadCurrentChat();
+        } catch (err) { alert('Action failed: ' + err.message); }
+    });
+};
+
+window.completeTransaction = async function(messageId) {
+    showConfirmModal('Confirm that the transaction is complete? This cannot be undone.', async () => {
+        const token = localStorage.getItem('jwtToken');
+        try {
+            const res  = await fetch(`${BASE_URL}/chatroom/transaction/complete`, {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `jwt ${token}` },
+                body:    JSON.stringify({ message_id: messageId, buyer_id: currentUserId })
+            });
+            const data = await res.json();
+            if (!data.success) throw new Error(data.error);
+            await reloadCurrentChat();
+        } catch (err) { alert('Action failed: ' + err.message); }
+    });
+};
+
+window.confirmRentalStart = async function(messageId) {
+    showConfirmModal('Confirm that you have received the item and the rental has started?', async () => {
+        const token = localStorage.getItem('jwtToken');
+        try {
+            const res  = await fetch(`${BASE_URL}/chatroom/rental/confirm`, {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `jwt ${token}` },
+                body:    JSON.stringify({ message_id: messageId, buyer_id: currentUserId })
+            });
+            const data = await res.json();
+            if (!data.success) throw new Error(data.error);
+            await reloadCurrentChat();
+        } catch (err) { alert('Action failed: ' + err.message); }
+    });
+};
+
+window.completeRental = async function(messageId) {
+    showConfirmModal('Confirm that the item has been returned and the rental is complete?', async () => {
+        const token = localStorage.getItem('jwtToken');
+        try {
+            const res  = await fetch(`${BASE_URL}/chatroom/rental/complete`, {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `jwt ${token}` },
+                body:    JSON.stringify({ message_id: messageId, seller_id: currentUserId })
+            });
+            const data = await res.json();
+            if (!data.success) throw new Error(data.error);
+            await reloadCurrentChat();
+        } catch (err) { alert('Action failed: ' + err.message); }
+    });
+};
+
+
 // ═══════════════════════════════════════════════════════════
-//  Report — 檢舉功能 (含多圖壓縮)  // 🌟 修正4：拔除舊版衝突的 Prompt，保留最新的多圖彈窗邏輯
+//  Report — 檢舉功能 (含多圖壓縮)  
 // ═══════════════════════════════════════════════════════════
 
 let currentReportTargetId = null;
@@ -909,7 +1568,6 @@ window.closeReportModal = function() {
     if(modal) modal.style.display = 'none';
 };
 
-// 監聽檔案上傳，自動壓縮圖片並顯示預覽
 const reportImgInput = document.getElementById('reportImagesInput');
 if (reportImgInput) {
     reportImgInput.addEventListener('change', (e) => {
@@ -946,7 +1604,6 @@ if (reportImgInput) {
     });
 }
 
-// 收集資料並送出給後端
 window.submitReportData = async function() {
     const reason = document.getElementById('reportReason').value;
     const comment = document.getElementById('reportComment').value.trim();
@@ -996,7 +1653,6 @@ async function loadMyCreditRecord() {
 
     try {
         const token = localStorage.getItem('jwtToken');
-        // 注意這裡：用 BASE_USER_URL 和 currentUserId
         const res = await fetch(`${BASE_USER_URL}/${currentUserId}/violations`, {
             headers: { 'Authorization': `jwt ${token}` }
         });
@@ -1005,7 +1661,6 @@ async function loadMyCreditRecord() {
         if (data.success) {
             const violations = data.data;
 
-            // 🌟 情境一：沒有違規紀錄 (滿分表揚)
             if (violations.length === 0) {
                 list.innerHTML = `
                     <div style="text-align:center; padding:40px; background:#f0edfa; border-radius:15px; margin-top:10px;">
@@ -1016,7 +1671,6 @@ async function loadMyCreditRecord() {
                 return;
             }
 
-            // 🌟 情境二：有違規紀錄 (條列扣分原因與日期)
             const penaltyMap = {
                 'Prohibited Items': 10, 'Counterfeits & Infringement': 15,
                 'Misleading Descriptions': 10, 'Keyword Spamming': 10,

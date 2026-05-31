@@ -30,6 +30,7 @@ app.use(passport.initialize());
 
 // 靜態資源與資料夾檢查
 app.use('/uploads', express.static('uploads'));
+
 //不找內部的 public，改直接指引到與 Backend 平級的 Frontend 資料夾
 app.use(express.static(path.join(__dirname, "../Frontend")));
 if (!fs.existsSync('uploads/')) fs.mkdirSync('uploads/');

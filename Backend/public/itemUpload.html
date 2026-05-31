@@ -61,7 +61,7 @@
           </div>
           
           <button type="button" onclick="document.getElementById('image_files').click()" style="background-color: #8367C7; color: white; padding: 5px 12px; border: none; border-radius: 4px; cursor: pointer;">
-            🔄 修改圖片 (Replace All)
+            🔄 Replace All Images
           </button>
           <span id="file-count-msg" style="margin-left: 10px; font-size: 0.9em; color: green;"></span>
         </div>
@@ -84,7 +84,7 @@
     let allCategories = []; 
     let currentImages = []; 
     let currentIdx = 0;
-    let currentItemId = null; // 確保全域變數存在
+    let currentItemId = null; 
 
     window.onload = async () => {
         try {
@@ -102,16 +102,14 @@
             document.getElementById("user_id").value = userId;
             document.getElementById("display_user_id").textContent = userId;
 
-            // 關鍵：先載入分類，確保主選單有內容
             await loadCategories();
 
             if (mode === 'edit') {
-                console.log("進入編輯模式");
+                console.log("Entering edit mode");
                 document.getElementById("page-title").textContent = "Edit Item";
                 document.getElementById("submit-btn").textContent = "Update Item";
                 document.getElementById("submit-btn").style.backgroundColor = "#007bff";
 
-                // 1. 圖片處理 (維持目前版本優秀的預覽邏輯)
                 const imgStr = urlParams.get('images_str');
                 if (imgStr && imgStr !== "undefined") {
                     currentImages = imgStr.split(',');
@@ -120,7 +118,6 @@
                     document.getElementById('edit-mode-image-section').classList.remove('hidden');
                 }
 
-                // 2. 觸發類型變更 (這會產生價格欄位)
                 const type = urlParams.get('item_type');
                 const typeSelect = document.getElementById("item_type");
                 if (type) {
@@ -129,11 +126,9 @@
                     typeSelect.dispatchEvent(new Event('change')); 
                 }
 
-                // 3. 填入基本資訊
                 document.getElementById("title").value = urlParams.get('title') || "";
                 document.getElementById("description").value = urlParams.get('desc') || "";
 
-                // 4. 關鍵修正：延遲回填動態產生的欄位
                 setTimeout(() => {
                     const p1 = urlParams.get('p1'), p2 = urlParams.get('p2');
                     const p3 = urlParams.get('p3'), p4 = urlParams.get('p4');
@@ -143,12 +138,10 @@
                         if(el) el.value = val; 
                     };
                     
-                    // 價格回填
                     fill("price", p1); fill("price_min", p1); fill("daily_rent", p1); fill("daily_rent_min", p1);
                     fill("price_max", p2); fill("daily_rent_max", p2); fill("deposit", p2);
                     fill("deposit_min", p3); fill("deposit_max", p4);
 
-                    // 分類回填 (主分類 -> 子分類)
                     const mainCatId = urlParams.get('main_cat');
                     const subCatId = urlParams.get('sub_cat');
                     if (mainCatId) {
@@ -158,20 +151,18 @@
                             document.getElementById("category_id").value = subCatId;
                         }
                     }
-                }, 300); // 這裡的延遲是為了等上面的 dispatchEvent 渲染完成
+                }, 300); 
             }
         } catch (err) {
             console.error("Init Error:", err);
         }
     };
 
-    // 預覽功能
     function showPreview() {
       const imgEl = document.getElementById('edit-preview-img');
       if (currentImages && currentImages.length > 0) {
-          // 確保路徑完整且檔名正確
           imgEl.src = `${API_BASE}/uploads/${currentImages[currentIdx]}`;
-          imgEl.onerror = () => { imgEl.src = 'placeholder.png'; }; // 加入錯誤處理防止破圖
+          imgEl.onerror = () => { imgEl.src = 'placeholder.png'; }; 
       }
     }
 
@@ -180,18 +171,16 @@
       showPreview();
     }
 
-    // 檔案上傳提示
     function updateFileCount() {
         const input = document.getElementById('image_files');
         const msg = document.getElementById('file-count-msg');
         if (input.files.length > 0) {
-            msg.textContent = `✅ 已選擇 ${input.files.length} 張新圖片 (將替換舊圖)`;
+            msg.textContent = `✅ Selected ${input.files.length} new image(s) (will replace old ones)`;
         } else {
             msg.textContent = "";
         }
     }
 
-    // --- 分類處理函式 ---
     async function loadCategories() {
         const res = await fetch(`${API_BASE}/items/categories`); 
         allCategories = await res.json();
@@ -216,7 +205,6 @@
         });
     }
 
-    // --- 事件監聽器 ---
     document.getElementById("main_category").addEventListener("change", (e) => {
         updateSubCategories(e.target.value);
     });
@@ -247,7 +235,6 @@
       }
     });
 
-    // --- 核心修正：唯一的 Submit 監聽器 ---
       document.getElementById("unified-form").addEventListener("submit", async (e) => {
       e.preventDefault(); 
       const msgEl = document.getElementById("item-msg");
@@ -275,7 +262,7 @@
       let apiEndpoint = `${API_BASE}/items`;
       let method = "POST";
       if (mode === 'edit' && currentItemId) {
-          apiEndpoint = `${API_BASE}/items/${currentItemId}`; // 使用正確的 ID
+          apiEndpoint = `${API_BASE}/items/${currentItemId}`; 
           method = "PUT";
       }
 

@@ -13,7 +13,7 @@
 <header>
     <a href="index.html" class="logo">CampuShare</a>
     <div class="search-container">
-        <input type="text" placeholder="Search for items, users, or chats...">
+        <input type="text" id="profileSearch" placeholder="Search my listings...">
         <i class="fas fa-search" style="position:absolute;right:15px;top:50%;transform:translateY(-50%);color:#AAA"></i>
     </div>
     <div id="header-auth-area"></div>
@@ -35,6 +35,7 @@
         <div class="tabs">
             <div class="tab-btn active" onclick="switchTab(event,'listings')">My Listings</div>
             <div class="tab-btn" onclick="switchTab(event,'history')">History</div>
+            <div class="tab-btn" onclick="switchTab(event,'reviews')">Reviews</div>
             <div class="tab-btn" onclick="switchTab(event,'chat')">Chat Hub</div>
             <div class="tab-btn" onclick="switchTab(event,'credit')">Credit Record</div>
             <div class="tab-btn" onclick="switchTab(event,'settings')">Settings</div>
@@ -55,13 +56,44 @@
         </div>
 
         <div id="history" class="tab-content">
-            <h3 style="margin-bottom:20px;font-weight:900;">Transaction History</h3>
+            <h3 style="margin-bottom:16px;font-weight:900;">Transaction History</h3>
+            <div style="display:flex;gap:8px;margin-bottom:20px;">
+                <button onclick="switchHistoryRole('buyer')" id="historyBuyerBtn"
+                    style="padding:7px 20px;border-radius:20px;border:none;cursor:pointer;font-weight:700;font-size:13px;
+                           background:var(--primary-purple);color:white;">
+                    As Buyer
+                </button>
+                <button onclick="switchHistoryRole('seller')" id="historySellerBtn"
+                    style="padding:7px 20px;border-radius:20px;border:1px solid #ccc;cursor:pointer;font-weight:700;font-size:13px;
+                           background:white;color:#666;">
+                    As Seller
+                </button>
+            </div>
             <div id="historyList"></div>
+        </div>
+
+        <div id="reviews" class="tab-content">
+            <h3 style="margin-bottom:16px;font-weight:900;">Reviews Received</h3>
+            <div style="display:flex;gap:8px;margin-bottom:20px;">
+                <button onclick="switchReviewRole('buyer')" id="reviewBuyerBtn"
+                    style="padding:7px 20px;border-radius:20px;border:none;cursor:pointer;font-weight:700;font-size:13px;
+                           background:var(--primary-purple);color:white;">
+                    As Buyer
+                </button>
+                <button onclick="switchReviewRole('seller')" id="reviewSellerBtn"
+                    style="padding:7px 20px;border-radius:20px;border:1px solid #ccc;cursor:pointer;font-weight:700;font-size:13px;
+                           background:white;color:#666;">
+                    As Seller
+                </button>
+            </div>
+            <div id="reviewsList"></div>
         </div>
 
         <div id="chat" class="tab-content">
             <div class="chat-hub">
-                <div class="chat-list" id="chatList"></div>
+                <div class="chat-sidebar">
+                    <div class="chat-list" id="chatList"></div>
+                </div>
                 <div class="chat-window">
                     <div class="chat-header" id="hubChatHeader">Select a conversation</div>
                     <div id="hubReserveNotice"></div>
@@ -75,7 +107,6 @@
                             <span id="chatImgPreviewName"></span>
                             <i id="chatImgCancelBtn" class="fas fa-times"></i>
                         </div>
-
                         <button type="button" id="chatSendBtn"
                                 style="border:none;background:none;color:var(--primary-purple);font-size:20px;cursor:pointer;">
                             <i class="fas fa-paper-plane"></i>
@@ -132,10 +163,70 @@
          onclick="event.stopPropagation()">
 </div>
 
+<!-- Custom Confirm Modal -->
+<div id="confirmModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);
+     z-index:9999;align-items:center;justify-content:center;">
+    <div style="background:#fff;border-radius:16px;padding:28px 32px;max-width:360px;width:90%;
+                box-shadow:0 8px 32px rgba(0,0,0,0.18);text-align:center;">
+        <p id="confirmModalMsg" style="font-size:15px;color:#333;margin:0 0 24px;line-height:1.6;"></p>
+        <div style="display:flex;gap:12px;justify-content:center;">
+            <button id="confirmModalCancel"
+                style="flex:1;padding:10px;border:1px solid #ccc;border-radius:10px;
+                       background:#fff;cursor:pointer;font-weight:700;color:#666;font-size:14px;">
+                Cancel
+            </button>
+            <button id="confirmModalOk"
+                style="flex:1;padding:10px;border:none;border-radius:10px;
+                       background:var(--primary-purple);color:#fff;cursor:pointer;font-weight:700;font-size:14px;">
+                Confirm
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Review Modal -->
+<div id="reviewModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);
+     z-index:9999;align-items:center;justify-content:center;">
+    <div style="background:#fff;border-radius:16px;padding:28px 32px;max-width:400px;width:90%;
+                box-shadow:0 8px 32px rgba(0,0,0,0.18);">
+        <h3 style="margin:0 0 4px;font-weight:900;font-size:16px;">Leave a Review</h3>
+        <p id="reviewModalSubtitle" style="font-size:12px;color:#888;margin:0 0 18px;"></p>
+
+        <div style="display:flex;gap:6px;justify-content:center;margin-bottom:18px;" id="reviewStars">
+            <span class="review-star" data-val="1" onclick="setReviewStar(1)"
+                style="font-size:28px;cursor:pointer;color:#ddd;">★</span>
+            <span class="review-star" data-val="2" onclick="setReviewStar(2)"
+                style="font-size:28px;cursor:pointer;color:#ddd;">★</span>
+            <span class="review-star" data-val="3" onclick="setReviewStar(3)"
+                style="font-size:28px;cursor:pointer;color:#ddd;">★</span>
+            <span class="review-star" data-val="4" onclick="setReviewStar(4)"
+                style="font-size:28px;cursor:pointer;color:#ddd;">★</span>
+            <span class="review-star" data-val="5" onclick="setReviewStar(5)"
+                style="font-size:28px;cursor:pointer;color:#ddd;">★</span>
+        </div>
+
+        <textarea id="reviewComment" rows="3" placeholder="Share your experience (optional)..."
+            style="width:100%;padding:10px;border:1px solid #ddd;border-radius:10px;
+                   font-size:13px;resize:none;box-sizing:border-box;font-family:sans-serif;"></textarea>
+
+        <div style="display:flex;gap:12px;margin-top:16px;">
+            <button onclick="closeReviewModal()"
+                style="flex:1;padding:10px;border:1px solid #ccc;border-radius:10px;
+                       background:#fff;cursor:pointer;font-weight:700;color:#666;font-size:14px;">
+                Cancel
+            </button>
+            <button onclick="submitReview()"
+                style="flex:1;padding:10px;border:none;border-radius:10px;
+                       background:var(--primary-purple);color:#fff;cursor:pointer;font-weight:700;font-size:14px;">
+                Submit
+            </button>
+        </div>
+    </div>
+</div>
+
 <script type="module" src="js/main.js"></script>
 
 <script type="module">
-    // --- 🌟 路由守衛與全域變數設定 ---
     const token = localStorage.getItem("jwtToken");
     if (!token || token === "undefined" || token === "null") {
         alert("Please log in to access your profile!");

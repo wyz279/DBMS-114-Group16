@@ -21,14 +21,14 @@
         
         <div class="search-bar-group">
             <select id="main-category" onchange="syncSubCategoriesOnly()"> 
-                <option value="">所有主要分類</option>
+                <option value="">All Main Categories</option>
             </select>
 
             <select id="sub-category"> 
-                <option value="">請先選擇主要分類</option>
+                <option value="">Select main category first</option>
             </select>
 
-            <input type="text" id="keyword-input" placeholder="搜尋商品...">
+            <input type="text" id="keyword-input" placeholder="Search items...">
             <div style="display: inline-block; margin-left: 10px;">
                 <input type="number" id="min-price-input" placeholder="Min $" style="width: 70px;">
                 <span>~</span>
@@ -37,19 +37,18 @@
             <button onclick="executeFinalSearch()">Search🔍</button>
         </div>
 
-        <!-- searchHome.html -->
         <div class="sort-group" style="margin: 10px 5%; text-align: right;">
-            <label for="sort-select" style="font-weight: 700; color: #555;">排序方式：</label>
+            <label for="sort-select" style="font-weight: 700; color: #555;">Sort by:</label>
             <select id="sort-select" onchange="triggerSort()">
-                <option value="newest">最新發布 (預設)</option>
-                <option value="oldest">由舊到新</option>
-                <option value="price_high">價格：高到低</option>
-                <option value="price_low">價格：低到高</option>
+                <option value="newest">Newest (Default)</option>
+                <option value="oldest">Oldest</option>
+                <option value="price_high">Price: High to Low</option>
+                <option value="price_low">Price: Low to High</option>
             </select>
         </div>
 
         <div class="auth-buttons">
-            <a href="itemManagement.html" class="btn-sell" style="text-decoration: none; background: #8367C7; color: white; padding: 8px 15px; border-radius: 20px; font-size: 14px; font-weight: 700;">管理</a>
+            <a href="itemManagement.html" class="btn-sell" style="text-decoration: none; background: #8367C7; color: white; padding: 8px 15px; border-radius: 20px; font-size: 14px; font-weight: 700;">Manage</a>
         </div>
     </header>
 
@@ -65,7 +64,7 @@
 
             <h2 id="display-title" class="category-title">New Arrivals</h2>
             <div class="product-grid" id="item-container">
-                <p>⌛ 載入中...</p>
+                <p>⌛ Loading...</p>
             </div>
         </div>
     </div>
@@ -76,7 +75,7 @@
             search: '', 
             item_type: '', 
             category_id: '',
-            sort: 'newest', // 增加 sort 欄位，預設為 newest[cite: 34]
+            sort: 'newest', // 增加 sort 欄位，預設為 newest
             min_price: '', // 新增最低價
             max_price: ''  // 新增最高價        
         };
@@ -90,7 +89,7 @@
         async function fetchItems() {
             const container = document.getElementById('item-container');
             
-            // 核心修正：手動建立物件，確保 sort 屬性一定會被包含[cite: 31]
+            // 核心修正：手動建立物件，確保 sort 屬性一定會被包含
             const queryObj = {
                 search: currentFilters.search || '',
                 item_type: currentFilters.item_type || '',
@@ -101,7 +100,7 @@
             };
             
             const query = new URLSearchParams(queryObj).toString();
-            console.log("正在發送請求參數:", query); // 除錯用，請查看 Console
+            console.log("Sending request params:", query); // 除錯用，請查看 Console
 
             try {
                 const res = await fetch(`${API_BASE}/display?${query}`);
@@ -110,11 +109,11 @@
                 if (result.success && result.data.length > 0) {
                     renderItems(result.data);
                 } else {
-                    container.innerHTML = "<p>找不到符合條件的商品。</p>";
+                    container.innerHTML = "<p>No items found matching the criteria.</p>";
                 }
             } catch (err) {
-                console.error("載入失敗:", err);
-                container.innerHTML = "<p>連線伺服器失敗。</p>";
+                console.error("Load failed:", err);
+                container.innerHTML = "<p>Failed to connect to the server.</p>";
             }
         }
 
@@ -197,7 +196,7 @@
                     mainDropdown.appendChild(opt);
                 });
             } catch (err) {
-                console.error("連線失敗:", err);
+                console.error("Connection failed:", err);
             }
         }
 
@@ -205,7 +204,7 @@
         function syncSubCategoriesOnly() {
             const mainId = document.getElementById('main-category').value;
             const subDropdown = document.getElementById('sub-category');
-            subDropdown.innerHTML = '<option value="">所有子類</option>';
+            subDropdown.innerHTML = '<option value="">All Subcategories</option>';
             
             if (mainId) {
                 const subCats = allCategories.filter(c => c.parent_id == mainId);
@@ -249,9 +248,9 @@
         // 新增：當下拉選單變更時觸發
         function triggerSort() {
             const sortValue = document.getElementById('sort-select').value;
-            console.log("切換排序為:", sortValue); // 加入此行除錯
+            console.log("Switching sort to:", sortValue); // 加入此行除錯
             currentFilters.sort = sortValue; 
-            fetchItems(); // 重新發送帶有 sort 參數的請求[cite: 30]
+            fetchItems(); // 重新發送帶有 sort 參數的請求
         }
         
     </script>

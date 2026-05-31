@@ -7,7 +7,7 @@ import path from 'path';
 
 const router = express.Router();
 
-// [GET] 取得個人資料 (自動計算平均評分與評分總數喵！)
+// [GET] 取得個人資料 (自動計算平均評分與評分總數！)
 router.get('/:id', passport.authenticate("jwt", { session: false }), async (req, res) => {
   try {
     const userId = req.params.id;
@@ -94,7 +94,7 @@ router.get('/:id/items', passport.authenticate("jwt", { session: false }), async
       SELECT
         wi.item_id, wi.title, wi.price_max AS display_price,
         wi.price_min AS p_min, wi.price_max AS p_max, NULL AS p3_min, NULL AS p3_max,
-        'wanted' AS item_type, 'Open' AS status, wi.create_date,
+        'wanted' AS item_type, wi.status, wi.create_date,
         NULL AS image_url
       FROM wanted_item wi WHERE wi.user_id = ?
       UNION ALL
@@ -102,7 +102,7 @@ router.get('/:id/items', passport.authenticate("jwt", { session: false }), async
         wri.item_id, wri.title, wri.daily_rent_max AS display_price,
         wri.daily_rent_min AS p_min, wri.daily_rent_max AS p_max,
         wri.deposit_min AS p3_min, wri.deposit_max AS p3_max,
-        'wanted_rent' AS item_type, 'Open' AS status, wri.create_date,
+        'wanted_rent' AS item_type, wri.status, wri.create_date,
         NULL AS image_url
       FROM wanted_rent_item wri WHERE wri.user_id = ?
       ORDER BY create_date DESC
@@ -119,15 +119,47 @@ router.get('/:id/transactions', passport.authenticate("jwt", { session: false })
   try {
     const userId = req.params.id;
     const sql = `
-      SELECT t.*, 
-        COALESCE(s.title, r.title, w.title, wr.title) AS item_name
+      SELECT t.*,
+        COALESCE(si.title, ri.title, wi.title, wri.title) AS item_name,
+        u_b.nickname AS buyer_name,
+        u_s.nickname AS seller_name,
+        (SELECT COUNT(*) FROM rating WHERE transaction_id = t.transaction_id AND rater_id = ?) AS has_reviewed
       FROM transactions t
-      LEFT JOIN sale_item s ON t.item_id = s.item_id AND t.item_type = 'sale'
-      LEFT JOIN rent_item r ON t.item_id = r.item_id AND t.item_type = 'rent'
-      LEFT JOIN wanted_item w ON t.item_id = w.item_id AND t.item_type = 'wanted'
-      LEFT JOIN wanted_rent_item wr ON t.item_id = wr.item_id AND t.item_type = 'wanted_rent'
+      LEFT JOIN sale_item     si  ON t.item_id = si.item_id  AND t.item_type = 'sale'
+      LEFT JOIN rent_item     ri  ON t.item_id = ri.item_id  AND t.item_type = 'rent'
+      LEFT JOIN wanted_item   wi  ON t.item_id = wi.item_id  AND t.item_type = 'wanted'
+      LEFT JOIN wanted_rent_item wri ON t.item_id = wri.item_id AND t.item_type = 'wanted_rent'
+      LEFT JOIN user u_b ON t.buyer_id  = u_b.user_id
+      LEFT JOIN user u_s ON t.seller_id = u_s.user_id
       WHERE t.buyer_id = ? OR t.seller_id = ?
       ORDER BY t.created_at DESC
+    `;
+    const [rows] = await pool.execute(sql, [userId, userId, userId]);
+    res.json({ success: true, data: rows });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// [GET] 取得使用者收到的評價（含角色資訊）
+router.get('/:id/reviews', passport.authenticate("jwt", { session: false }), async (req, res) => {
+  try {
+    const userId = req.params.id;
+    const sql = `
+      SELECT r.rating_id, r.score, r.comment, r.rating_time, r.transaction_id,
+        u.nickname AS rater_name, u.avatar_url AS rater_avatar,
+        t.transaction_type, t.buyer_id, t.seller_id,
+        COALESCE(si.title, ri.title, wi.title, wri.title) AS item_name,
+        CASE WHEN t.buyer_id = ? THEN 'buyer' ELSE 'seller' END AS my_role
+      FROM rating r
+      JOIN user u ON r.rater_id = u.user_id
+      JOIN transactions t ON r.transaction_id = t.transaction_id
+      LEFT JOIN sale_item     si  ON t.item_id = si.item_id  AND t.item_type = 'sale'
+      LEFT JOIN rent_item     ri  ON t.item_id = ri.item_id  AND t.item_type = 'rent'
+      LEFT JOIN wanted_item   wi  ON t.item_id = wi.item_id  AND t.item_type = 'wanted'
+      LEFT JOIN wanted_rent_item wri ON t.item_id = wri.item_id AND t.item_type = 'wanted_rent'
+      WHERE r.ratee_id = ?
+      ORDER BY r.rating_time DESC
     `;
     const [rows] = await pool.execute(sql, [userId, userId]);
     res.json({ success: true, data: rows });
@@ -183,7 +215,7 @@ router.post('/transaction/:t_id/confirm', passport.authenticate("jwt", { session
     }
 });
 
-// [POST] 新增評價 (自動發送全英文通知給對方！)
+// [POST] 新增評價 
 router.post('/rating', passport.authenticate("jwt", { session: false }), async (req, res) => {
   try {
     const { transaction_id, rater_id, ratee_id, score, comment } = req.body;
@@ -193,10 +225,10 @@ router.post('/rating', passport.authenticate("jwt", { session: false }), async (
     const [result] = await pool.execute(sql, [transaction_id, rater_id, ratee_id, score, comment]);
     const ratingId = result.insertId;
     
-    // 2. 自動寄送通知給「收到評價的人」 (用英文標題與內文！)
+    // 2. 自動寄送通知給「收到評價的人」
     const notifSql = `
       INSERT INTO notification (user_id, type, title, content, is_read, source_type, source_id) 
-      VALUES (?, 'review_received', 'New Rating Received', 'Someone has left a new rating for your transaction.', FALSE, 'Rating', ?)
+      VALUES (?, 'rating_received', 'New Rating Received', 'Someone has left a new rating for your transaction.', FALSE, 'Rating', ?)
     `;
     await pool.execute(notifSql, [ratee_id, ratingId]);
     

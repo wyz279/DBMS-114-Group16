@@ -120,26 +120,38 @@ header {
     border-radius: 15px;
     overflow: hidden;
 }
-.chat-list {
+
+.chat-sidebar {
+    display: flex;
+    flex-direction: column;
     background: #fafafa;
     border-right: 1px solid var(--border-color);
+    overflow: hidden;
+    min-width: 0;
+}
+
+.chat-list {
+    flex: 1;
     overflow-y: auto;
 }
+
 .chat-user { display: flex; align-items: center; padding: 15px; border-bottom: 1px solid #eee; cursor: pointer; }
 .chat-user:hover  { background: #f0edfa; }
 .chat-user.active { background: #f0edfa; border-left: 5px solid var(--primary-purple); }
 
-.chat-window { display: flex; flex-direction: column; background: white; overflow: hidden; }
+.chat-window { display: flex; flex-direction: column; background: white; overflow: hidden; min-width: 0; }
 .chat-header {
     padding: 15px 20px;
     border-bottom: 1px solid var(--border-color);
     display: flex;
     align-items: center;
     gap: 12px;
+    background: var(--primary-purple);
+    color: white;
 }
 .chat-messages {
     flex: 1;
-    min-height: 0;     
+    min-height: 0;
     padding: 20px;
     overflow-y: auto;
     display: flex;
@@ -193,6 +205,31 @@ header {
     object-fit: cover;
     border: 2px solid var(--primary-purple);
 }
+/* Message User 按鈕（user_profile.html 用） */
+.btn-message {
+    background: white;
+    color: var(--primary-purple);
+    border: 2px solid var(--primary-purple);
+    padding: 12px 20px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 900;
+    cursor: pointer;
+    transition: 0.3s;
+    font-family: inherit;
+}
+.btn-message:hover { background: var(--primary-purple); color: white; transform: translateY(-2px); }
+
+/* stat-group-title（user_profile.html 用） */
+.stat-group-title {
+    font-size: 11px;
+    font-weight: 900;
+    color: #aaa;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+}
+
 .btn-update {
     background: var(--primary-purple);
     color: white;
