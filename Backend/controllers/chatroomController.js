@@ -132,10 +132,14 @@ export const sendReserveRequest = async (req, res) => {
             const [itemRows] = await connection.query(
                 `SELECT status FROM ${table} WHERE item_id = ? FOR UPDATE`, [item_id]
             );
-            if (itemRows.length === 0)
+            if (itemRows.length === 0) {
+                await connection.rollback();
                 return res.status(404).json({ success: false, error: "Item not found" });
-            if (itemRows[0].status !== 'Open')
+            }
+            if (itemRows[0].status !== 'Open') {
+                await connection.rollback();
                 return res.status(409).json({ success: false, error: "Item is no longer available" });
+            }
         }
 
         const [existing] = await connection.query(
@@ -230,10 +234,14 @@ export const sendISOResponse = async (req, res) => {
         const [itemRows] = await connection.query(
             `SELECT status FROM ${isoTable} WHERE item_id = ? FOR UPDATE`, [item_id]
         );
-        if (itemRows.length === 0)
+        if (itemRows.length === 0) {
+            await connection.rollback();
             return res.status(404).json({ success: false, error: "Item not found" });
-        if (itemRows[0].status !== 'Open')
+        }
+        if (itemRows[0].status !== 'Open') {
+            await connection.rollback();
             return res.status(409).json({ success: false, error: "Item is no longer available" });
+        }
 
         const [existing] = await connection.query(
             `SELECT * FROM chatroom
@@ -306,14 +314,18 @@ export const respondReserve = async (req, res) => {
             "SELECT * FROM message WHERE message_id = ? AND message_type = 'reserve_request' FOR UPDATE",
             [message_id]
         );
-        if (msgs.length === 0)
+        if (msgs.length === 0) {
+            await connection.rollback();
             return res.status(404).json({ success: false, error: "Request not found" });
+        }
 
         const data  = JSON.parse(msgs[0].message_content);
         const isISO = !!(data.iso_poster_id);
 
-        if (data.status !== 'pending')
+        if (data.status !== 'pending') {
+            await connection.rollback();
             return res.status(409).json({ success: false, error: "Request is no longer pending" });
+        }
 
         const newStatus = action === 'accept' ? 'accepted' : action === 'decline' ? 'declined' : 'withdrawn';
         await connection.query(
@@ -372,10 +384,15 @@ export const respondReserve = async (req, res) => {
             if (isISO) {
                 notifyId = data.iso_poster_id;
             } else {
-                const [chatroom] = await connection.query(
-                    "SELECT seller_id FROM chatroom WHERE chatroom_id = ?", [msgs[0].chatroom_id]
+                // Use transactions table (more reliable than chatroom lookup)
+                const [txRows] = await connection.query(
+                    "SELECT seller_id FROM transactions WHERE transaction_id = ?", [data.transaction_id]
                 );
-                notifyId = chatroom[0].seller_id;
+                if (!txRows[0]) {
+                    await connection.rollback();
+                    return res.status(500).json({ success: false, error: "Transaction record not found" });
+                }
+                notifyId = txRows[0].seller_id;
             }
             const withdrawMsg = isISO
                 ? `The offer for "${data.item_title}" was withdrawn.`
@@ -410,14 +427,18 @@ export const cancelTransaction = async (req, res) => {
             "SELECT * FROM message WHERE message_id = ? AND message_type = 'reserve_request' FOR UPDATE",
             [message_id]
         );
-        if (msgs.length === 0)
+        if (msgs.length === 0) {
+            await connection.rollback();
             return res.status(404).json({ success: false, error: "Request not found" });
+        }
 
         const data  = JSON.parse(msgs[0].message_content);
         const isISO = !!(data.iso_poster_id);
 
-        if (data.status !== 'accepted')
+        if (data.status !== 'accepted') {
+            await connection.rollback();
             return res.status(400).json({ success: false, error: "Transaction is not in accepted state" });
+        }
 
         await connection.query(
             "UPDATE message SET message_content = ? WHERE message_id = ?",
@@ -486,18 +507,24 @@ export const completeTransaction = async (req, res) => {
             "SELECT * FROM message WHERE message_id = ? AND message_type = 'reserve_request' FOR UPDATE",
             [message_id]
         );
-        if (msgs.length === 0)
+        if (msgs.length === 0) {
+            await connection.rollback();
             return res.status(404).json({ success: false, error: "Request not found" });
+        }
 
         const data  = JSON.parse(msgs[0].message_content);
         const isISO = !!(data.iso_poster_id);
 
-        if (data.status !== 'accepted')
+        if (data.status !== 'accepted') {
+            await connection.rollback();
             return res.status(400).json({ success: false, error: "Transaction is not in accepted state" });
+        }
 
         const confirmerId = isISO ? data.iso_poster_id : data.buyer_id;
-        if (String(confirmerId) !== String(buyer_id))
+        if (String(confirmerId) !== String(buyer_id)) {
+            await connection.rollback();
             return res.status(403).json({ success: false, error: "Only the buyer can mark as complete" });
+        }
 
         await connection.query(
             "UPDATE message SET message_content = ? WHERE message_id = ?",
@@ -561,18 +588,24 @@ export const confirmRentalStart = async (req, res) => {
             "SELECT * FROM message WHERE message_id = ? AND message_type = 'reserve_request' FOR UPDATE",
             [message_id]
         );
-        if (msgs.length === 0)
+        if (msgs.length === 0) {
+            await connection.rollback();
             return res.status(404).json({ success: false, error: "Request not found" });
+        }
 
         const data  = JSON.parse(msgs[0].message_content);
         const isISO = !!(data.iso_poster_id);
 
-        if (data.status !== 'accepted')
+        if (data.status !== 'accepted') {
+            await connection.rollback();
             return res.status(400).json({ success: false, error: "Transaction not in accepted state" });
+        }
 
         const confirmerId = isISO ? data.iso_poster_id : data.buyer_id;
-        if (String(confirmerId) !== String(buyer_id))
+        if (String(confirmerId) !== String(buyer_id)) {
+            await connection.rollback();
             return res.status(403).json({ success: false, error: "Only the renter can confirm rental start" });
+        }
 
         await connection.query(
             "UPDATE message SET message_content = ? WHERE message_id = ?",
@@ -626,18 +659,24 @@ export const completeRental = async (req, res) => {
             "SELECT * FROM message WHERE message_id = ? AND message_type = 'reserve_request' FOR UPDATE",
             [message_id]
         );
-        if (msgs.length === 0)
+        if (msgs.length === 0) {
+            await connection.rollback();
             return res.status(404).json({ success: false, error: "Request not found" });
+        }
 
         const data  = JSON.parse(msgs[0].message_content);
         const isISO = !!(data.iso_poster_id);
 
-        if (data.status !== 'rental_started')
+        if (data.status !== 'rental_started') {
+            await connection.rollback();
             return res.status(400).json({ success: false, error: "Rental has not started yet" });
+        }
 
         const renterId = isISO ? data.iso_poster_id : data.buyer_id;
-        if (String(renterId) === String(seller_id))
+        if (String(renterId) === String(seller_id)) {
+            await connection.rollback();
             return res.status(403).json({ success: false, error: "Only the lender can complete the rental" });
+        }
 
         await connection.query(
             "UPDATE message SET message_content = ? WHERE message_id = ?",
