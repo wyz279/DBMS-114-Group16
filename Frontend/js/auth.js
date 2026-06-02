@@ -84,11 +84,11 @@ async function handleLogin(event) {
             showBanner(`Welcome back, ${realUser.nickname || realUser.username}!`, 'welcome');
             setTimeout(() => { window.location.href = "index.html"; }, 2000);
         } else {
-            showBanner("登入失敗：" + data.message, 'error');
+            showBanner("Login failed: " + data.message, 'error');
         }
     } catch (error) {
         console.error("登入錯誤:", error);
-        showBanner("連線伺服器失敗，請檢查後端是否開啟。", 'error');
+        showBanner("Cannot connect to server. Please make sure the backend is running.", 'error');
     }
 }
 
@@ -137,10 +137,10 @@ async function handleSignup(event) {
                 window.switchForm('login');
             }, 2000);
         } else {
-            showBanner("註冊失敗：" + data.message, 'error');
+            showBanner("Registration failed: " + data.message, 'error');
         }
     } catch (error) {
         console.error("註冊錯誤:", error);
-        showBanner("連線伺服器失敗。", 'error');
+        showBanner("Cannot connect to server. Please make sure the backend is running.", 'error');
     }
 }

@@ -123,7 +123,10 @@ router.get('/:id/transactions', passport.authenticate("jwt", { session: false })
         COALESCE(si.title, ri.title, wi.title, wri.title) AS item_name,
         u_b.nickname AS buyer_name,
         u_s.nickname AS seller_name,
-        (SELECT COUNT(*) FROM rating WHERE transaction_id = t.transaction_id AND rater_id = ?) AS has_reviewed
+        (SELECT COUNT(*) FROM rating WHERE transaction_id = t.transaction_id AND rater_id = ?) AS has_reviewed,
+        (SELECT rating_id FROM rating WHERE transaction_id = t.transaction_id AND rater_id = ? LIMIT 1) AS my_rating_id,
+        (SELECT score   FROM rating WHERE transaction_id = t.transaction_id AND rater_id = ? LIMIT 1) AS my_rating_score,
+        (SELECT comment FROM rating WHERE transaction_id = t.transaction_id AND rater_id = ? LIMIT 1) AS my_rating_comment
       FROM transactions t
       LEFT JOIN sale_item     si  ON t.item_id = si.item_id  AND t.item_type = 'sale'
       LEFT JOIN rent_item     ri  ON t.item_id = ri.item_id  AND t.item_type = 'rent'
@@ -134,7 +137,7 @@ router.get('/:id/transactions', passport.authenticate("jwt", { session: false })
       WHERE t.buyer_id = ? OR t.seller_id = ?
       ORDER BY t.created_at DESC
     `;
-    const [rows] = await pool.execute(sql, [userId, userId, userId]);
+    const [rows] = await pool.execute(sql, [userId, userId, userId, userId, userId, userId]);
     res.json({ success: true, data: rows });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
@@ -215,7 +218,22 @@ router.post('/transaction/:t_id/confirm', passport.authenticate("jwt", { session
     }
 });
 
-// [POST] 新增評價 
+// [PUT] 編輯評價
+router.put('/rating/:rating_id', passport.authenticate("jwt", { session: false }), async (req, res) => {
+  try {
+    const { rating_id } = req.params;
+    const { score, comment, rater_id } = req.body;
+    // 確認是本人的評價
+    const [check] = await pool.execute(`SELECT rating_id FROM rating WHERE rating_id = ? AND rater_id = ?`, [rating_id, rater_id]);
+    if (check.length === 0) return res.status(403).json({ success: false, message: 'Not authorized' });
+    await pool.execute(`UPDATE rating SET score = ?, comment = ? WHERE rating_id = ?`, [score, comment, rating_id]);
+    res.json({ success: true, message: 'Rating updated successfully!' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// [POST] 新增評價
 router.post('/rating', passport.authenticate("jwt", { session: false }), async (req, res) => {
   try {
     const { transaction_id, rater_id, ratee_id, score, comment } = req.body;

@@ -446,7 +446,8 @@ function renderHistory(role) {
         const date = t.created_at ? new Date(t.created_at).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' }) : '';
         const price = Number(t.final_price) > 0 ? `$${Number(t.final_price).toLocaleString()}` : (t.transaction_type === 'giveaway' ? 'FREE' : '—');
 
-        const canReview = t.status === 'completed' && !t.has_reviewed;
+        const canReview   = t.status === 'completed' && !t.has_reviewed;
+        const canEdit     = t.status === 'completed' && t.has_reviewed;
         const otherUserId = role === 'buyer' ? t.seller_id : t.buyer_id;
 
         return `
@@ -474,9 +475,13 @@ function renderHistory(role) {
                            border-radius:8px;cursor:pointer;font-weight:700;font-size:13px;">
                     Leave a Review
                 </button>
-            </div>` : (t.status === 'completed' ? `
+            </div>` : (canEdit ? `
             <div style="margin-top:10px;text-align:right;">
-                <span style="font-size:12px;color:#27ae60;font-weight:700;">✓ Reviewed</span>
+                <button onclick="openEditReviewModal(${t.my_rating_id}, ${t.my_rating_score}, '${(t.my_rating_comment||'').replace(/'/g,"\\'")}', ${otherUserId}, '${(otherName||'').replace(/'/g,"\\'")}', '${(t.item_name||'').replace(/'/g,"\\'")}', '${role}')"
+                    style="padding:7px 18px;background:white;color:var(--primary-purple);border:1.5px solid var(--primary-purple);
+                           border-radius:8px;cursor:pointer;font-weight:700;font-size:13px;">
+                    Edit Review
+                </button>
             </div>` : '')}
         </div>`;
     }).join('');
@@ -525,18 +530,23 @@ function renderReviews(role) {
         const stars = Array.from({length: 5}, (_, i) =>
             `<span style="color:${i < r.score ? '#FF9800' : '#ddd'};font-size:18px;">★</span>`
         ).join('');
-        const date  = r.rating_time ? new Date(r.rating_time).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' }) : '';
+        const date    = r.rating_time ? new Date(r.rating_time).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' }) : '';
         const initial = (r.rater_name || 'U').charAt(0).toUpperCase();
+        const avatarHtml = r.rater_avatar
+            ? `<img src="${r.rater_avatar}" alt="${initial}"
+                    style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0;"
+                    onerror="this.onerror=null;this.style.display='none';this.nextElementSibling.style.display='flex';">
+               <div style="display:none;width:36px;height:36px;background:#8367C7;color:white;border-radius:50%;
+                           align-items:center;justify-content:center;font-weight:bold;flex-shrink:0;">${initial}</div>`
+            : `<div style="width:36px;height:36px;background:#8367C7;color:white;border-radius:50%;
+                           display:flex;align-items:center;justify-content:center;font-weight:bold;flex-shrink:0;">${initial}</div>`;
 
         return `
         <div style="background:#fff;border:1px solid #eee;border-radius:14px;padding:18px 20px;
                     margin-bottom:14px;box-shadow:0 2px 8px rgba(0,0,0,0.04);">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
                 <div style="display:flex;align-items:center;gap:10px;">
-                    <div style="width:36px;height:36px;background:#8367C7;color:white;border-radius:50%;
-                                display:flex;align-items:center;justify-content:center;font-weight:bold;flex-shrink:0;">
-                        ${initial}
-                    </div>
+                    ${avatarHtml}
                     <div>
                         <div style="font-weight:800;font-size:14px;">${r.rater_name || 'Anonymous'}</div>
                         <div style="font-size:11px;color:#aaa;">${r.item_name || ''} · ${date}</div>
@@ -1400,12 +1410,24 @@ let reviewTarget = {};
 let reviewScore  = 0;
 
 window.openReviewModal = function(transactionId, rateeId, rateeName, itemName, myRole) {
-    reviewTarget = { transactionId, rateeId, rateeName, itemName, myRole };
+    reviewTarget = { transactionId, rateeId, rateeName, itemName, myRole, ratingId: null };
     reviewScore  = 0;
     document.getElementById('reviewModalSubtitle').textContent =
         `${itemName} · reviewing ${rateeName} as ${myRole}`;
     document.querySelectorAll('.review-star').forEach(s => s.style.color = '#ddd');
     document.getElementById('reviewComment').value = '';
+    document.getElementById('reviewModal').style.display = 'flex';
+};
+
+window.openEditReviewModal = function(ratingId, score, comment, rateeId, rateeName, itemName, myRole) {
+    reviewTarget = { ratingId, rateeId, rateeName, itemName, myRole, transactionId: null };
+    reviewScore  = Number(score);
+    document.getElementById('reviewModalSubtitle').textContent =
+        `${itemName} · reviewing ${rateeName} as ${myRole}`;
+    document.querySelectorAll('.review-star').forEach(s => {
+        s.style.color = Number(s.dataset.val) <= reviewScore ? '#FF9800' : '#ddd';
+    });
+    document.getElementById('reviewComment').value = comment || '';
     document.getElementById('reviewModal').style.display = 'flex';
 };
 
@@ -1425,21 +1447,23 @@ window.submitReview = async function() {
     const comment = document.getElementById('reviewComment').value.trim();
     const token   = localStorage.getItem('jwtToken');
     try {
-        const res  = await fetch(`${BASE_USER_URL}/rating`, {
-            method:  'POST',
+        const isEdit = !!reviewTarget.ratingId;
+        const url    = isEdit
+            ? `${BASE_USER_URL}/rating/${reviewTarget.ratingId}`
+            : `${BASE_USER_URL}/rating`;
+        const body   = isEdit
+            ? { score: reviewScore, comment, rater_id: currentUserId }
+            : { transaction_id: reviewTarget.transactionId, rater_id: currentUserId, ratee_id: reviewTarget.rateeId, score: reviewScore, comment };
+
+        const res  = await fetch(url, {
+            method:  isEdit ? 'PUT' : 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `jwt ${token}` },
-            body:    JSON.stringify({
-                transaction_id: reviewTarget.transactionId,
-                rater_id:       currentUserId,
-                ratee_id:       reviewTarget.rateeId,
-                score:          reviewScore,
-                comment:        comment
-            })
+            body:    JSON.stringify(body)
         });
         const data = await res.json();
         if (!data.success) throw new Error(data.error || 'Failed');
         closeReviewModal();
-        await loadHistoryAndRatings(); 
+        await loadHistoryAndRatings();
     } catch (err) { alert('Failed to submit review: ' + err.message); }
 };
 

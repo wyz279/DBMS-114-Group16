@@ -407,13 +407,25 @@ window.renderNotifications = function(notifs) {
         return;
     }
 
-    list.innerHTML = notifs.map(n => `
-        <div style="padding:12px; border-bottom:1px solid #f5f5f7; background:${n.is_read ? 'white' : '#f0edfa'}; cursor:pointer; border-radius:8px; transition:0.3s; text-align:left;"
-             onclick="handleNotifClick(${n.notification_id}, '${n.source_type || ''}', ${n.source_id || 0})"
+    const dismissed = JSON.parse(localStorage.getItem('dismissedNotifs') || '[]');
+    const visible = notifs.filter(n => !dismissed.includes(n.notification_id));
+
+    if (visible.length === 0) {
+        list.innerHTML = '<div style="text-align:center; color:#999; font-size:12px; padding:20px; font-weight:700;">No notifications yet!</div>';
+        return;
+    }
+
+    list.innerHTML = visible.map(n => `
+        <div style="padding:12px; border-bottom:1px solid #f5f5f7; background:${n.is_read ? 'white' : '#f0edfa'}; border-radius:8px; transition:0.3s; text-align:left; position:relative;"
              onmouseover="this.style.filter='brightness(0.95)'"
              onmouseout="this.style.filter='brightness(1)'">
-            <div style="font-weight:900; font-size:13px; color:var(--deep-purple);">${n.title}</div>
-            <div style="font-size:12px; color:#555; margin-top:4px; line-height:1.4;">${n.content}</div>
+            <div onclick="handleNotifClick(${n.notification_id}, '${n.source_type || ''}', ${n.source_id || 0})" style="cursor:pointer; padding-right:20px;">
+                <div style="font-weight:900; font-size:13px; color:var(--deep-purple);">${n.title}</div>
+                <div style="font-size:12px; color:#555; margin-top:4px; line-height:1.4;">${n.content}</div>
+            </div>
+            <span onclick="dismissNotif(${n.notification_id})"
+                  style="position:absolute; top:8px; right:10px; font-size:14px; color:#bbb; cursor:pointer; font-weight:700; line-height:1;"
+                  onmouseover="this.style.color='#888'" onmouseout="this.style.color='#bbb'">✕</span>
         </div>
     `).join('');
 };
@@ -430,24 +442,42 @@ window.markAsRead = async function(notifId) {
     } catch(e) { console.error(e); }
 };
 
-// 通知點擊：trade_request / trade_remind_complete → 直接跳到對應聊天室
+// 通知點擊：只有 chatroom 類型才跳轉，其餘只已讀
 window.handleNotifClick = async function(notifId, sourceType, sourceId) {
     markAsRead(notifId);
 
     const isChatroom = sourceType === 'chatroom' && sourceId;
+    const isRating   = sourceType === 'Rating';
+
+    if (isRating) {
+        if (window.location.pathname.includes('profile.html')) {
+            window.switchTab(null, 'reviews');
+        } else {
+            window.location.href = 'profile.html#reviews';
+        }
+        return;
+    }
+
+    if (!isChatroom) return; // report 等通知只已讀，不跳轉
 
     if (window.location.pathname.includes('profile.html')) {
-        // 已在 profile.html：優先呼叫 jumpToChatroom（由 profile.js 提供）
-        if (isChatroom && typeof window.jumpToChatroom === 'function') {
+        if (typeof window.jumpToChatroom === 'function') {
             await window.jumpToChatroom(sourceId);
         } else {
             window.switchTab(null, 'chat');
         }
     } else {
-        // 其他頁面：設好 sessionStorage 後跳過去
-        if (isChatroom) sessionStorage.setItem('openChatroomId', String(sourceId));
+        sessionStorage.setItem('openChatroomId', String(sourceId));
         window.location.href = 'profile.html#chat';
     }
+};
+
+window.dismissNotif = function(notifId) {
+    const dismissed = JSON.parse(localStorage.getItem('dismissedNotifs') || '[]');
+    if (!dismissed.includes(notifId)) dismissed.push(notifId);
+    localStorage.setItem('dismissedNotifs', JSON.stringify(dismissed));
+    const user = JSON.parse(localStorage.getItem('currentUser'));
+    if (user) fetchNotifications(user.user_id || user.id || user._id);
 };
 
 window.markAllAsRead = async function() {
