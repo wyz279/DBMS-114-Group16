@@ -1,4 +1,3 @@
-// controllers/notificationController.js
 import db from "../lib/mysql.js";
 
 const notificationController = {

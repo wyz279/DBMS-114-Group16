@@ -3,12 +3,10 @@ import notificationController from "./notificationController.js";
 
 // 1. 獲取商品列表 (GET) - 專門給個人管理頁面使用
 export const getItems = async (req, res) => {
-    console.log("Personal items API hit"); // 確保這是個人頁面觸發的
+    console.log("Personal items API hit"); 
     try {
-        // 從驗證過後的資訊中取得 ID，這在後端是不可竄改的
         const userId = req.query.user_id; 
         
-        // 因為是個人管理頁面，理論上一定要有 userId 才能看
         if (!userId) {
             return res.status(400).json({ message: "Missing user_id" });
         }
@@ -123,8 +121,7 @@ export const createItem = async (req, res) => {
     }
 };
 
-// 3. 修改商品 (PUT)
-// 修改商品狀態與資訊 (PUT /api/items/:id)
+// 3. 修改商品 (PUT)狀態與資訊 (PUT /api/items/:id)
 export const updateItem = async (req, res) => {
     const connection = await mysqlConnectionPool.getConnection();
     try {
@@ -173,7 +170,7 @@ export const updateItem = async (req, res) => {
         values.push(itemId);
         await connection.query(`UPDATE ${tableName} SET ${updateFields} WHERE item_id = ?`, values);
 
-        // 2. 圖片管理（只有 manage_images=1 時才動圖片）
+        // 2. 圖片管理
         if (manage_images === '1') {
             const rawKeep = req.body.keep_images;
             const keepImages = rawKeep == null
@@ -291,7 +288,7 @@ export const getDisplayItems = async (req, res) => {
             finalWhereParams.push(Number(max_price));
         }
 
-        // 3. 核心修正：整合最終參數陣列 (順序極重要：4組子查詢參數 + 外部篩選參數)
+        // 3. 整合最終參數陣列 (4組子查詢參數 + 外部篩選參數)
         const finalParams = [
             ...subParams, // sale_item
             ...subParams, // wanted_item
