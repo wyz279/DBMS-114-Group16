@@ -37,11 +37,14 @@ export const getUnreadCount = async (req, res) => {
     const { userId } = req.params;
     try {
         const [results] = await mysqlConnectionPool.query(
-            `SELECT chatroom_id, COUNT(*) AS unread_count
-             FROM message
-             WHERE is_read = FALSE AND sender_id != ?
-             GROUP BY chatroom_id`,
-            [userId]
+            `SELECT m.chatroom_id, COUNT(*) AS unread_count
+             FROM message m
+             JOIN chatroom c ON m.chatroom_id = c.chatroom_id
+             WHERE m.is_read = FALSE
+               AND m.sender_id != ?
+               AND (c.seller_id = ? OR c.buyer_id = ?)
+             GROUP BY m.chatroom_id`,
+            [userId, userId, userId]
         );
         res.json({ success: true, data: results });
     } catch (err) {

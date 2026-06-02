@@ -72,7 +72,13 @@
         </div>
 
         <div id="reviews" class="tab-content">
-            <h3 style="margin-bottom:20px; font-weight:900;">User Reviews</h3>
+            <h3 style="margin-bottom:15px; font-weight:900;">User Reviews</h3>
+            <div style="display:flex;gap:8px;margin-bottom:20px;">
+                <button id="reviewBuyerBtn" onclick="switchTargetReviewRole('buyer')"
+                        style="padding:8px 18px;border-radius:20px;cursor:pointer;font-weight:700;font-size:13px;background:var(--primary-purple);color:white;border:none;">As Buyer</button>
+                <button id="reviewSellerBtn" onclick="switchTargetReviewRole('seller')"
+                        style="padding:8px 18px;border-radius:20px;cursor:pointer;font-weight:700;font-size:13px;background:white;color:#666;border:1px solid #ccc;">As Seller</button>
+            </div>
             <div id="reviewsList"></div>
         </div>
 
@@ -300,34 +306,57 @@
         }
     }
 
+    let targetAllReviews = [];
+
+    window.switchTargetReviewRole = function(role) {
+        const active   = 'background:var(--primary-purple);color:white;border:none;';
+        const inactive = 'background:white;color:#666;border:1px solid #ccc;';
+        document.getElementById('reviewBuyerBtn').style.cssText  = `padding:8px 18px;border-radius:20px;cursor:pointer;font-weight:700;font-size:13px;${role === 'buyer'  ? active : inactive}`;
+        document.getElementById('reviewSellerBtn').style.cssText = `padding:8px 18px;border-radius:20px;cursor:pointer;font-weight:700;font-size:13px;${role === 'seller' ? active : inactive}`;
+        renderTargetReviews(role);
+    };
+
+    function renderTargetReviews(role) {
+        const list = document.getElementById('reviewsList');
+        const filtered = targetAllReviews.filter(r => r.my_role === role);
+        if (filtered.length === 0) {
+            list.innerHTML = '<p style="color:#aaa; padding:10px 0;">No reviews in this category yet.</p>';
+            return;
+        }
+        list.innerHTML = filtered.map(r => {
+            const stars = Array.from({length: 5}, (_, i) =>
+                `<span style="color:${i < r.score ? '#FF9800' : '#ddd'};font-size:18px;">★</span>`
+            ).join('');
+            const date = r.rating_time ? new Date(r.rating_time).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' }) : '';
+            const initial = (r.rater_name || 'U').charAt(0).toUpperCase();
+            return `
+                <div style="background:#fff;border:1px solid #eee;border-radius:14px;padding:18px 20px;margin-bottom:14px;box-shadow:0 2px 8px rgba(0,0,0,0.04);">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                        <div style="display:flex;align-items:center;gap:10px;">
+                            <div style="width:36px;height:36px;background:#8367C7;color:white;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;flex-shrink:0;">${initial}</div>
+                            <div>
+                                <div style="font-weight:800;font-size:14px;">${r.rater_name || 'Anonymous'}</div>
+                                <div style="font-size:11px;color:#aaa;">${r.item_name || ''} · ${date}</div>
+                            </div>
+                        </div>
+                        <div>${stars}</div>
+                    </div>
+                    <div style="font-size:13px;color:#555;line-height:1.6;padding:8px 10px;background:#fafafa;border-radius:8px;font-style:italic;">"${r.comment || 'No comment provided.'}"</div>
+                </div>`;
+        }).join('');
+    }
+
     async function loadTargetUserReviews() {
         const list = document.getElementById('reviewsList');
         list.innerHTML = '<p style="color:#888;">Loading reviews...</p>';
         try {
             const token = localStorage.getItem('jwtToken');
-            const res = await fetch(`http://127.0.0.1:3000/api/user/${targetUserId}/ratings`, {
+            const res = await fetch(`http://127.0.0.1:3000/api/user/${targetUserId}/reviews`, {
                 headers: { 'Authorization': `jwt ${token}` }
             });
             const result = await res.json();
-            const ratings = result.data || [];
-
-            list.innerHTML = '';
-            if (ratings.length === 0) {
-                list.innerHTML = '<p style="color:#aaa; padding:10px 0;">No reviews received yet.</p>';
-                return;
-            }
-
-            ratings.forEach(r => {
-                const stars = '⭐'.repeat(r.score) + '☆'.repeat(5 - r.score);
-                list.innerHTML += `
-                    <div class="review-item" style="padding: 20px 0; border-bottom: 1px solid #E0E0E0;">
-                        <div class="rev-user" style="font-weight: 900; margin-bottom: 5px; color: #6F42C1;">${r.rater_name || 'Anonymous User'}</div>
-                        <div class="rev-stars" style="color: #f1c40f; font-size: 14px; margin-bottom: 8px;">${stars}</div>
-                        <p style="font-size:14px; color:#555; line-height:1.5;">"${r.comment || 'No comment provided.'}"</p>
-                        <div style="font-size:11px; color:#aaa; margin-top:5px;">${r.rating_time ? new Date(r.rating_time).toLocaleDateString() : ''}</div>
-                    </div>
-                `;
-            });
+            targetAllReviews = result.data || [];
+            renderTargetReviews('buyer');
         } catch (e) {
             console.error(e);
             list.innerHTML = '<p style="color:red;">Failed to load reviews.</p>';

@@ -115,6 +115,10 @@ async function handleSignup(event) {
         showBanner('Passwords do not match.', 'error');
         return;
     }
+    if (!email.endsWith('@nccu.edu.tw')) {
+        showBanner('Email must be an NCCU email address (@nccu.edu.tw).', 'error');
+        return;
+    }
 
     try {
         const response = await fetch("http://127.0.0.1:3000/auth/signup", {
@@ -126,7 +130,7 @@ async function handleSignup(event) {
         const data = await response.json();
 
         if (data.success) {
-            const banner = showBanner('註冊成功！請使用剛才的帳密登入', 'success');
+            const banner = showBanner('Account created! Please log in with your new credentials.', 'success');
             setTimeout(() => {
                 banner.style.opacity = '0';
                 setTimeout(() => banner.remove(), 300);

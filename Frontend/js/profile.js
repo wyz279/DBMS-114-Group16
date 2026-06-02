@@ -42,11 +42,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         searchInput.style.opacity = '1';
     }
 
-    try { await loadUserProfile();       } catch (e) { console.error('Profile load failed:', e); }
-    try { await loadMyListings();        } catch (e) { console.error('Listings load failed:', e); }
-    try { await loadHistoryAndRatings(); } catch (e) { console.error('History load failed:', e); }
-    try { await loadReviews();           } catch (e) { console.error('Reviews load failed:', e); }
-    try { await loadChatrooms();         } catch (e) { console.error('Chatrooms load failed:', e); }
+    await Promise.all([
+        loadUserProfile().catch(e       => console.error('Profile load failed:', e)),
+        loadMyListings().catch(e        => console.error('Listings load failed:', e)),
+        loadHistoryAndRatings().catch(e => console.error('History load failed:', e)),
+        loadReviews().catch(e           => console.error('Reviews load failed:', e)),
+        loadChatrooms().catch(e         => console.error('Chatrooms load failed:', e)),
+    ]);
 
     const chatPhotoIcon = document.getElementById('chatPhotoIcon');
     if (chatPhotoIcon) {
@@ -1123,7 +1125,6 @@ async function openOrCreateChatFromItem(context) {
 
 function buildChatHeaderHtml(context) {
     const targetUserId = context.seller_id;
-    // 🌟 完美融合：名字超連結 + TradeBadge + Report 按鈕！
     return `
         <div style="display:flex;justify-content:space-between;align-items:center;width:100%;">
             <div>
@@ -1131,14 +1132,10 @@ function buildChatHeaderHtml(context) {
                    style="font-weight:700;color:inherit;text-decoration:none;"
                    onmouseover="this.style.textDecoration='underline'"
                    onmouseout="this.style.textDecoration='none'">${context.seller_name || 'User'}</a>
-                <a href="item_detail.html?id=${context.item_id}&type=${context.item_type}"
-                   style="display:block;font-size:11px;color:rgba(255,255,255,0.8);text-decoration:none;margin-top:2px;">
-                    📦 ${context.item_title}${context.item_price ? '  ·  ' + context.item_price : ''}
-                </a>
             </div>
             <div style="display:flex; align-items:center; gap: 10px;">
                 <div id="chatHeaderTradeBadge"></div>
-                <button onclick="openReportModal(${targetUserId})" 
+                <button onclick="openReportModal(${targetUserId})"
                         style="background:#ff4d4f; color:white; border:none; padding:6px 12px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:12px; transition:0.2s;">
                     <i class="fas fa-exclamation-triangle"></i> Report
                 </button>

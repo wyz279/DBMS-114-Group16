@@ -177,8 +177,9 @@ function checkAuthAndRenderHeader() {
 
                 <!-- 💬 聊天室下拉選單容器 -->
                 <div class="msg-icon-container" style="position:relative; margin-left:5px; margin-right:10px;">
-                    <div class="msg-icon" onclick="toggleChatMenu()" style="cursor:pointer; color:var(--primary-purple); font-size:20px;">
+                    <div class="msg-icon" onclick="toggleChatMenu()" style="cursor:pointer; color:var(--primary-purple); font-size:20px; position:relative;">
                         <i class="fas fa-comment-dots"></i>
+                        <span id="msg-badge" style="display:none; position:absolute; top:-5px; right:-8px; background:#E91E63; color:white; font-size:10px; font-weight:900; padding:2px 6px; border-radius:10px;">0</span>
                     </div>
                     <!-- 📜 隱藏的聊天下拉選單 -->
                     <div id="chat-menu" style="display:none; position:absolute; top:45px; right:-50px; width:280px; background:white; border-radius:15px; box-shadow:0 5px 20px rgba(0,0,0,0.15); border:1px solid #E0E0E0; z-index:9999; overflow:hidden;">
@@ -215,9 +216,10 @@ function checkAuthAndRenderHeader() {
             authArea.insertBefore(adminBtn, authArea.firstChild);
         }
 
-        // 登入後立刻去後端抓通知
+        // 登入後立刻去後端抓通知和未讀訊息
         if (userId) {
             fetchNotifications(userId);
+            fetchUnreadMessageCount(userId);
         }
     } else {
         authArea.innerHTML = `
@@ -276,16 +278,29 @@ window.onclick = function(event) {
 window.fetchChatPreviews = async function(userId) {
     try {
         const token = localStorage.getItem('jwtToken');
-        const res = await fetch(`http://127.0.0.1:3000/chatroom/list/${userId}`, {
-            headers: { 'Authorization': `jwt ${token}` }
-        });
-        const data = await res.json();
-        const rooms = Array.isArray(data) ? data : (data.data || []);
-        renderChatPreviews(rooms, userId);
+        const [roomsRes, unreadRes] = await Promise.all([
+            fetch(`http://127.0.0.1:3000/chatroom/list/${userId}`, {
+                headers: { 'Authorization': `jwt ${token}` }
+            }),
+            fetch(`http://127.0.0.1:3000/message/unread/${userId}`, {
+                headers: { 'Authorization': `jwt ${token}` }
+            })
+        ]);
+        const roomsData = await roomsRes.json();
+        const rooms = Array.isArray(roomsData) ? roomsData : (roomsData.data || []);
+
+        const unreadMap = {};
+        if (unreadRes.ok) {
+            const unreadData = await unreadRes.json();
+            const unreadList = Array.isArray(unreadData) ? unreadData : (unreadData.data || []);
+            unreadList.forEach(r => { unreadMap[r.chatroom_id] = r.unread_count || 0; });
+        }
+
+        renderChatPreviews(rooms, userId, unreadMap);
     } catch(e) { console.error("Failed to fetch chat previews:", e); }
 };
 
-window.renderChatPreviews = function(rooms, currentUserId) {
+window.renderChatPreviews = function(rooms, currentUserId, unreadMap = {}) {
     const list = document.getElementById('chat-preview-list');
     if (!list) return;
 
@@ -294,28 +309,69 @@ window.renderChatPreviews = function(rooms, currentUserId) {
         return;
     }
 
-    const recentRooms = rooms.slice(0, 5); // 只顯示前 5 筆
+    const recentRooms = rooms.slice(0, 5);
 
     list.innerHTML = recentRooms.map(room => {
         const isSeller = room.seller_id == currentUserId;
-        const nick = isSeller ? (room.buyer_nickname || `User #${room.buyer_id}`) : (room.seller_nickname || `User #${room.seller_id}`);
-        const avatarInitial = nick.charAt(0).toUpperCase();
+        const nick   = isSeller ? (room.buyer_nickname  || `User #${room.buyer_id}`)  : (room.seller_nickname || `User #${room.seller_id}`);
+        const avatar = isSeller ? room.buyer_avatar : room.seller_avatar;
+        const hasUnread = (unreadMap[room.chatroom_id] || 0) > 0;
+
+        const avatarHtml = avatar
+            ? `<img src="${avatar}" alt="${nick}"
+                    style="width:35px;height:35px;border-radius:50%;object-fit:cover;flex-shrink:0;"
+                    onerror="this.onerror=null;this.style.display='none';this.nextElementSibling.style.display='flex';">
+               <div style="display:none;width:35px;height:35px;border-radius:50%;background:#8367C7;color:white;
+                           align-items:center;justify-content:center;font-weight:bold;flex-shrink:0;">
+                   ${nick.charAt(0).toUpperCase()}
+               </div>`
+            : `<div style="width:35px;height:35px;border-radius:50%;background:#8367C7;color:white;
+                           display:flex;align-items:center;justify-content:center;font-weight:bold;flex-shrink:0;">
+                   ${nick.charAt(0).toUpperCase()}
+               </div>`;
+
+        const unreadDot = hasUnread
+            ? `<div style="width:9px;height:9px;border-radius:50%;background:#E91E63;flex-shrink:0;"></div>`
+            : '';
 
         return `
-            <div style="padding:12px; border-bottom:1px solid #f5f5f7; cursor:pointer; border-radius:8px; transition:0.3s; display:flex; align-items:center; gap:12px;" 
-                 onclick="window.location.href='profile.html#chat'; if(window.location.pathname.includes('profile.html')) { window.switchTab(null, 'chat'); }"
+            <div style="padding:12px; border-bottom:1px solid #f5f5f7; cursor:pointer; border-radius:8px; transition:0.3s; display:flex; align-items:center; gap:12px;"
+                 onclick="window.location.href='profile.html#chat';"
                  onmouseover="this.style.backgroundColor='#f0edfa'"
                  onmouseout="this.style.backgroundColor='transparent'">
-                <div style="width:35px; height:35px; border-radius:50%; background:#8367C7; color:white; display:flex; align-items:center; justify-content:center; font-weight:bold; flex-shrink:0;">
-                    ${avatarInitial}
+                <div style="position:relative;flex-shrink:0;display:flex;">
+                    ${avatarHtml}
                 </div>
                 <div style="overflow:hidden; flex-grow:1; text-align:left;">
                     <div style="font-weight:900; font-size:13px; color:var(--deep-purple); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${nick}</div>
                     <div style="font-size:12px; color:#888; margin-top:4px;">Click to view conversation</div>
                 </div>
+                ${unreadDot}
             </div>
         `;
     }).join('');
+};
+
+window.fetchUnreadMessageCount = async function(userId) {
+    try {
+        const token = localStorage.getItem('jwtToken');
+        const res = await fetch(`http://127.0.0.1:3000/message/unread/${userId}`, {
+            headers: { 'Authorization': `jwt ${token}` }
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : (data.data || []);
+        const total = list.filter(r => (r.unread_count || 0) > 0).length;
+        const badge = document.getElementById('msg-badge');
+        if (badge) {
+            if (total > 0) {
+                badge.innerText = total > 99 ? '99+' : total;
+                badge.style.display = 'block';
+            } else {
+                badge.style.display = 'none';
+            }
+        }
+    } catch(e) { console.error("Failed to fetch unread message count:", e); }
 };
 
 // -----------------------------------------

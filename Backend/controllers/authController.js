@@ -14,6 +14,10 @@ export const signup = async (req, res) => {
             return res.status(400).json({ success: false, message: "Missing required fields" });
         }
 
+        if (!campusEmail.endsWith('@nccu.edu.tw')) {
+            return res.status(400).json({ success: false, message: "Email must be an NCCU email address (@nccu.edu.tw)" });
+        }
+
         // 安全升級：使用 bcrypt 對密碼進行 10 次鹽值加密
         const hashedPassword = await bcrypt.hash(password, 10);
 
