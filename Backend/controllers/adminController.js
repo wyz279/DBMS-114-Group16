@@ -11,17 +11,16 @@ const adminController = {
                 ORDER BY reported_time DESC
             `);
 
-            // B. 計算已處理案件數 (status 為 approve 或 cancel)
+            // B. 計算已處理案件數
             const [resolvedCountResult] = await db.query(`
                 SELECT COUNT(*) AS resolvedCount FROM report WHERE status IN ('approve', 'cancel')
             `);
             const resolvedDisputes = resolvedCountResult[0].resolvedCount;
 
-            // C. 計算全平台使用者的平均信用分數 (System Integrity)
+            // C. 計算全平台使用者的平均信用分數
             const [avgScoreResult] = await db.query(`
                 SELECT AVG(credit_score) AS avgScore FROM user
             `);
-            // 改為保留原始數值，不做四捨五入取整
             const systemIntegrity = avgScoreResult[0].avgScore ? Number(avgScoreResult[0].avgScore) : 100;
 
             // 包裝成一個物件包裹回傳給前端
@@ -38,7 +37,7 @@ const adminController = {
     },
 
     reviewReport: async (req, res) => {
-        const { report_id, action } = req.body; // action 為 'approve' 或 'cancel'
+        const { report_id, action } = req.body; 
         
         // 取得連線以啟用 Transaction 交易機制
         const connection = await db.getConnection();
@@ -114,14 +113,13 @@ const adminController = {
             } else {
                 throw new Error("Invalid review action.");
             }
-            //await connection.commit(); // 成功就解鎖
 
         } catch (error) {
             await connection.rollback();
             console.error("Review process failed. Data has been rolled back.:", error);
             res.status(500).json({ message: "Review failed.", error: error.message });
         } finally {
-            connection.release(); // 釋放連線回 Pool
+            connection.release(); 
         }
     }
 };

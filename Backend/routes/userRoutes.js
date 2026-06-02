@@ -75,7 +75,7 @@ router.get('/:id/ratings', passport.authenticate("jwt", { session: false }), asy
 router.get('/:id/items', passport.authenticate("jwt", { session: false }), async (req, res) => {
   try {
     const userId = req.params.id;
-    // 融合隊友的新架構，並將圖片欄位 alias 為 image_url 以配合前端
+    // 將圖片欄位 alias 為 image_url 以配合前端
     const sql = `
       SELECT
         si.item_id, si.title, si.price AS display_price,
